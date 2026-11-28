@@ -6,7 +6,8 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 /// A published field as standard JSON Schema (draft 2020-12), for tools and other platforms. The module validates with
 /// <see cref="ContentValidation.ContentTreeValidator"/>, which applies the same rules plus the parent/child ones. The
 /// schema.org mapping travels as <c>x-schemaOrg</c> annotations, a root field's value groups as <c>x-groups</c> (and each
-/// value's as <c>x-group</c>), which JSON Schema validators ignore.
+/// value's as <c>x-group</c>), and how Search indexes a value as <c>x-index</c> (as in the dialect), which JSON Schema
+/// validators ignore.
 /// </summary>
 public static class FieldJsonSchema
 {
@@ -24,6 +25,7 @@ public static class FieldJsonSchema
             if (p.HelpText is not null) schema["description"] = p.HelpText;
             if (p.SchemaProperty is not null) schema["x-schemaOrg"] = p.SchemaProperty;
             if (p.Group is not null) schema["x-group"] = p.Group;
+            if (FieldSchemaCompiler.Index(field.Key, p) is { } index) schema["x-index"] = index;
             properties[p.Key] = schema;
         }
 

@@ -18,8 +18,12 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 /// <para>
 /// The library's errors are mapped back to the issues the legacy rules (<see cref="ContentTreeValidator"/>) report: the
 /// same paths and the same messages, written from the field (its labels, options, limits), so consumers see no change.
-/// Instance registries only (a dialect registry per engine, a schema registry per check), never the library's global
-/// ones: compiled versions of one tenant never meet another's, and nothing outlives the module.
+/// Instance registries only (a dialect registry per engine, a schema registry per compiled version), never the
+/// library's global ones: compiled versions of one tenant never meet another's, and nothing outlives the module.
+/// </para>
+/// <para>
+/// Compiled versions are kept across requests in a bounded cache (<see cref="SchemaCache{T}"/>) keyed by tenant, field,
+/// version and dialect, when the caller names the tenant; without one, each check compiles what it needs.
 /// </para>
 /// </summary>
 public sealed class SchemaContentValidator : IContentValidator
@@ -33,10 +37,15 @@ public sealed class SchemaContentValidator : IContentValidator
         "oneOf", "not", "if", "then", "else", "dependentSchemas", "unevaluatedItems", "unevaluatedProperties", "$ref", "$dynamicRef"
     };
 
-    private readonly DialectRegistry _dialects = new();
+    /// <summary>The cache's default size: compiled versions kept across requests.</summary>
+    public const int DefaultCacheSize = 1000;
 
-    public SchemaContentValidator()
+    private readonly DialectRegistry _dialects = new();
+    private readonly SchemaCache<Compiled> _cache;
+
+    public SchemaContentValidator(int cacheSize = DefaultCacheSize)
     {
+        _cache = new SchemaCache<Compiled>(cacheSize);
         Vocabulary[] standard =
         [
             Vocabulary.Draft202012_Core, Vocabulary.Draft202012_Applicator, Vocabulary.Draft202012_Unevaluated,
@@ -54,18 +63,25 @@ public sealed class SchemaContentValidator : IContentValidator
         _dialects.Register(new Dialect(handlers) { Id = new Uri(FieldDialect.Uri) });
     }
 
-    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve)
+    /// <summary>How many compiled versions the cross-request cache holds.</summary>
+    public int CachedSchemas => _cache.Count;
+
+    /// <summary>Whether the cache holds a version compiled for a tenant.</summary>
+    public bool IsCached(string tenant, FieldSnapshot field) =>
+        _cache.Contains(new SchemaKey(tenant, field.Key, field.Version, FieldDialect.Of(field)));
+
+    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve, string? tenant = null)
     {
         ArgumentNullException.ThrowIfNull(root);
-        var check = new Check(this, resolve);
+        var check = new Check(this, resolve, tenant);
         check.Tree(root);
         return check.Issues;
     }
 
-    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style)
+    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style, string? tenant = null)
     {
         ArgumentNullException.ThrowIfNull(field);
-        var check = new Check(this, (_, _) => null);
+        var check = new Check(this, (_, _) => null, tenant);
         check.Values(field, content, style);
         return check.Issues;
     }
@@ -82,10 +98,18 @@ public sealed class SchemaContentValidator : IContentValidator
 
     private sealed record Compiled(FieldSnapshot Field, JsonObject Json, JsonSchema Schema);
 
-    /// <summary>One check: its schema registry, the versions compiled for it, and what it found.</summary>
-    private sealed class Check(SchemaContentValidator engine, Func<string, int, FieldSnapshot?> resolve)
+    /// <summary>A version compiled in its dialect and built, with a schema registry of its own (shallow: no $ref out).</summary>
+    private Compiled Build(FieldSnapshot field)
     {
-        private readonly BuildOptions _build = new() { SchemaRegistry = new SchemaRegistry(), DialectRegistry = engine._dialects };
+        var json = FieldSchemaCompiler.Compile(field, ChildSchemas.Shallow);
+        var build = new BuildOptions { SchemaRegistry = new SchemaRegistry(), DialectRegistry = _dialects };
+        var schema = JsonSchema.Build(JsonSerializer.SerializeToElement(json), build, new Uri(FieldDialect.VersionId(field.Key, field.Version)));
+        return new Compiled(field, json, schema);
+    }
+
+    /// <summary>One check: the versions it uses (from the cache when the tenant is known), and what it found.</summary>
+    private sealed class Check(SchemaContentValidator engine, Func<string, int, FieldSnapshot?> resolve, string? tenant)
+    {
         private readonly Dictionary<(string, int), Compiled> _compiled = [];
         private readonly HashSet<ContentIssue> _seen = [];
         private readonly Dictionary<string, string> _ids = new(StringComparer.Ordinal);
@@ -103,9 +127,10 @@ public sealed class SchemaContentValidator : IContentValidator
         private Compiled Compile(FieldSnapshot field)
         {
             if (_compiled.TryGetValue((field.Key, field.Version), out var compiled)) return compiled;
-            var json = FieldSchemaCompiler.Compile(field, ChildSchemas.Shallow);
-            var schema = JsonSchema.Build(JsonSerializer.SerializeToElement(json), _build, new Uri(FieldDialect.VersionId(field.Key, field.Version)));
-            return _compiled[(field.Key, field.Version)] = new Compiled(field, json, schema);
+            compiled = string.IsNullOrEmpty(tenant)
+                ? engine.Build(field)
+                : engine._cache.GetOrAdd(new SchemaKey(tenant, field.Key, field.Version, FieldDialect.Of(field)), () => engine.Build(field));
+            return _compiled[(field.Key, field.Version)] = compiled;
         }
 
         public void Tree(ContentNode root)

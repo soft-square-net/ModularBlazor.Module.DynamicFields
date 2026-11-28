@@ -969,6 +969,16 @@
               "null",
               "string"
             ]
+          },
+          "index": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueIndex"
+              }
+            ]
           }
         }
       },
@@ -1043,6 +1053,12 @@
             }
           },
           "urlPrefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dialect": {
             "type": [
               "null",
               "string"
@@ -1150,6 +1166,16 @@
             "type": "string"
           }
         }
+      },
+      "IndexAs": {
+        "enum": [
+          "Keyword",
+          "Text",
+          "Number",
+          "Date",
+          "Exists"
+        ],
+        "type": "string"
       },
       "JsonElement": { },
       "JsonLdAsset": {
@@ -2034,6 +2060,31 @@
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
+          }
+        }
+      },
+      "ValueIndex": {
+        "required": [
+          "as"
+        ],
+        "type": "object",
+        "properties": {
+          "as": {
+            "$ref": "#/components/schemas/IndexAs"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "facet": {
+            "type": "boolean",
+            "default": false
+          },
+          "sort": {
+            "type": "boolean",
+            "default": false
           }
         }
       }

@@ -1,11 +1,13 @@
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 
 /// <summary>
-/// The DynamicFields dialect of JSON Schema 2020-12 (<see cref="Uri"/>): the standard vocabularies plus five of its own.
+/// The DynamicFields dialect of JSON Schema 2020-12 (<see cref="Uri"/>): the standard vocabularies plus six of its own.
 /// <c>reference</c> asserts (what a value refers to, the files it takes, a tree's limits); <c>schema-org</c>,
-/// <c>style</c>, <c>ui</c> and <c>i18n</c> only annotate, so a plain 2020-12 validator still checks everything the
-/// standard keywords say. The meta-schemas ship inside the module (<c>Schemas/2026-12</c>) and are served at
+/// <c>style</c>, <c>ui</c>, <c>i18n</c> and <c>index</c> (how Search indexes a value, <c>x-index</c>) only annotate, so a
+/// plain 2020-12 validator still checks everything the standard keywords say. The meta-schemas ship inside the module (<c>Schemas/2026-12</c>) and are served at
 /// <c>GET /api/dynamicfields/schemas/2026-12/{name}</c>. A new edition gets a new folder and URI; this one never changes.
+/// Every published version records the dialect it compiled to (<see cref="FieldSnapshot.Dialect"/>), so a new edition
+/// never changes an old version's schema.
 /// </summary>
 public static class FieldDialect
 {
@@ -14,7 +16,10 @@ public static class FieldDialect
     public const string Uri = Base + "/dialect";
 
     /// <summary>The file names served: the dialect and its vocabularies' meta-schemas.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["dialect", "reference", "schema-org", "style", "ui", "i18n"];
+    public static IReadOnlyList<string> Names { get; } = ["dialect", "reference", "schema-org", "style", "ui", "i18n", "index"];
+
+    /// <summary>The dialects a version can name (<see cref="FieldSnapshot.Dialect"/>): this edition only, so far.</summary>
+    public static IReadOnlyList<string> Known { get; } = [Uri];
 
     /// <summary>The vocabularies of the dialect and whether each asserts (true) or only annotates (false).</summary>
     public static IReadOnlyDictionary<string, bool> Vocabularies { get; } = new Dictionary<string, bool>(StringComparer.Ordinal)
@@ -23,8 +28,22 @@ public static class FieldDialect
         ["schema-org"] = false,
         ["style"] = false,
         ["ui"] = false,
-        ["i18n"] = false
+        ["i18n"] = false,
+        ["index"] = false
     };
+
+    /// <summary>
+    /// The dialect a version compiles to: the one it recorded, or this edition for a version published before versions
+    /// recorded it. A dialect this build does not know is an error, never a silent fallback.
+    /// </summary>
+    public static string Of(FieldSnapshot field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        var dialect = field.Dialect ?? Uri;
+        if (!Known.Contains(dialect))
+            throw new InvalidOperationException($"Field '{field.Key}' version {field.Version} names the dialect '{dialect}', which this module does not know.");
+        return dialect;
+    }
 
     /// <summary>The id of a vocabulary's meta-schema (<c>{base}/meta/{name}</c>), or the dialect's own.</summary>
     public static string IdOf(string name) => name == "dialect" ? Uri : $"{Base}/meta/{name}";

@@ -177,6 +177,15 @@ public sealed partial class FieldBuilderState
         /// <summary>The value group's key (a root field with groups); null: the first group.</summary>
         public string? Group { get; set; }
 
+        /// <summary>
+        /// How Search indexes the value, as loaded (the builder has no step for it yet, P3): kept as it is while the kind
+        /// stays the one it was set for (<see cref="IndexKind"/>), dropped when the kind changes.
+        /// </summary>
+        public ValueIndex? Index { get; set; }
+
+        /// <summary>The kind <see cref="Index"/> was set for.</summary>
+        public PropertyKind? IndexKind { get; set; }
+
         /// <summary>Whether the row's details are shown in the builder.</summary>
         public bool Open { get; set; }
 
@@ -201,7 +210,9 @@ public sealed partial class FieldBuilderState
             OptionsText = string.Join("\n", p.Options ?? []),
             Lookup = LookupRow.From(p.Lookup),
             AcceptText = string.Join(", ", p.Accept ?? []),
-            Group = p.Group
+            Group = p.Group,
+            Index = p.Index,
+            IndexKind = p.Index is null ? null : p.Kind
         };
 
         /// <summary>
@@ -241,7 +252,8 @@ public sealed partial class FieldBuilderState
             Maximum = IsNumber ? Maximum : null,
             Options = Kind == PropertyKind.Choice ? SplitList(OptionsText) : null,
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
-            Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null
+            Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
+            Index = Kind == IndexKind ? Index : null
         };
 
         /// <summary>The accept list as typed, lowercase, without blanks or repeats.</summary>

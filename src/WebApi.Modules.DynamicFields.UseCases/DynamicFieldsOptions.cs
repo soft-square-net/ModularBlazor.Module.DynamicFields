@@ -11,6 +11,18 @@ public sealed class DynamicFieldsOptions
     /// with the legacy rules and logging where they disagree (the default until the schema engine takes over).
     /// </summary>
     public ValidationEngine ValidationEngine { get; set; } = ValidationEngine.Compare;
+
+    /// <summary>
+    /// How many compiled field versions the schema engine keeps across requests (per module load, all tenants together;
+    /// least recently used leave first). 0 keeps none.
+    /// </summary>
+    public int SchemaCacheSize { get; set; } = Content.Engine.SchemaContentValidator.DefaultCacheSize;
+
+    /// <summary>
+    /// The most Search names a tenant's fields index (<c>x-index</c>), counting every published version: Search maps
+    /// each name once per tenant index, so this keeps the mapping small. A field indexes at most 20 values itself.
+    /// </summary>
+    public int MaxIndexedNames { get; set; } = 200;
 }
 
 /// <summary>The engines that check content (<see cref="DynamicFieldsOptions.ValidationEngine"/>).</summary>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using soft.square.net.WebApi.Contracts.Lookups;
+using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
@@ -15,7 +16,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate
 public sealed record ValidateNodeQuery(string Field, int FieldVersion, JsonElement Content, JsonElement Style)
     : IQuery<Result<ContentReport>>;
 
-public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IContentValidator validator) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
+public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IContentValidator validator, ITenantContext tenant) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
 {
     public async ValueTask<Result<ContentReport>> Handle(ValidateNodeQuery query, CancellationToken ct)
     {
@@ -23,7 +24,7 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
         if (field?.GetVersion(query.FieldVersion) is not { } version)
             return Result<ContentReport>.NotFound($"Field '{query.Field}' version {query.FieldVersion} is not published.");
 
-        var issues = validator.ValidateValues(version.Snapshot, query.Content, query.Style).ToList();
+        var issues = validator.ValidateValues(version.Snapshot, query.Content, query.Style, tenant.TenantId).ToList();
         var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, query.Content, query.Style);
         await LookupReferences.CheckAsync([(node, version.Snapshot, "")], lookups, issues, ct);
         return ContentReport.Of(issues);

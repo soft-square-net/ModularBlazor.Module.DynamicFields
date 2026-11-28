@@ -9,20 +9,23 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 /// <summary>Checks content against published field versions (the rules of <see cref="ContentTreeValidator"/>).</summary>
 public interface IContentValidator
 {
-    /// <summary>A post's whole tree; the issues at JSON Pointers into it.</summary>
-    IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve);
+    /// <summary>
+    /// A post's whole tree; the issues at JSON Pointers into it. <paramref name="tenant"/>: the tenant whose published
+    /// fields the versions are, so their compiled schemas can be kept across requests (null: not kept).
+    /// </summary>
+    IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve, string? tenant = null);
 
     /// <summary>One node's values and style, without its place in a tree; paths start at /content and /style.</summary>
-    IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style);
+    IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style, string? tenant = null);
 }
 
 /// <summary>The legacy rules: the hand-written checks of <see cref="ContentTreeValidator"/>.</summary>
 public sealed class LegacyContentValidator : IContentValidator
 {
-    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve) =>
+    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve, string? tenant = null) =>
         ContentTreeValidator.Validate(root, resolve);
 
-    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style) =>
+    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style, string? tenant = null) =>
         ContentTreeValidator.ValidateValues(field, content, style);
 }
 
@@ -36,14 +39,14 @@ public sealed class LegacyContentValidator : IContentValidator
 public sealed class ContentValidator(IOptions<DynamicFieldsOptions> options, ILoggerFactory loggers) : IContentValidator
 {
     private readonly LegacyContentValidator _legacy = new();
-    private readonly SchemaContentValidator _schema = new();
+    private readonly SchemaContentValidator _schema = new(options.Value.SchemaCacheSize);
     private readonly ILogger _log = loggers.CreateLogger("soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content");
 
-    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve) =>
-        Run(() => _legacy.Validate(root, resolve), () => _schema.Validate(root, resolve), $"'{root?.Field}' version {root?.FieldVersion}");
+    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve, string? tenant = null) =>
+        Run(() => _legacy.Validate(root, resolve), () => _schema.Validate(root, resolve, tenant), $"'{root?.Field}' version {root?.FieldVersion}");
 
-    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style) =>
-        Run(() => _legacy.ValidateValues(field, content, style), () => _schema.ValidateValues(field, content, style),
+    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style, string? tenant = null) =>
+        Run(() => _legacy.ValidateValues(field, content, style), () => _schema.ValidateValues(field, content, style, tenant),
             $"the values of '{field?.Key}' version {field?.Version}");
 
     private IReadOnlyList<ContentIssue> Run(Func<IReadOnlyList<ContentIssue>> legacy, Func<IReadOnlyList<ContentIssue>> schema, string what)

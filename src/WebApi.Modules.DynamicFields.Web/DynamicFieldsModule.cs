@@ -20,7 +20,11 @@ public sealed class DynamicFieldsModule : IRuntimeModule
         {
             ["DynamicFields:MaxPageSize"] = "100",
             // legacy, schema or compare (both: the legacy answer, differences logged).
-            ["DynamicFields:ValidationEngine"] = "compare"
+            ["DynamicFields:ValidationEngine"] = "compare",
+            // Compiled field versions the schema engine keeps across requests (all tenants; 0: none).
+            ["DynamicFields:SchemaCacheSize"] = "1000",
+            // The most Search names (x-index) a tenant's fields use, every published version counted.
+            ["DynamicFields:MaxIndexedNames"] = "200"
         },
         Permissions = DynamicFieldsPermissions.All
     };

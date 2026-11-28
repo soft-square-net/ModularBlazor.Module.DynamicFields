@@ -64,7 +64,8 @@ public enum PropertyKind
 /// kind only). <see cref="Accept"/>: the files an Asset property takes (that kind only; null: any file), each a content
 /// type (<c>image/png</c>), a family (<c>image/*</c>) or an extension (<c>.pdf</c>), as the file picker's accept list.
 /// <see cref="Group"/>: the key of the <see cref="PropertyGroup"/> the value belongs to (a root field's only; null when the
-/// field has no groups).
+/// field has no groups). <see cref="Index"/>: whether and how Search indexes the value (<see cref="ValueIndex"/>; null: not
+/// indexed), published as the <c>x-index</c> keyword of the dialect's <c>index</c> vocabulary.
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -82,7 +83,41 @@ public sealed record FieldProperty(
     bool? Translatable = null,
     LookupBinding? Lookup = null,
     IReadOnlyList<string>? Accept = null,
-    string? Group = null);
+    string? Group = null,
+    ValueIndex? Index = null);
+
+/// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]
+public enum IndexAs
+{
+    /// <summary>Exact terms, for filters and facets: a choice, a term, a keyword, a lookup item's key, a short text.</summary>
+    Keyword,
+
+    /// <summary>Full text, analysed per language (text and rich text).</summary>
+    Text,
+
+    /// <summary>A number (Integer, Decimal), for ranges, facets and sorting.</summary>
+    Number,
+
+    /// <summary>A date or date and time, for ranges, facets and sorting.</summary>
+    Date,
+
+    /// <summary>Only whether the value is there, such as "breaking news without an image".</summary>
+    Exists
+}
+
+/// <summary>
+/// How Search indexes one value, so its fields can be filtered, faceted and sorted (Desk queues, listings). Compiled to
+/// <c>x-index</c>: <c>{ "as": "keyword", "name": "author", "facet": true, "sort": true }</c>. <see cref="Name"/> is the
+/// Search field's name, shared across fields (one <c>author</c> facet over articles, news and reviews); null: the
+/// default, <c>{fieldKey}.{valueKey}</c>. <see cref="Facet"/>: counts per value are offered (not on text).
+/// <see cref="Sort"/>: results can be sorted by it (keyword, number and date only). See
+/// <see cref="FieldRules"/> for what each kind allows.
+/// </summary>
+public sealed record ValueIndex(IndexAs As, string? Name = null, bool Facet = false, bool Sort = false);
+
+/// <summary>An indexed value of a field (<see cref="FieldKey"/>) under its Search name, and the type it is indexed as.</summary>
+public sealed record IndexedName(string FieldKey, string Name, IndexAs As);
 
 /// <summary>
 /// A group of a root field's values, such as <c>main</c> (headline, body, images) and <c>seo</c> (summary, keywords), so
@@ -143,6 +178,9 @@ public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max
 /// to exact versions; a newer child version reaches a parent only when the parent is published again.
 /// <see cref="UrlPrefix"/> is a root field's static URL as published (null: not a root, or published before URL
 /// prefixes existed; <see cref="FieldDefinition.PublishedUrlPrefix"/> holds the current one either way).
+/// <see cref="Dialect"/> is the dialect the version compiles to (<see cref="FieldDialect.Uri"/> when it was published), so
+/// a later dialect never changes an old version; null: published before versions recorded it, compiled with the
+/// 2026-12 dialect (<see cref="FieldDialect.Of"/>).
 /// </summary>
 public sealed record FieldSnapshot(
     string Key,
@@ -156,7 +194,8 @@ public sealed record FieldSnapshot(
     IReadOnlyList<PinnedChild> Children,
     string? EditorDialog,
     IReadOnlyList<PropertyGroup>? Groups = null,
-    string? UrlPrefix = null)
+    string? UrlPrefix = null,
+    string? Dialect = null)
 {
     /// <summary>The values of one group, in the field's order (the first group also has the values with no group).</summary>
     public IReadOnlyList<FieldProperty> PropertiesIn(string group) =>
