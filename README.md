@@ -189,13 +189,16 @@ user may do is what the API allows; its errors (403, 409 with the broken rule, .
 
 ```csharp
 var result = await ModuleDialogs.ShowAsync("Module.DynamicFields/edit-content",
-    new { field = "block.image", version = 2, content, style, nodeId, group }); // all but field are optional
+    new { field = "block.image", version = 2, content, style, nodeId, group, suggestions }); // all but field are optional
 if (!result.Canceled) { /* result.Data: { field, version, nodeId, content, style } */ }
 ```
 
 The result always has a **node id**: the one given, else a new one (`n` and 12 hex digits). Keep it with the node: overlays
 key on it. With `group` (a root field's value group, e.g. `seo`), the dialog shows only that group's values and no style,
 checks only them, and returns the other values as they were given.
+`suggestions` (`{ "<value key>": ["name", ...] }`, e.g. an AI's keyword names) are names for a Keyword or Term value's
+picker: the form lists them under the value and passes them to the picker dialog as `suggestions` (at most 20, each
+once). They are never values; the user still chooses in the picker.
 
 It loads the field version (the newest when none is given) and builds one control per value: text, a textarea for rich
 text, number, checkbox, date, date and time, URL, a select (or checkboxes when multiple) for a choice, and a list with

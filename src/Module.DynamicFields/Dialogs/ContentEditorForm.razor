@@ -13,6 +13,8 @@
     (Module.Storage/pick-files), limited to the property's accept list (image/*, video/*, .pdf, ...). The files it
     answers with are shown by name, images as a thumbnail when they have a public address;
   - Keyword: Module.Keywords/pick-concepts; Term: Module.Taxonomies/pick-terms.
+  A caller's Suggestions (value key → names, e.g. an AI's keywords) go to that value's picker as { suggestions: [names] }:
+  the picker shows them as chips to search and match; nothing is chosen with them.
   Without one, the id is typed.
   Lookup values use the platform's lookup controls (the module that owns the lookup answers): an autocomplete (chips
   when multiple, filtered by its parent property's value when dependent), a picker with filter chips, or a cascade of
@@ -79,6 +81,10 @@
     else
     {
       <label class="mud-input-label" for="@id">@p.Label@(value.Required ? " *" : "")</label>
+      @if (p.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(p.Key) is { Count: > 0 } suggested)
+      {
+        <p class="mud-typography mud-typography-caption mn-muted df-suggested" dir="auto">@L["Suggested: {0} (Choose… lists them)", string.Join(", ", suggested)]</p>
+      }
       @if (value.IsChoice && value.Multiple)
       {
         <div class="df-choices" id="@id">
@@ -240,6 +246,30 @@
   /// </summary>
   [Parameter] public string? Group { get; set; }
 
+  /// <summary>
+  /// Names for the picker of a Keyword or Term value, by value key (e.g. an AI's keyword names): passed to the picker
+  /// dialog as <c>suggestions</c>. Never values: the user still chooses in the picker.
+  /// </summary>
+  [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<string>>? Suggestions { get; set; }
+
+  /// <summary>What a picker takes from one value's suggestions: at most 20 names, trimmed, each once.</summary>
+  public const int MaxSuggestions = 20;
+
+  /// <summary>A caller's suggestions, cleaned: blank names and keys dropped, each name once (ignoring case), at most <see cref="MaxSuggestions"/>.</summary>
+  public static IReadOnlyDictionary<string, IReadOnlyList<string>>? CleanSuggestions(IReadOnlyDictionary<string, List<string>?>? suggestions)
+  {
+    if (suggestions is null) return null;
+    var clean = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+    foreach (var (key, names) in suggestions)
+    {
+      if (string.IsNullOrWhiteSpace(key) || names is null) continue;
+      var list = names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim())
+        .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxSuggestions).ToList();
+      if (list.Count > 0) clean[key] = list;
+    }
+    return clean.Count == 0 ? null : clean;
+  }
+
   private bool ShowStyle => Group is null;
 
   /// <summary>The values to show, by group (one section without a heading when the field has no groups).</summary>
@@ -284,7 +314,9 @@
   {
     var selected = value.Multiple ? value.Items.Where(i => i.Trim().Length > 0).ToArray() : value.Text.Trim().Length > 0 ? [value.Text.Trim()] : [];
     var accept = value.Property.Kind == PropertyKind.Asset ? value.Property.Accept : null;
-    var result = await ModuleDialogs.ShowAsync(picker, new { multiple = value.Multiple, selected, accept });
+    var suggestions = value.Property.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(value.Property.Key) is { Count: > 0 } names
+      ? names : null;
+    var result = await ModuleDialogs.ShowAsync(picker, new { multiple = value.Multiple, selected, accept, suggestions });
     if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
     foreach (var file in picked.Files ?? [])
       if (file.Id is { Length: > 0 }) _files[file.Id] = file;
