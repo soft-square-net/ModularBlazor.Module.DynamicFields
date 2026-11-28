@@ -79,10 +79,12 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
     /// Publishes the draft as the next version. <paramref name="publishedChildren"/> gives the newest published version of
     /// each child field (by key); every child the draft allows must have one, and is pinned to it. A root field needs its
     /// URL prefix, and it must not be one of <paramref name="takenUrlPrefixes"/>: the prefixes of the tenant's other
-    /// published root fields.
+    /// published root fields. <paramref name="tenantIndex"/>: what the tenant's other fields index for Search, for the
+    /// tenant-wide rules of indexed values (<see cref="FieldRules.CheckTenantIndex"/>); null: not checked. The version
+    /// records the dialect it compiles to (<see cref="FieldDialect.Uri"/>).
     /// </summary>
     public FieldVersion Publish(IReadOnlyDictionary<string, int> publishedChildren, string publishedBy, DateTimeOffset now,
-        IReadOnlyCollection<string>? takenUrlPrefixes = null)
+        IReadOnlyCollection<string>? takenUrlPrefixes = null, TenantIndex? tenantIndex = null)
     {
         if (string.IsNullOrWhiteSpace(publishedBy)) throw new DomainException("Publishing needs its author.");
         if (!HasDraftChanges) throw new DomainException($"Field '{Key}' has no changes since version {LatestVersion}.");
@@ -100,10 +102,15 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
                 throw new DomainException($"The URL prefix '{draft.UrlPrefix}' belongs to another published post field; choose another.");
         }
 
+        if (tenantIndex is not null)
+            FieldRules.CheckTenantIndex(Key, draft.Properties, tenantIndex.Others,
+                [.. tenantIndex.EverPublished.Concat(_versions.SelectMany(v => FieldRules.Indexed(Key, v.Snapshot.Properties).Select(i => i.Name)))],
+                tenantIndex.MaxNames);
+
         var snapshot = new FieldSnapshot(Key, LatestVersion + 1, draft.Title, draft.Description, draft.SchemaType, draft.CanBeRoot,
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, publishedChildren[c.FieldKey], c.Min, c.Max))],
-            draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null);
+            draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri);
 
         var version = new FieldVersion(snapshot, publishedBy, now);
         _versions.Add(version);
@@ -131,6 +138,24 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
         CanBeRoot = checkedDraft.CanBeRoot;
         HasDraftChanges = true;
         UpdatedAt = now;
+    }
+}
+
+/// <summary>
+/// What the tenant's other fields index for Search, for the tenant-wide rules a publish checks
+/// (<see cref="FieldRules.CheckTenantIndex"/>): <see cref="Others"/>, the indexed values of their newest versions;
+/// <see cref="EverPublished"/>, the Search names of all their versions; <see cref="MaxNames"/>, the tenant's cap.
+/// </summary>
+public sealed record TenantIndex(IReadOnlyCollection<IndexedName> Others, IReadOnlyCollection<string> EverPublished, int MaxNames)
+{
+    /// <summary>From the tenant's published fields (with their versions), leaving out <paramref name="exceptKey"/>.</summary>
+    public static TenantIndex Of(IEnumerable<FieldDefinition> fields, string exceptKey, int maxNames)
+    {
+        var others = fields.Where(f => f.Key != exceptKey && f.LatestVersion > 0).ToList();
+        return new TenantIndex(
+            [.. others.SelectMany(f => f.GetVersion(f.LatestVersion) is { } v ? FieldRules.Indexed(f.Key, v.Snapshot.Properties) : [])],
+            [.. others.SelectMany(f => f.Versions.SelectMany(v => FieldRules.Indexed(f.Key, v.Snapshot.Properties))).Select(i => i.Name).Distinct()],
+            maxNames);
     }
 }
 

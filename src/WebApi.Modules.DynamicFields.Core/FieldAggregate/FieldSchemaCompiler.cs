@@ -23,7 +23,7 @@ public enum ChildSchemas
 /// which children are allowed (a <c>$ref</c> to each pinned version, <see cref="FieldDialect.VersionId"/>) and how many
 /// (<c>contains</c> with <c>minContains</c> / <c>maxContains</c>). The dialect's keywords add what they cannot: what a
 /// value refers to, the files it takes, and on a root field the tree's limits; and the schema.org, style, editor and
-/// translation annotations.
+/// translation annotations, and how Search indexes each value (<c>x-index</c>, <see cref="Index"/>).
 /// <para>
 /// Every compiled schema names its <c>$schema</c>, children's included: a document reached through <c>$ref</c> does not
 /// inherit it. No keyword of the dialect applies subschemas or changes a standard keyword. The shapes are chosen so a
@@ -38,7 +38,8 @@ public static class FieldSchemaCompiler
         ArgumentNullException.ThrowIfNull(field);
         var schema = new JsonObject
         {
-            ["$schema"] = FieldDialect.Uri,
+            // The dialect the version recorded when it was published: a later edition never changes an old version.
+            ["$schema"] = FieldDialect.Of(field),
             ["$id"] = FieldDialect.VersionId(field.Key, field.Version),
             ["title"] = field.Title
         };
@@ -96,6 +97,7 @@ public static class FieldSchemaCompiler
             if (p.SchemaProperty is not null) schema["schemaOrgProperty"] = p.SchemaProperty;
             if (p.Group is not null) schema["group"] = p.Group;
             if (p.Kind is PropertyKind.Text or PropertyKind.RichText) schema["translatable"] = p.Translatable ?? true;
+            if (Index(field.Key, p) is { } index) schema["x-index"] = index;
             properties[p.Key] = schema;
         }
 
@@ -104,6 +106,19 @@ public static class FieldSchemaCompiler
         if (required.Length > 0) content["required"] = new JsonArray(required);
         return content;
     }
+
+    /// <summary>
+    /// The <c>x-index</c> keyword of a value Search indexes (the dialect's <c>index</c> vocabulary), null for one it does
+    /// not: <c>{ "as": "keyword" | "text" | "number" | "date" | "exists", "name", "facet", "sort" }</c>, every member
+    /// written, the name resolved (<see cref="FieldRules.IndexName"/>), so Search needs no defaults of its own.
+    /// </summary>
+    public static JsonObject? Index(string fieldKey, FieldProperty p) => p.Index is not { } index ? null : new JsonObject
+    {
+        ["as"] = index.As.ToString().ToLowerInvariant(),
+        ["name"] = FieldRules.IndexName(fieldKey, p),
+        ["facet"] = index.Facet,
+        ["sort"] = index.Sort
+    };
 
     /// <summary>Also takes null: through the schema's <c>type</c>, or its <c>enum</c> when it has no type (a choice).</summary>
     private static void OrNull(JsonObject schema)

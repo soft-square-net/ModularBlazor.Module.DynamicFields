@@ -29,6 +29,12 @@ public sealed class PublishedRootFieldsSpec : Specification<FieldDefinition>
         Query.Where(f => f.PublishedUrlPrefix != null).OrderBy(f => f.Key).Include(f => f.Versions).AsNoTracking();
 }
 
+/// <summary>The tenant's published fields, with their versions, untracked: what they index for Search.</summary>
+public sealed class PublishedFieldsSpec : Specification<FieldDefinition>
+{
+    public PublishedFieldsSpec() => Query.Where(f => f.LatestVersion > 0).Include(f => f.Versions).AsNoTracking();
+}
+
 /// <summary>The URL prefixes of the tenant's published root fields other than <paramref name="exceptKey"/>.</summary>
 public sealed class TakenUrlPrefixesSpec : Specification<FieldDefinition, string>
 {

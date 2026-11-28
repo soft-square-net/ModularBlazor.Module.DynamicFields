@@ -46,7 +46,8 @@ public sealed record FieldDetailDto(
 /// <summary>
 /// A published version: what content made with it must match (<see cref="Field"/>), the same as standard JSON
 /// Schema for the content and the style, and <see cref="Schema"/>: the schema of a whole node made with it, in the
-/// DynamicFields dialect (its <c>$schema</c>; GET /api/dynamicfields/schemas/2026-12/dialect).
+/// DynamicFields dialect (its <c>$schema</c>, the dialect the version recorded, <see cref="FieldSnapshot.Dialect"/>;
+/// GET /api/dynamicfields/schemas/2026-12/dialect). Values Search indexes carry <c>x-index</c> in both schemas.
 /// </summary>
 public sealed record FieldVersionDto(
     FieldSnapshot Field, DateTimeOffset PublishedAt, string PublishedBy, JsonElement ContentSchema, JsonElement StyleSchema,

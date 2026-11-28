@@ -2043,6 +2043,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("group")]
         public string? Group { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("index")]
+        public ValueIndex? Index { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2099,6 +2102,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("urlPrefix")]
         public string? UrlPrefix { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dialect")]
+        public string? Dialect { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -2219,6 +2225,27 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
             get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
             set { _additionalProperties = value; }
         }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum IndexAs
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Keyword")]
+        Keyword = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Text")]
+        Text = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Number")]
+        Number = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Date")]
+        Date = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Exists")]
+        Exists = 4,
 
     }
 
@@ -3080,6 +3107,35 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("translation")]
         public JsonElement? Translation { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ValueIndex
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("as")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<IndexAs>))]
+        public IndexAs As { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string? Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("facet")]
+        public bool? Facet { get; set; } = false;
+
+        [System.Text.Json.Serialization.JsonPropertyName("sort")]
+        public bool? Sort { get; set; } = false;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

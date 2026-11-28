@@ -13,11 +13,12 @@
     "https://schemas.soft-square.net/dynamicfields/2026-12/vocab/schema-org": false,
     "https://schemas.soft-square.net/dynamicfields/2026-12/vocab/style": false,
     "https://schemas.soft-square.net/dynamicfields/2026-12/vocab/ui": false,
-    "https://schemas.soft-square.net/dynamicfields/2026-12/vocab/i18n": false
+    "https://schemas.soft-square.net/dynamicfields/2026-12/vocab/i18n": false,
+    "https://schemas.soft-square.net/dynamicfields/2026-12/vocab/index": false
   },
   "$dynamicAnchor": "meta",
   "title": "DynamicFields dialect (2026-12)",
-  "description": "JSON Schema 2020-12 with five vocabularies: reference (asserts), schema-org, style, ui and i18n (annotate). A published field version compiles to one schema in this dialect.",
+  "description": "JSON Schema 2020-12 with six vocabularies: reference (asserts), schema-org, style, ui, i18n and index (annotate). A published field version compiles to one schema in this dialect.",
   "allOf": [
     {
       "$ref": "https://json-schema.org/draft/2020-12/schema"
@@ -36,6 +37,9 @@
     },
     {
       "$ref": "meta/i18n"
+    },
+    {
+      "$ref": "meta/index"
     }
   ]
 }

@@ -28,6 +28,10 @@ public static partial class FieldRules
     public const int MaxGroups = 20;
     public const int UrlPrefixMaxLength = 200;
 
+    /// <summary>The most values of one field Search indexes (<see cref="FieldProperty.Index"/>), so mappings stay small.</summary>
+    public const int MaxIndexedValues = 20;
+    public const int IndexNameMaxLength = 160;
+
     /// <summary>The filter operators a lookup understands.</summary>
     public static IReadOnlyList<string> LookupOps { get; } =
         ["eq", "ne", "contains", "startsWith", "gt", "gte", "lt", "lte", "between", "in", "isEmpty"];
@@ -69,6 +73,66 @@ public static partial class FieldRules
     /// </summary>
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*$")]
     private static partial Regex UrlPrefixPattern();
+
+    /// <summary>
+    /// A Search name of an indexed value: segments of letters, digits and '-' joined by '.', the first starting with a
+    /// lowercase letter: <c>author</c>, <c>section</c>, <c>post.news.datePublished</c> (the default, <c>{fieldKey}.{valueKey}</c>).
+    /// </summary>
+    [GeneratedRegex(@"^[a-z][A-Za-z0-9-]*(?:\.[a-z0-9][A-Za-z0-9-]*)*$")]
+    private static partial Regex IndexNamePattern();
+
+    /// <summary>What each kind can be indexed as (<see cref="ValueIndex.As"/>); a kind not listed is not indexed.</summary>
+    public static IReadOnlyDictionary<PropertyKind, IReadOnlyList<IndexAs>> IndexableAs { get; } = new Dictionary<PropertyKind, IReadOnlyList<IndexAs>>
+    {
+        [PropertyKind.Text] = [IndexAs.Keyword, IndexAs.Text, IndexAs.Exists],
+        [PropertyKind.RichText] = [IndexAs.Text],
+        [PropertyKind.Integer] = [IndexAs.Number, IndexAs.Exists],
+        [PropertyKind.Decimal] = [IndexAs.Number, IndexAs.Exists],
+        [PropertyKind.Date] = [IndexAs.Date, IndexAs.Exists],
+        [PropertyKind.DateTime] = [IndexAs.Date, IndexAs.Exists],
+        [PropertyKind.Choice] = [IndexAs.Keyword, IndexAs.Exists],
+        [PropertyKind.Term] = [IndexAs.Keyword, IndexAs.Exists],
+        [PropertyKind.Keyword] = [IndexAs.Keyword, IndexAs.Exists],
+        [PropertyKind.Lookup] = [IndexAs.Keyword, IndexAs.Exists],
+        [PropertyKind.Asset] = [IndexAs.Exists]
+    };
+
+    /// <summary>The Search name of a value of field <paramref name="fieldKey"/>: its own, or <c>{fieldKey}.{valueKey}</c>.</summary>
+    public static string IndexName(string fieldKey, FieldProperty property) =>
+        property.Index?.Name ?? $"{fieldKey}.{property.Key}";
+
+    /// <summary>The values of a field Search indexes, with their names, in the field's order.</summary>
+    public static IReadOnlyList<IndexedName> Indexed(string fieldKey, IEnumerable<FieldProperty> properties) =>
+        [.. properties.Where(p => p.Index is not null).Select(p => new IndexedName(fieldKey, IndexName(fieldKey, p), p.Index!.As))];
+
+    /// <summary>
+    /// The tenant-wide rules of indexed values, checked when a field is published: a Search name another field's newest
+    /// version uses is indexed as the same type here (one Search field has one type); no name is a path above another
+    /// (<c>a.b</c> beside <c>a.b.c</c>: one would be an object and a value at once); and the tenant uses at most
+    /// <paramref name="maxNames"/> names, counting every published version (Search keeps a name once it has mapped it).
+    /// <paramref name="others"/>: the names of the other fields' newest versions; <paramref name="everPublished"/>: the
+    /// names of every published version of every field, this one's included.
+    /// </summary>
+    public static void CheckTenantIndex(string fieldKey, IReadOnlyList<FieldProperty> properties,
+        IReadOnlyCollection<IndexedName> others, IReadOnlyCollection<string> everPublished, int maxNames)
+    {
+        var mine = Indexed(fieldKey, properties);
+        foreach (var name in mine)
+        {
+            if (others.FirstOrDefault(o => o.Name == name.Name && o.As != name.As) is { } clash)
+                throw new DomainException($"Search name '{name.Name}' is indexed as {clash.As} by '{clash.FieldKey}'; index it as {clash.As} here too, or give it another name.");
+            if (others.FirstOrDefault(o => IsPathAbove(o.Name, name.Name) || IsPathAbove(name.Name, o.Name)) is { } nested)
+                throw new DomainException($"Search names '{name.Name}' and '{nested.Name}' (of '{nested.FieldKey}') nest: one cannot be a path above the other.");
+        }
+        var names = new HashSet<string>(everPublished, StringComparer.Ordinal);
+        names.UnionWith(others.Select(o => o.Name));
+        names.UnionWith(mine.Select(m => m.Name));
+        if (names.Count > maxNames)
+            throw new DomainException($"The tenant indexes at most {maxNames} Search names; publishing '{fieldKey}' would make it {names.Count}. Reuse a name, or stop indexing a value.");
+    }
+
+    private static bool IsPathAbove(string above, string below) =>
+        below.Length > above.Length && below.StartsWith(above, StringComparison.Ordinal) && below[above.Length] == '.';
 
     /// <summary>Whether a text is a valid URL prefix as it stands (no trimming).</summary>
     public static bool IsUrlPrefix(string? prefix) =>
@@ -138,6 +202,7 @@ public static partial class FieldRules
         if (properties.Count > MaxProperties) throw new DomainException($"A field has at most {MaxProperties} properties.");
         Unique(properties.Select(p => p.Key), "property");
         CheckLookupParents(properties);
+        CheckIndexed(ownKey, properties);
         properties = InGroups(properties, groups);
 
         var style = (draft.Style ?? []).Select(CheckStyle).ToList();
@@ -245,9 +310,40 @@ public static partial class FieldRules
             throw new DomainException($"Property '{key}': only an Asset property has accepted file types.");
 
         var group = string.IsNullOrWhiteSpace(p.Group) ? null : p.Group.Trim();
+        var index = p.Index is null ? null : CheckIndex(key, p.Kind, p.Index);
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
-            Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group };
+            Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index };
+    }
+
+    /// <summary>One value's index setting, its name trimmed (null when blank: the default).</summary>
+    private static ValueIndex CheckIndex(string key, PropertyKind kind, ValueIndex index)
+    {
+        if (!Enum.IsDefined(index.As)) throw new DomainException($"Property '{key}' is indexed as an unknown type.");
+        if (!IndexableAs.TryGetValue(kind, out var allowed))
+            throw new DomainException($"Property '{key}': a {kind} value is not indexed for Search.");
+        if (!allowed.Contains(index.As))
+            throw new DomainException($"Property '{key}': a {kind} value is indexed as {string.Join(" or ", allowed)}, not {index.As}.");
+        if (index.Facet && index.As == IndexAs.Text)
+            throw new DomainException($"Property '{key}': text indexed for full-text search has no facet; index it as Keyword for one.");
+        if (index.Sort && index.As is not (IndexAs.Keyword or IndexAs.Number or IndexAs.Date))
+            throw new DomainException($"Property '{key}': only a value indexed as Keyword, Number or Date sorts results.");
+        var name = string.IsNullOrWhiteSpace(index.Name) ? null : index.Name.Trim();
+        if (name is not null && (name.Length > IndexNameMaxLength || !IndexNamePattern().IsMatch(name)))
+            throw new DomainException($"Property '{key}': a Search name is words of letters, digits and '-' joined by '.', starting with a lowercase letter (e.g. author, post.section), at most {IndexNameMaxLength} characters: '{index.Name}'.");
+        return index with { Name = name };
+    }
+
+    /// <summary>A field's indexed values: at most <see cref="MaxIndexedValues"/>, each Search name once, none nested in another.</summary>
+    private static void CheckIndexed(string ownKey, IReadOnlyList<FieldProperty> properties)
+    {
+        var names = Indexed(ownKey, properties).Select(i => i.Name).ToList();
+        if (names.Count > MaxIndexedValues)
+            throw new DomainException($"A field indexes at most {MaxIndexedValues} values for Search (this one {names.Count}).");
+        Unique(names, "Search name");
+        foreach (var name in names)
+            if (names.FirstOrDefault(other => IsPathAbove(name, other)) is { } below)
+                throw new DomainException($"Search names '{name}' and '{below}' nest: one cannot be a path above the other.");
     }
 
     /// <summary>Trimmed, lowercase and without repeats; null when empty (any file).</summary>

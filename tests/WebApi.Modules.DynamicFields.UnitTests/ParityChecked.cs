@@ -14,11 +14,15 @@ public sealed class ParityChecked : IContentValidator
     private static readonly LegacyContentValidator Legacy = new();
     private static readonly SchemaContentValidator Schema = new();
 
-    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve) =>
-        Same(Legacy.Validate(root, resolve), Schema.Validate(root, resolve));
+    /// <summary>
+    /// A tenant is passed on to the schema engine, which then keeps the compiled versions: tests that name one use a tenant
+    /// of their own, since their samples reuse keys and versions for different fields.
+    /// </summary>
+    public IReadOnlyList<ContentIssue> Validate(ContentNode root, Func<string, int, FieldSnapshot?> resolve, string? tenant = null) =>
+        Same(Legacy.Validate(root, resolve), Schema.Validate(root, resolve, tenant));
 
-    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style) =>
-        Same(Legacy.ValidateValues(field, content, style), Schema.ValidateValues(field, content, style));
+    public IReadOnlyList<ContentIssue> ValidateValues(FieldSnapshot field, JsonElement content, JsonElement style, string? tenant = null) =>
+        Same(Legacy.ValidateValues(field, content, style), Schema.ValidateValues(field, content, style, tenant));
 
     private static IReadOnlyList<ContentIssue> Same(IReadOnlyList<ContentIssue> legacy, IReadOnlyList<ContentIssue> schema)
     {

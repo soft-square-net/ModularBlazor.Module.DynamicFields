@@ -125,6 +125,42 @@ published root field, with the newest version's title, description and schema ty
 `urlPrefix` per field (null when the field is not a published root). The field builder has a URL prefix input for root
 fields, with the suggestion of its key.
 
+### The dialect, its versions and indexed values
+
+Every published version compiles to one JSON Schema in the DynamicFields dialect,
+`https://schemas.soft-square.net/dynamicfields/2026-12/dialect` (`schema` on `GET /fields/{key}/versions/{number}`; the
+dialect and its vocabularies at `GET /schemas/2026-12/{name}`: `dialect`, `reference`, `schema-org`, `style`, `ui`,
+`i18n`, `index`). A version records the dialect it was published in (`field.dialect`), so a later edition never changes
+an old version's schema; versions published before it was recorded have none and compile in 2026-12.
+
+The setting `DynamicFields:ValidationEngine` picks what checks content: `legacy`, `schema` (the compiled schemas, with
+JsonSchema.Net) or `compare` (the default: the legacy answer, differences logged). The schema engine keeps compiled
+versions across requests, keyed by tenant, field, version and dialect, at most `DynamicFields:SchemaCacheSize` (default
+1000, least recently used out first). It is the module's own, so the module still unloads (a test unloads it in a
+collectible context with the engine loaded).
+
+A value can be **indexed** for Search (`index` on a value of the draft; the builder has no step for it yet), so posts can
+be filtered, faceted and sorted by it, for example in Desk queues. The compiled schemas carry it as `x-index`, the
+`index` vocabulary's keyword (an annotation: it never changes what content is valid):
+
+```json
+"x-index": { "as": "keyword", "name": "author", "facet": true, "sort": true }
+```
+
+| Member | Meaning |
+| --- | --- |
+| `as` | `keyword` (exact terms), `text` (full text), `number`, `date`, or `exists` (only whether the value is there) |
+| `name` | The Search field, shared across fields (one `author` facet over articles, news and reviews); default `{fieldKey}.{valueKey}`. Letters, digits and `-` in words joined by `.`, the first starting with a lowercase letter, at most 160 characters. Always written, resolved |
+| `facet` | Counts per value are offered (not with `text`) |
+| `sort` | Results can be sorted by it (`keyword`, `number`, `date`) |
+
+What each kind can be indexed as: Text `keyword`, `text` or `exists`; RichText `text` only; Integer and Decimal `number`
+or `exists`; Date and DateTime `date` or `exists`; Choice, Term, Keyword and Lookup (its key) `keyword` or `exists`;
+Asset `exists` only. Boolean and Url are not indexed. A field indexes at most 20 values, each name once. Publishing also
+checks the tenant: a name another field's newest version uses must have the same `as`; no name may be a path above
+another (`desk` beside `desk.author`); and the tenant's fields use at most `DynamicFields:MaxIndexedNames` names (default
+200), counting every published version, since Search keeps a name once it has mapped it.
+
 ### The Blazor client
 
 The **Fields** menu entry opens the Fields page (`/dynamicfields`): the fields a page at a time, a search box, a
