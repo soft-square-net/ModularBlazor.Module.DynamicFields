@@ -7,7 +7,9 @@
   Dialog "Module.DynamicFields/edit-content": edits one content node with the form its field defines. For any module
   (IModuleDialogs.ShowAsync); the Contents editor opens it for each node of a post.
     parameters  { field: "block.image", version?: number (0 or none: the newest), content?: {...}, style?: {...},
-                  nodeId?: "n3f9c2a1b7d04", group?: "seo" (a root field's value group: only its values, no style) }
+                  nodeId?: "n3f9c2a1b7d04", group?: "seo" (a root field's value group: only its values, no style),
+                  suggestions?: { "<value key>": ["name", ...] } (names for a Keyword or Term value's picker, e.g. an
+                  AI's keywords: passed to the picker dialog as its suggestions; nothing is chosen with them) }
     result      { field, version, nodeId, content, style }   checked by the server before the dialog closes
   The result always has a node id: the one given, else a new one (NodeIds.New). Translation and design overlays key on
   it, so a caller keeps it with the node. With a group, the other values come back as they were given.
@@ -21,7 +23,7 @@
   }
   else
   {
-    <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" />
+    <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions" />
   }
 </div>
 <div class="mud-dialog-actions">
@@ -34,7 +36,8 @@
   [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
 
   /// <summary>The caller's parameters (web JSON).</summary>
-  private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style, string? NodeId, string? Group);
+  private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style, string? NodeId, string? Group,
+    Dictionary<string, List<string>?>? Suggestions);
 
   private ContentEditorState? _state;
   private Dictionary<string, string> _issues = [];
@@ -42,6 +45,7 @@
   private bool _styleOpen;
   private string _nodeId = "";
   private string? _group;
+  private IReadOnlyDictionary<string, IReadOnlyList<string>>? _suggestions;
 
   private IReadOnlyList<string> OtherIssues => Error is null ? _otherIssues : [Error, .. _otherIssues];
 
@@ -62,6 +66,7 @@
       _nodeId = NodeIds.OrNew(parameters.NodeId);
       _group = version.Field.Groups?.Any(g => g.Key == parameters.Group) == true ? parameters.Group : null;
       _styleOpen = parameters.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
+      _suggestions = ContentEditorForm.CleanSuggestions(parameters.Suggestions);
     }, toast: false);
   }
 
