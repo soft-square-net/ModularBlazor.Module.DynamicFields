@@ -3,7 +3,7 @@
   "$id": "https://schemas.soft-square.net/dynamicfields/2026-12/meta/ui",
   "$dynamicAnchor": "meta",
   "title": "DynamicFields editor vocabulary",
-  "description": "Annotations for editors: value groups, the dialog that edits a field, and whether (and where) a post can be made of it.",
+  "description": "Annotations for editors: value groups, the dialog that edits a field, whether (and where) a post can be made of it, and where a user value's picker starts.",
   "type": [
     "object",
     "boolean"
@@ -44,6 +44,11 @@
     "canBeRoot": {
       "description": "Whether a post can be made of this field.",
       "type": "boolean"
+    },
+    "unitId": {
+      "description": "The organization unit a user value's picker starts in.",
+      "type": "string",
+      "minLength": 1
     },
     "urlPrefix": {
       "description": "A root field's public route prefix: news, ar/news.",

@@ -360,6 +360,17 @@
                         }
                       </div>
                     }
+                    @if (r.Kind == PropertyKind.User)
+                    {
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-unit")">@L["Starting organization unit"]</label>
+                        <div class="mud-input-wrapper"><input id="@($"{id}-unit")" class="mud-input-slot" dir="ltr" maxlength="128" @bind="r.UnitIdText" @bind:event="oninput" placeholder="@L["Optional: a unit id"]" /></div>
+                        <p class="mud-input-helper-text">@L["The Organization module's people picker opens in this unit. Empty: it opens on all people."]</p>
+                      </div>
+                      <p class="mud-typography mud-typography-body2 mn-muted">
+                        @L["Authors pick members of the organization by name, with the people picker (the Organization module's when it is installed). The value keeps the person's id; names are shown, never stored."]
+                      </p>
+                    }
                     @if (r.Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term)
                     {
                       <p class="mud-typography mud-typography-body2 mn-muted">
@@ -812,6 +823,7 @@
     PropertyKind.Keyword => "Keyword",
     PropertyKind.Term => "Taxonomy term",
     PropertyKind.Lookup => "Item of a list",
+    PropertyKind.User => "Person (member)",
     _ => kind.ToString()
   }];
 

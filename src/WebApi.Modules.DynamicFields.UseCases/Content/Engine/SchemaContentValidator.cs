@@ -362,6 +362,7 @@ public sealed class SchemaContentValidator : IContentValidator
                 PropertyKind.DateTime => $"{label} is a date and time with its offset (ISO 8601, e.g. 2026-11-21T09:30:00+02:00).",
                 PropertyKind.Url => $"{label} is an http or https address.",
                 PropertyKind.Choice => $"{label} is one of: {string.Join(", ", p.Options ?? [])}.",
+                PropertyKind.User => $"{label} is a user id of 1 to {ContentTreeValidator.MaxIdLength} characters.",
                 _ => $"{label} is an id of 1 to {ContentTreeValidator.MaxIdLength} characters."
             });
         }

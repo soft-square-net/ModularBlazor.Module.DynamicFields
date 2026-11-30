@@ -27,6 +27,7 @@ public static partial class FieldRules
     public const int AcceptMaxLength = 100;
     public const int MaxGroups = 20;
     public const int UrlPrefixMaxLength = 200;
+    public const int UnitIdMaxLength = 128;
 
     /// <summary>The most values of one field Search indexes (<see cref="FieldProperty.Index"/>), so mappings stay small.</summary>
     public const int MaxIndexedValues = 20;
@@ -94,7 +95,8 @@ public static partial class FieldRules
         [PropertyKind.Term] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Keyword] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Lookup] = [IndexAs.Keyword, IndexAs.Exists],
-        [PropertyKind.Asset] = [IndexAs.Exists]
+        [PropertyKind.Asset] = [IndexAs.Exists],
+        [PropertyKind.User] = [IndexAs.Keyword, IndexAs.Exists]
     };
 
     /// <summary>The Search name of a value of field <paramref name="fieldKey"/>: its own, or <c>{fieldKey}.{valueKey}</c>.</summary>
@@ -309,11 +311,18 @@ public static partial class FieldRules
         else if (p.Accept is { Count: > 0 })
             throw new DomainException($"Property '{key}': only an Asset property has accepted file types.");
 
+        var unitId = string.IsNullOrWhiteSpace(p.UnitId) ? null : p.UnitId.Trim();
+        if (unitId is not null && p.Kind != PropertyKind.User)
+            throw new DomainException($"Property '{key}': only a User property has a starting organization unit.");
+        if (unitId is { Length: > UnitIdMaxLength })
+            throw new DomainException($"User '{key}': an organization unit id is at most {UnitIdMaxLength} characters.");
+
         var group = string.IsNullOrWhiteSpace(p.Group) ? null : p.Group.Trim();
         var index = p.Index is null ? null : CheckIndex(key, p.Kind, p.Index);
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
-            Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index };
+            Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
+            UnitId = unitId };
     }
 
     /// <summary>One value's index setting, its name trimmed (null when blank: the default).</summary>

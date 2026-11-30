@@ -52,7 +52,14 @@ public enum PropertyKind
     /// An item of another module's lookup, <see cref="FieldProperty.Lookup"/> (JSON object: <c>{ key, text, path? }</c>).
     /// The key is the value; the text is kept so the content shows without asking the owner.
     /// </summary>
-    Lookup
+    Lookup,
+
+    /// <summary>
+    /// The id of a member of the tenant (JSON string: the user id, the token's <c>sub</c>), picked with the user picker.
+    /// Only the id is stored; names (and email addresses, for those who may see them) are looked up when shown.
+    /// <see cref="FieldProperty.UnitId"/> is the organization unit the picker starts in.
+    /// </summary>
+    User
 }
 
 /// <summary>
@@ -65,7 +72,8 @@ public enum PropertyKind
 /// type (<c>image/png</c>), a family (<c>image/*</c>) or an extension (<c>.pdf</c>), as the file picker's accept list.
 /// <see cref="Group"/>: the key of the <see cref="PropertyGroup"/> the value belongs to (a root field's only; null when the
 /// field has no groups). <see cref="Index"/>: whether and how Search indexes the value (<see cref="ValueIndex"/>; null: not
-/// indexed), published as the <c>x-index</c> keyword of the dialect's <c>index</c> vocabulary.
+/// indexed), published as the <c>x-index</c> keyword of the dialect's <c>index</c> vocabulary. <see cref="UnitId"/>: the
+/// organization unit a User property's picker starts in (that kind only; null: the picker's own start).
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -84,7 +92,8 @@ public sealed record FieldProperty(
     LookupBinding? Lookup = null,
     IReadOnlyList<string>? Accept = null,
     string? Group = null,
-    ValueIndex? Index = null);
+    ValueIndex? Index = null,
+    string? UnitId = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Lookups;
+using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
@@ -19,6 +20,7 @@ public class FieldHandlers
     private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
     private readonly TestClock _clock = new();
     private readonly ILookupClient _lookups = Substitute.For<ILookupClient>();
+    private readonly IUserNames _users = Substitute.For<IUserNames>();
     private readonly IOptions<DynamicFieldsOptions> _options = Options.Create(new DynamicFieldsOptions());
     private readonly TestTenant _tenant = new($"tenant-{Guid.NewGuid():N}");
 
@@ -163,7 +165,7 @@ public class FieldHandlers
             Published("block.image", Image()),
             Published("post.news", NewsPost(), new() { ["block.paragraph"] = 1, ["block.image"] = 1 })
         ]);
-        var handler = new ValidateContentHandler(_read, _lookups, new ParityChecked(), _tenant);
+        var handler = new ValidateContentHandler(_read, _lookups, _users, new ParityChecked(), _tenant);
 
         (await handler.Handle(new ValidateContentQuery(Post()), Ct)).Value.Valid.ShouldBeTrue();
 
