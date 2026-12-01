@@ -138,7 +138,7 @@ public static class FieldSchemaCompiler
             PropertyKind.DateTime => new JsonObject { ["type"] = "string", ["format"] = "date-time" },
             PropertyKind.Url => new JsonObject { ["type"] = "string", ["format"] = "uri", ["pattern"] = "^https?://" },
             PropertyKind.Choice => new JsonObject { ["enum"] = new JsonArray([.. (p.Options ?? []).Select(o => (JsonNode)o)]) },
-            PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term => new JsonObject
+            PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User => new JsonObject
             {
                 ["type"] = "string", ["minLength"] = 1, ["maxLength"] = ContentTreeValidator.MaxIdLength, ["pattern"] = @"\S",
                 ["refKind"] = p.Kind.ToString().ToLowerInvariant()
@@ -154,6 +154,7 @@ public static class FieldSchemaCompiler
         if (p.Minimum is { } low) schema["minimum"] = low;
         if (p.Maximum is { } high) schema["maximum"] = high;
         if (p.Accept is { Count: > 0 } accept) schema["accept"] = new JsonArray([.. accept.Select(a => (JsonNode)a)]);
+        if (p.UnitId is { } unit) schema["unitId"] = unit;
         return schema;
     }
 

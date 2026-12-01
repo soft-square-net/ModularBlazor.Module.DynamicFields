@@ -1,5 +1,6 @@
 using System.Text.Json;
 using soft.square.net.WebApi.Contracts.Lookups;
+using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
@@ -16,7 +17,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate
 public sealed record ValidateNodeQuery(string Field, int FieldVersion, JsonElement Content, JsonElement Style)
     : IQuery<Result<ContentReport>>;
 
-public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IContentValidator validator, ITenantContext tenant) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
+public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IUserNames users, IContentValidator validator, ITenantContext tenant) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
 {
     public async ValueTask<Result<ContentReport>> Handle(ValidateNodeQuery query, CancellationToken ct)
     {
@@ -27,6 +28,7 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
         var issues = validator.ValidateValues(version.Snapshot, query.Content, query.Style, tenant.TenantId).ToList();
         var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, query.Content, query.Style);
         await LookupReferences.CheckAsync([(node, version.Snapshot, "")], lookups, issues, ct);
+        await UserReferences.CheckAsync([(node, version.Snapshot, "")], users, issues, ct);
         return ContentReport.Of(issues);
     }
 }

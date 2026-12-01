@@ -142,7 +142,9 @@ public class StarterFieldsTests
         post.Properties.Where(p => p.Required).Select(p => p.Key)
             .ShouldBe(["headline", "description", "image", "author", "datePublished"]);
         var has = SchemaOrgCatalog.PropertiesOf(schemaType).Select(p => p.Name).ToHashSet();
-        foreach (var value in post.Properties) has.ShouldContain(value.SchemaProperty!, $"{key}.{value.Key}");
+        // Every value is a schema.org property, except the staff authors (members, by id), which JSON-LD leaves out.
+        post.Properties.Where(p => p.SchemaProperty is null).Select(p => p.Key).ShouldBe(["staffAuthors"]);
+        foreach (var value in post.Properties.Where(p => p.SchemaProperty is not null)) has.ShouldContain(value.SchemaProperty!, $"{key}.{value.Key}");
     }
 
     [Fact]

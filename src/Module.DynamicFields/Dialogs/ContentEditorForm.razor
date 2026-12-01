@@ -1,5 +1,6 @@
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
+@using soft.square.net.ModularBlazor.Abstractions.Users
 @inject IModuleDialogs ModuleDialogs
 @inject IStringLocalizer<ContentEditorForm> L
 
@@ -13,6 +14,9 @@
     (Module.Storage/pick-files), limited to the property's accept list (image/*, video/*, .pdf, ...). The files it
     answers with are shown by name, images as a thumbnail when they have a public address;
   - Keyword: Module.Keywords/pick-concepts; Term: Module.Taxonomies/pick-terms.
+  User values are the platform's UserField: people by name (and email address, for users who may see addresses), never a
+  bare id; type a name, or "Browse…" for the user picker (picker:user: the Organization module's when it is installed and
+  the user may read it, starting in the property's unit, else the host's).
   A caller's Suggestions (value key → names, e.g. an AI's keywords) go to that value's picker as { suggestions: [names] }:
   the picker shows them as chips to search and match; nothing is chosen with them.
   Without one, the id is typed.
@@ -73,6 +77,19 @@
                               Values="@value.Picks" ValuesChanged="items => Pick(value, items)" />
         }
       </div>
+    }
+    else if (p.Kind == PropertyKind.User)
+    {
+      @if (value.Multiple)
+      {
+        <UserField Label="@p.Label" Required="@value.Required" Multiple UnitId="@p.UnitId" PickerTitle="@p.Label"
+                   Values="@value.Items" ValuesChanged="ids => SetPeople(value, ids)" />
+      }
+      else
+      {
+        <UserField Label="@p.Label" Required="@value.Required" UnitId="@p.UnitId" PickerTitle="@p.Label"
+                   Value="@(value.Text.Trim().Length > 0 ? value.Text : null)" ValueChanged="id => value.Text = id ?? string.Empty" />
+      }
     }
     else if (p.Kind == PropertyKind.Boolean && !value.Multiple)
     {
@@ -328,6 +345,13 @@
       if (value.Items.Count == 0) value.Items.Add("");
     }
     else value.Text = ids.FirstOrDefault() ?? "";
+  }
+
+  /// <summary>A multiple User value's ids, as the user field answers them (in the order picked).</summary>
+  private static void SetPeople(ContentEditorState.ValueState value, IReadOnlyList<string> ids)
+  {
+    value.Items.Clear();
+    value.Items.AddRange(ids);
   }
 
   private void Pick(ContentEditorState.ValueState value, IReadOnlyList<LookupItem> items)

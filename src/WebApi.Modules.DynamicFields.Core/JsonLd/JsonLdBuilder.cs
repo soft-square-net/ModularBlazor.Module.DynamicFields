@@ -36,7 +36,8 @@ public sealed record JsonLdDocument(JsonObject JsonLd, IReadOnlyList<ContentIssu
 /// published field versions and what <see cref="JsonLdOptions"/> gives, and stores nothing.
 /// <list type="bullet">
 ///   <item>The root's values go under their <see cref="FieldProperty.SchemaProperty"/>, converted by kind: an image file
-///   is an ImageObject, a person a Person, rich text plain text, a keyword or term its name, a lookup item its text.</item>
+///   is an ImageObject, a person a Person, rich text plain text, a keyword or term its name, a lookup item its text. A User value is left out,
+///   even when it names a schema.org property: JSON-LD never carries user ids.</item>
 ///   <item>The contents, in reading order (the tree's order, depth first): an image (ImageObject) is added to
 ///   <c>image</c>, a video to <c>video</c>, an audio to <c>audio</c> (each only when its file is given); a gallery's
 ///   media to <c>associatedMedia</c>; a
@@ -150,7 +151,7 @@ public static partial class JsonLdBuilder
                         Add(ld, "citation", quote);
                         break;
                     default:
-                        foreach (var p in field.Properties.Where(p => p.SchemaProperty is { } sp && TextProperties.Contains(sp)))
+                        foreach (var p in field.Properties.Where(p => p.Kind != PropertyKind.User && p.SchemaProperty is { } sp && TextProperties.Contains(sp)))
                             foreach (var text in Texts(child.Content, p))
                                 body.Add(text);
                         Contents(ld, child.Children ?? [], at, depth + 1, body);
@@ -195,7 +196,8 @@ public static partial class JsonLdBuilder
         {
             foreach (var p in field.Properties)
             {
-                if (p.SchemaProperty is not { } name) continue;
+                // A User value is never published as JSON-LD (no user ids in public data, not even as a placeholder).
+                if (p.SchemaProperty is not { } name || p.Kind == PropertyKind.User) continue;
                 var value = content.ValueKind == JsonValueKind.Object && content.TryGetProperty(p.Key, out var v) ? v : default;
 
                 if (contentFile && name == "contentUrl" && p.Kind == PropertyKind.Asset)

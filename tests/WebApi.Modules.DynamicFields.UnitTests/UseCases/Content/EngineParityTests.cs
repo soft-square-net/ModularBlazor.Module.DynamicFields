@@ -31,6 +31,8 @@ public class EngineParityTests
             new("link", "Link", PropertyKind.Url),
             new("kind", "Kind", PropertyKind.Choice, Required: true, Options: ["a", "b"]),
             new("photo", "Photo", PropertyKind.Asset),
+            new("owner", "Owner", PropertyKind.User),
+            new("staff", "Staff", PropertyKind.User, Multiple: true),
             new("tags", "Tags", PropertyKind.Term, Required: true, Multiple: true),
             new("items", "Items", PropertyKind.Lookup, Multiple: true, Lookup: new LookupBinding("inventory.items", MaxSelections: 2)),
             new("place", "Place", PropertyKind.Lookup, Lookup: new LookupBinding("geo.places", Recursive: true, MaxDepth: 3))
@@ -62,6 +64,10 @@ public class EngineParityTests
     [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "place": { "key": " ", "path": [7, { "text": "no key" }, { "key": "2", "other": 1 }] } }""")]
     [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "place": { "key": "9", "path": "up" } }""")]
     [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "place": { "key": "9", "text": 5 } }""")]
+    [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "owner": "u-1", "staff": ["u-1", "u-2"] }""")]
+    [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "owner": "", "staff": [" ", 7, null] }""")]
+    [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "owner": 42, "staff": "u-1" }""")]
+    [InlineData("""{ "title": "Fine", "kind": "a", "tags": ["t1"], "owner": { "id": "u-1" }, "staff": null }""")]
     [InlineData("""[]""")]
     [InlineData("""null""")]
     public void ValuesAgree(string content) => Values(content);

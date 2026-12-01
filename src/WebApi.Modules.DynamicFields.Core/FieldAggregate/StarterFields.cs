@@ -8,7 +8,8 @@ public sealed record StarterField(string Key, FieldDraft Draft);
 /// <summary>
 /// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery) and posts
 /// (article, news, review, blog post, video, reportage, photo story, other) built on the schema.org catalog, with the
-/// values search engines ask for marked required. Each post has its static URL (<see cref="FieldDraft.UrlPrefix"/>):
+/// values search engines ask for marked required. Every post also has <c>staffAuthors</c>, the members who wrote it (a
+/// User value, optional, beside the <c>author</c> byline). Each post has its static URL (<see cref="FieldDraft.UrlPrefix"/>):
 /// <c>articles</c>, <c>news</c>, <c>reviews</c>, <c>blog</c>, <c>videos</c>, <c>reportage</c>, <c>photo-stories</c>,
 /// <c>posts</c>. A tenant installs them on demand; they then are ordinary fields it can change and publish
 /// again. Listed children first, so installing in this order can publish each field right away.
@@ -42,6 +43,13 @@ public static class StarterFields
         new("seo", "Search and sharing", "The summary and keywords search engines and link previews show.")
     ];
 
+    /// <summary>
+    /// The newsroom's own people who wrote a post, picked with the user picker (ids, shown by name). Beside the
+    /// <c>author</c> byline (text, as published), not instead of it; not a schema.org property, so JSON-LD leaves it out.
+    /// </summary>
+    private static FieldProperty StaffAuthors { get; } = new("staffAuthors", "Staff authors", PropertyKind.User, Multiple: true,
+        HelpText: "Members of the organization who wrote it; the byline above is what readers see.");
+
     private static IReadOnlyList<FieldProperty> PostValues(params FieldProperty[] extra) =>
     [
         P("headline", required: true),
@@ -49,6 +57,7 @@ public static class StarterFields
           help: "One or two sentences; search results and link previews show it.", maxLength: 300) with { Group = "seo" },
         P("image", "image", "Main image", required: true, help: "Shown in previews and search results; at least 1200 pixels wide."),
         P("author", required: true),
+        StaffAuthors,
         P("datePublished", required: true),
         P("dateModified"),
         P("section", "articleSection", "Section"),

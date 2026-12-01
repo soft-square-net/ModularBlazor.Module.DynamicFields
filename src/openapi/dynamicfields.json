@@ -979,6 +979,12 @@
                 "$ref": "#/components/schemas/ValueIndex"
               }
             ]
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1540,7 +1546,8 @@
           "Asset",
           "Keyword",
           "Term",
-          "Lookup"
+          "Lookup",
+          "User"
         ],
         "type": "string"
       },

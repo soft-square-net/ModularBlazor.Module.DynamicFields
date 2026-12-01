@@ -8,8 +8,9 @@ A field is one kind of content (a news post, a paragraph, an image, an album) as
 [schema.org](https://schema.org/CreativeWork) type, with:
 
 - its **values** (`properties`): key, label, kind (Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url, Choice,
-  Asset, Keyword, Term, Lookup), required, list or single, limits, and the schema.org property it is published as; an
-  Asset (a file) may say which files it takes (`accept`: `image/*`, `video/mp4`, `.pdf`, ...);
+  Asset, Keyword, Term, Lookup, User), required, list or single, limits, and the schema.org property it is published as; an
+  Asset (a file) may say which files it takes (`accept`: `image/*`, `video/mp4`, `.pdf`, ...); a User (a member of the
+  tenant, see [User values](#user-values)) may say which organization unit its picker starts in (`unitId`);
 - for a field a post can be made of, optional **value groups** (`groups`: `main`, `seo`, ...): each value is in one
   (`group`; none: the first), so one group can be edited, reviewed and routed apart (the SEO section gets `seo`). Content
   still stores every value flat;
@@ -91,7 +92,9 @@ required alternative text), `block.video`, `block.audio`, `block.gallery` (of im
 (URL prefix `articles`), `post.news` (`news`), `post.review` (`reviews`, a schema.org Review with what it reviews and its
 rating), `post.blog` (`blog`), `post.video` (`videos`), `post.reportage` (`reportage`, a schema.org ReportageNewsArticle
 with a dateline), `post.photo-story` (`photo-stories`, an Article whose pictures are in its gallery and image blocks) and
-`post.other` (`posts`, an Article), which may contain any block. The posts group their values: `main` (Story) and `seo`
+`post.other` (`posts`, an Article), which may contain any block. Every post also has `staffAuthors` ("Staff authors"):
+the members who wrote it, a User value (multiple, optional) beside the `author` byline, which stays text as published.
+It has no schema.org property, so JSON-LD leaves it out. The posts group their values: `main` (Story) and `seo`
 (Search and sharing: the summary and keywords). `post.video` is a schema.org VideoObject with the same value keys as the
 other posts, published under a video's names: `headline` as `name`, `image` as `thumbnailUrl` and `datePublished` as
 `uploadDate` (the three Google requires), and `section` as `genre`. It adds the video file (`video`, `video/*`),
@@ -156,7 +159,7 @@ be filtered, faceted and sorted by it, for example in Desk queues. The compiled 
 
 What each kind can be indexed as: Text `keyword`, `text` or `exists`; RichText `text` only; Integer and Decimal `number`
 or `exists`; Date and DateTime `date` or `exists`; Choice, Term, Keyword and Lookup (its key) `keyword` or `exists`;
-Asset `exists` only. Boolean and Url are not indexed. A field indexes at most 20 values, each name once. Publishing also
+Asset `exists` only; User (the user id, never a name or address) `keyword` or `exists`. Boolean and Url are not indexed. A field indexes at most 20 values, each name once. Publishing also
 checks the tenant: a name another field's newest version uses must have the same `as`; no name may be a path above
 another (`desk` beside `desk.author`); and the tenant's fields use at most `DynamicFields:MaxIndexedNames` names (default
 200), counting every published version, since Search keeps a name once it has mapped it.
@@ -212,6 +215,8 @@ Asset, Keyword and Term values are ids, with a Choose button when the user's cat
   (an image in a public folder as a thumbnail). The builder sets `accept` per Asset value, typed or with one click
   (Any file, Images, Video, Audio, Documents);
 - **Keyword:** `Module.Keywords/pick-concepts`; **Term:** `Module.Taxonomies/pick-terms`.
+
+User values are the platform's `UserField`, never a bare id (see [User values](#user-values)).
 Rich text is a plain textarea for now. The form itself is `ContentEditorForm`, which the builder's
 preview also shows.
 
@@ -252,6 +257,34 @@ It shows each value's source beside an input in the target language (right to le
 languages), its state, "Copy the source" and "Still right" for a stale one. The field builder's "Try translating"
 button opens it with the content the editor returned.
 
+### User values
+
+A **User** value holds members of the tenant: a JSON string, the user id (the token's `sub`), or an array of them when
+the value is multiple. Names and email addresses are never stored; they are looked up when shown. Platform
+`1.0.0-preview.15` or later.
+
+- **Schemas:** the published JSON Schema marks it `"x-reference": "user"` (and `"x-unit"` when it has a starting unit);
+  the dialect schema `"refKind": "user"` (the `reference` vocabulary) and `"unitId"` (the `ui` vocabulary).
+- **The builder** lists it as "Person (member)". Its options are Multiple and an optional **starting organization unit**
+  (`unitId`, at most 128 characters, typed as the unit's id): the Organization module's people picker opens there.
+- **The editor** shows it as the platform's `UserField`: chips with the person's name, their email address only for
+  users who hold `users.email.read`, and a "Suspended" mark; type a name, or **Browse…** for the user picker
+  (`picker:user`: the Organization module's when it is installed and the user holds `org.read`, else the host's
+  `platform/pick-user`). An id that is no longer a member shows as "Unknown user" and can be removed.
+- **Validation** checks the shape (a non-empty id of at most 128 characters) in both engines, then asks the identity
+  service once per request (`IUserNames.ResolveAsync`, as the caller, 200 ids a request) which ids are members. An id
+  that is not a member (unknown, removed, only invited) is an issue at its value: `Staff authors: 'id' is not a member
+  of this tenant.` A suspended member who had joined still counts. When the identity service cannot answer, or the
+  caller is not an active member, every User value is an issue ("could not be checked"): content is never accepted
+  unchecked, as with lookups. Members whose display name is missing or is their address are not in `IUserNames`'s
+  answer, so they cannot be picked or kept either.
+- **Search** may index it as `keyword` (the id; a "by staff author" facet) or `exists`.
+- **JSON-LD** leaves it out (above).
+
+Starter posts installed before this version have no `staffAuthors`: installing again skips fields the tenant has, so
+add the value in the builder (key `staffAuthors`, kind Person, Multiple) and publish, or delete and reinstall an
+unused starter.
+
 ### JSON-LD
 
 `JsonLdBuilder` (Core) turns a post into schema.org JSON-LD from its kind and each content's schema.org mapping;
@@ -269,7 +302,8 @@ contents as children, in reading order. This module only has ids, so the caller 
 | A quotation | `citation`: a `Quotation` (`spokenByCharacter` a `Person`) |
 | Any other content | Its `text`/`headline` values to `articleBody` (`text` when the kind is not an Article), in reading order, a blank line between |
 
-A value whose file or name is not given is left out, and so is a media content without its file; a node whose field
+A User value is always left out, even when it names a schema.org property (JSON-LD never carries user ids; a public
+site resolves staff authors' names itself). A value whose file or name is not given is left out, and so is a media content without its file; a node whose field
 version is not published is left out and listed in `skipped`. `placeholders: true` shows what is empty as `‹label›`.
 
 ## Building

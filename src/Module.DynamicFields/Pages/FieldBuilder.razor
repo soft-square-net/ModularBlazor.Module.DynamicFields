@@ -231,10 +231,11 @@
                   <button type="button" class="df-row-toggle" aria-expanded="@r.Open" @onclick="() => r.Open = !r.Open">
                     <span class="df-caret" aria-hidden="true">▸</span>
                     <strong>@(r.Label.Length > 0 ? r.Label : "(no label)")</strong>
-                    <span class="mn-chip">@KindLabel(r.Kind)@(r.Multiple ? " · list" : "")</span>
+                    <span class="mn-chip">@KindLabel(r.Kind)@(r.Multiple ? " · " + L["list"] : "")</span>
                     @if (r.Required) { <span class="mn-chip df-required">@L["required"]</span> }
                     @if (_s.GroupOf(r) is { } inGroup) { <span class="mn-chip">@GroupLabel(inGroup)</span> }
                     @if (r.SchemaProperty is { Length: > 0 } sp) { <span class="df-schema">schema.org: @sp</span> }
+                    else if (r.Kind == PropertyKind.User) { <span class="df-schema">@L["not published (members)"]</span> }
                     else { <span class="df-schema df-warn-text">@L["no schema.org property"]</span> }
                   </button>
                   <span class="df-row-tools">
@@ -359,6 +360,17 @@
                                   @onclick="() => SetAccept(r, preset.Accept)">@L[preset.Label]</button>
                         }
                       </div>
+                    }
+                    @if (r.Kind == PropertyKind.User)
+                    {
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-unit")">@L["Starting organization unit"]</label>
+                        <div class="mud-input-wrapper"><input id="@($"{id}-unit")" class="mud-input-slot" dir="ltr" maxlength="128" @bind="r.UnitIdText" @bind:event="oninput" placeholder="@L["Optional: a unit id"]" /></div>
+                        <p class="mud-input-helper-text">@L["The Organization module's people picker opens in this unit. Empty: it opens on all people."]</p>
+                      </div>
+                      <p class="mud-typography mud-typography-body2 mn-muted">
+                        @L["Authors pick members of the organization by name, with the people picker (the Organization module's when it is installed). The value keeps the person's id; names are shown, never stored."]
+                      </p>
                     }
                     @if (r.Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term)
                     {
@@ -604,9 +616,12 @@
 
   private sealed record Step(int Index, string Label, int? Count, bool Done, bool Warn);
 
-  /// <summary>A value an author or a search engine would miss: no label, or no schema.org property.</summary>
+  /// <summary>
+  /// A value an author or a search engine would miss: no label, or no schema.org property. A User value needs none:
+  /// JSON-LD never carries members.
+  /// </summary>
   private static bool NeedsAttention(FieldBuilderState.PropertyRow row) =>
-    row.Label.Trim().Length == 0 || string.IsNullOrWhiteSpace(row.SchemaProperty);
+    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind != PropertyKind.User);
 
   private IEnumerable<Step> Steps()
   {
@@ -812,6 +827,7 @@
     PropertyKind.Keyword => "Keyword",
     PropertyKind.Term => "Taxonomy term",
     PropertyKind.Lookup => "Item of a list",
+    PropertyKind.User => "Person (member)",
     _ => kind.ToString()
   }];
 

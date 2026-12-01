@@ -205,6 +205,11 @@ public static class ContentTreeValidator
             case PropertyKind.Lookup:
                 LookupValue(p, value, at, issues);
                 return;
+            case PropertyKind.User:
+                // Whether the id is a member of the tenant is checked with the identity service (ValidateContent's second step).
+                if (!String(value, out var user) || user.Trim().Length is 0 || user.Length > MaxIdLength)
+                    issues.Add(new(at, $"{p.Label} is a user id of 1 to {MaxIdLength} characters."));
+                return;
         }
     }
 

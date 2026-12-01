@@ -2046,6 +2046,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("index")]
         public ValueIndex? Index { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("unitId")]
+        public string? UnitId { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2613,6 +2616,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Runtime.Serialization.EnumMember(Value = @"Lookup")]
         Lookup = 12,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"User")]
+        User = 13,
 
     }
 

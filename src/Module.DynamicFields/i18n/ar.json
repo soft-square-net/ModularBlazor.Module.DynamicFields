@@ -262,5 +262,11 @@
   "What it is": "ما هو",
   "What it can contain": "ما يمكن أن يحتويه",
   "Live": "مباشر",
-  "Suggested: {0} (Choose… lists them)": "مقترح: {0} (تعرضها «اختر…»)"
+  "Suggested: {0} (Choose… lists them)": "مقترح: {0} (تعرضها «اختر…»)",
+  "Person (member)": "شخص (عضو)",
+  "Starting organization unit": "الوحدة التنظيمية الأولى",
+  "Optional: a unit id": "اختياري: معرّف وحدة",
+  "The Organization module's people picker opens in this unit. Empty: it opens on all people.": "تفتح أداة اختيار الأشخاص في وحدة المؤسسة على هذه الوحدة. إن تُرك فارغًا تفتح على جميع الأشخاص.",
+  "Authors pick members of the organization by name, with the people picker (the Organization module's when it is installed). The value keeps the person's id; names are shown, never stored.": "يختار المؤلفون أعضاء المؤسسة بالاسم، بأداة اختيار الأشخاص (أداة وحدة المؤسسة عند تثبيتها). تحفظ القيمة معرّف الشخص؛ تُعرض الأسماء ولا تُخزَّن أبدًا.",
+  "not published (members)": "لا يُنشر (أعضاء)"
 }
