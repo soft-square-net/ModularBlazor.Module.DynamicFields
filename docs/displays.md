@@ -364,6 +364,28 @@ body. A Keywords concept has a slug, labels per language (with alternative label
 Module.Seo provides the matching (a text pass over the rendered body); the renderer asks for it when the module is
 installed.
 
+### What the SEO design asks of displays
+
+The Module.Seo design (`page-rules.md`, `site-and-crawl.md`, `dependencies.md`) adds these to DynamicFields and the
+renderer:
+
+- **Images**: the renderer writes `srcset` from Storage's renditions (WebP, AVIF, JPEG at 320–1920 px) and the ratio
+  crops around the image's focal point (16:9, 4:3, 1:1 for JSON-LD; 1.91:1 for social cards; 3:4 for story posters),
+  with `width` and `height` always set and `fetchpriority="high"` on the lead image. `max-image-preview:large` on post
+  pages.
+- **Head**: `<title>` from a per-language template, `og:*` and `twitter:*` from two optional social sets (Open Graph
+  and X) with fallbacks to the SEO values, `hreflang` only for published translations, `noindex` and `canonical` from
+  the post's `seo` values.
+- **New nodes**: `seo.related` (related posts, registered by Module.Seo as a custom kind) and `paywall` (a boundary;
+  `isAccessibleForFree` and a `hasPart` with its `cssSelector`).
+- **New starter kinds and blocks**, each with starter displays: `post.live` (`LiveBlogPosting`) with `block.update`;
+  `post.story` (Web Stories, edited in the studio's story mode); `post.recipe`, `post.event`, `post.fact-check`;
+  `block.correction` and `block.sources` for every kind.
+- **JSON-LD**: image credit and license, video key moments (`Clip`), `workTranslation`, datelines as `Place`,
+  `citation`, `correction`, and the new kinds' types.
+- **AMP is optional per tenant** (off for new tenants): when off, display AMP trees and the studio's AMP view are
+  hidden. Web Stories stay AMP pages either way.
+
 ## Editing
 
 The same definition is edited in two places.
