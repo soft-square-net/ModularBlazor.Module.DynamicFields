@@ -312,13 +312,15 @@ SEO reaches past fields (links, the rendered outline, keywords, translations, si
 | DynamicFields | Module.Seo |
 | --- | --- |
 | SEO roles in `SchemaOrgCatalog`, and the renderer applying them | The tenant's SEO policy and its content checks (`POST /seo/check`) |
-| JSON-LD (`JsonLdBuilder`) | The page's head, sitemaps (with a Google News sitemap), robots.txt |
-| Display checks (roles, locked nodes, AMP components) | Redirects when a post's URL changes, IndexNow pings on publish |
+| JSON-LD (`JsonLdBuilder`), and the page's head written by the renderer | Sitemaps (with Google News), robots.txt and redirects, served through Site |
+| Display checks (roles, locked nodes, AMP components) | IndexNow pings on publish, change and takedown |
 | | Keyword links in the body (below) |
 
 Content's post editor and the ContentDesigner studio call `POST /seo/check`; Content's publish step calls it too and
 stops on a rule set to "blocks". Without Module.Seo installed, nothing is checked or blocked, and the renderer still
 applies the roles and writes a basic head.
+
+Module.Seo has its own proposal: [ModularBlazor.Module.Seo, docs/design.md](https://github.com/soft-square-net/ModularBlazor.Module.Seo/blob/docs/design/docs/design.md).
 
 ### Checks and the tenant's SEO policy
 
@@ -466,4 +468,4 @@ To be planned in detail in a later review (rollout and migration):
 - The node limit per tree, and the exact depth limit.
 - Whether a list display may use `children` at all (cost on long lists).
 - How a custom kind's options are described to the editors (a small schema on the attribute).
-- The SEO policy's exact limits, and Module.Seo's own design (a separate proposal).
+- The SEO policy's exact limits: see the Module.Seo proposal.
