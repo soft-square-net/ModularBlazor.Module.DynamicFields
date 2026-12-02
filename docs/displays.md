@@ -2,8 +2,10 @@
 
 Status: **reviewed design**. Built so far (wave 1a): the display model, its checks, drafts, revisions and publishing,
 the API below, `dynamicfields.display-published.v1`, `block.body` and `block.section`, `schemaProperty` on child rules
-and the starter `seo` values. Not yet: the renderer, starter displays, custom kind registration, locked nodes and the
-Displays tab (later waves). Limits chosen: 200 nodes and 12 levels per tree, 50 displays per field.
+and the starter `seo` values. Wave 2a: `DynamicFields.Rendering` (the renderer, the head, JSON-LD, renditions, the
+`<FieldDisplay>` component), the starter displays (in the library, used when a tenant has none of a key), custom kind
+registration and the golden files. Not yet: installing starter displays into a tenant, locked nodes and the Displays
+tab (later waves). Limits chosen: 200 nodes and 12 levels per tree, 50 displays per field.
 
 A **display** is a template that shows a field's content: a declarative tree of layout and value nodes, checked
 against the field, published with its own revisions. DynamicFields owns displays. Content, ContentDesigner, NewsRoom,

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of DynamicFields.Rendering: the renderer, the head, JSON-LD and the golden files (sample posts × devices ×
+    languages, compared by their SEO facts; Golden/*.json, rewritten with UPDATE_GOLDEN=1). Core is referenced to build
+    the samples from the real starter fields and to check the starter displays with DisplayRules.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\DynamicFields.Rendering\DynamicFields.Rendering.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Core\WebApi.Modules.DynamicFields.Core.csproj" />
+    <PackageReference Include="AngleSharp" Version="1.11.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Golden\**" />
+  </ItemGroup>
+
+</Project>

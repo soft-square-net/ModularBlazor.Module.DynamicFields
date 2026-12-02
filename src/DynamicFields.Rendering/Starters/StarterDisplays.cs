@@ -1,0 +1,195 @@
+using System.Text.Json;
+using soft.square.net.DynamicFields.Rendering.Model;
+
+namespace soft.square.net.DynamicFields.Rendering.Starters;
+
+/// <summary>A starter display: the starter field it is for, its key, title per language and trees.</summary>
+public sealed record StarterDisplay(string Field, string Key, IReadOnlyDictionary<string, string> Title, DisplayTrees Trees);
+
+/// <summary>
+/// The starter displays of the starter library (DynamicFields' <c>StarterFields</c>): <c>card</c>, <c>teaser</c>,
+/// <c>list-item</c> and <c>full</c> for each post kind; <c>default</c> for each block; <c>default</c> and <c>full</c> for
+/// <c>block.body</c> and <c>block.section</c>. The renderer uses one when the tenant has no display of that key and it
+/// fits the field (every value it binds is there, with a kind its <c>as</c> fits); a tenant copies one to change it.
+/// When nothing fits, the field's <see cref="Layout"/>.
+/// </summary>
+public static class StarterDisplays
+{
+    public static readonly string[] Posts =
+        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.other"];
+
+    public static IReadOnlyList<StarterDisplay> All { get; } = Build();
+
+    private static readonly Dictionary<(string, string), StarterDisplay> ByKey = All.ToDictionary(d => (d.Field, d.Key));
+
+    /// <summary>The starter display of a field (by its key) that fits that field's version, as a resolved display; null when none.</summary>
+    public static ResolvedDisplay? For(RenderField field, string key) =>
+        ByKey.GetValueOrDefault((field.Key, key)) is { } starter && Fits(starter.Trees.Default, field)
+            ? new ResolvedDisplay(key, 0, starter.Title, null, starter.Trees, Starter: true)
+            : null;
+
+    /// <summary>
+    /// The starter layout of a field: a stack of its values in order, each as its kind's first <c>as</c> (the title as a
+    /// heading), then its children. Values only for search and sharing (the <c>seo</c> group's own) and members are left out.
+    /// </summary>
+    public static DisplayNode Layout(RenderField field)
+    {
+        var title = Rendering.SeoRoles.TitleOf(field)?.Key;
+        var nodes = field.Properties
+            .Where(p => !(p.Group == "seo" && p.SchemaProperty is null) && p.Kind != PropertyKind.User)
+            .Select((p, i) => new DisplayNode
+            {
+                Kind = Rendering.NodeKinds.Value, Id = $"v{i}", Property = p.Key,
+                As = p.Key == title ? "heading" : Rendering.NodeKinds.AsFor[p.Kind][0]
+            })
+            .ToList();
+        if (field.IsContainer) nodes.Add(new DisplayNode { Kind = Rendering.NodeKinds.Children, Id = "children" });
+        return new DisplayNode { Kind = Rendering.NodeKinds.Stack, Id = "starter", Nodes = nodes };
+    }
+
+    /// <summary>Whether every value a tree binds is the field's, with a fitting <c>as</c>.</summary>
+    internal static bool Fits(DisplayNode node, RenderField field)
+    {
+        if (node.Property is { } key && node.Kind != Rendering.NodeKinds.Link)
+        {
+            if (field.Property(key) is not { } p) return false;
+            if (node.Kind == Rendering.NodeKinds.Value && node.As is { } a && !Rendering.NodeKinds.AsFor[p.Kind].Contains(a)) return false;
+        }
+        return (node.Nodes ?? []).All(n => Fits(n, field));
+    }
+
+    // ---- The library ----
+
+    private static IReadOnlyDictionary<string, string> T(string en, string ar) => new Dictionary<string, string> { ["en"] = en, ["ar"] = ar };
+
+    private static JsonElement J(object value) => JsonSerializer.SerializeToElement(value);
+
+    private static DisplayNode V(string id, string property, string shownAs, object? options = null, object? tokens = null, string? ifHas = null) => new()
+    {
+        Kind = Rendering.NodeKinds.Value, Id = id, Property = property, As = shownAs,
+        Options = options is null ? null : J(options),
+        Tokens = tokens is null ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(tokens)),
+        If = ifHas is null ? null : new DisplayCondition { HasValue = ifHas }
+    };
+
+    private static DisplayNode L(string kind, string id, object? tokens, params DisplayNode[] nodes) => new()
+    {
+        Kind = kind, Id = id, Nodes = nodes,
+        Tokens = tokens is null ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(tokens))
+    };
+
+    private static DisplayNode Children(string id, object? displays = null, string? @default = null) => new()
+    {
+        Kind = Rendering.NodeKinds.Children, Id = id, Default = @default,
+        Displays = displays is null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(JsonSerializer.Serialize(displays))
+    };
+
+    private static IReadOnlyList<StarterDisplay> Build()
+    {
+        var all = new List<StarterDisplay>();
+        foreach (var post in Posts) all.AddRange(PostDisplays(post));
+        all.AddRange(BlockDisplays());
+        return all;
+    }
+
+    private static IEnumerable<StarterDisplay> PostDisplays(string post)
+    {
+        var video = post == "post.video";
+        const string section = "section"; // articleSection, or a video's genre: keyed "section" in both
+        var dated = post is "post.news" or "post.reportage";
+        var review = post == "post.review";
+
+        var head = new List<DisplayNode>
+        {
+            V("section", section, "chips", tokens: new { tone = "accent", size = "sm" }, ifHas: section),
+        };
+        if (dated) head.Add(V("dateline", "dateline", "text", tokens: new { tone = "muted", size = "sm" }, ifHas: "dateline"));
+        head.Add(V("title", "headline", "heading", tokens: new { size = "xl" }));
+        head.Add(V("summary", "description", "text", tokens: new { size = "lg", tone = "muted" }));
+        head.Add(L(Rendering.NodeKinds.Row, "meta", new { spacing = "sm", tone = "muted", size = "sm" },
+            V("byline", "author", "text"),
+            V("published", "datePublished", "date", new { format = "long" }),
+            V("modified", "dateModified", "date", new { format = "long" }, ifHas: "dateModified")));
+
+        var main = new List<DisplayNode>();
+        if (review)
+            main.Add(L(Rendering.NodeKinds.Row, "verdict", new { spacing = "sm" },
+                V("item", "itemReviewed", "badge"),
+                V("rating", "reviewRating", "rating", new { max = 5 }, ifHas: "reviewRating")));
+        if (video)
+        {
+            main.Add(V("lead", "image", "image", new { aspect = "16:9" }, new { width = "wide" }));
+            main.Add(V("video", "video", "video", tokens: new { width = "wide" }, ifHas: "video"));
+            main.Add(V("player", "embedUrl", "embed", ifHas: "embedUrl"));
+        }
+        else main.Add(V("lead", "image", "image", new { aspect = "16:9" }, new { width = "wide" }));
+        main.Add(Children("body", @default: "default"));
+        if (video) main.Add(V("transcript", "transcript", "rich", ifHas: "transcript"));
+        main.Add(V("keywords", "keywords", "tags", ifHas: "keywords"));
+
+        var full = L(Rendering.NodeKinds.Stack, "page", new { spacing = "md" }, [.. head, .. main]);
+        yield return new(post, "full", T("Full", "كاملة"), new DisplayTrees(full));
+
+        var card = L(Rendering.NodeKinds.Link, "card", null,
+            L(Rendering.NodeKinds.Stack, "card-body", new { spacing = "sm" },
+                V("image", "image", "image", new { aspect = "16:9" }),
+                V("section", section, "chips", tokens: new { size = "sm", tone = "accent" }, ifHas: section),
+                V("title", "headline", "heading", tokens: new { size = "md" }),
+                V("summary", "description", "text", new { lines = 2 }, new { tone = "muted" }),
+                V("published", "datePublished", "date", new { format = "short" }, new { size = "sm", tone = "muted" })));
+        yield return new(post, "card", T("Card", "بطاقة"), new DisplayTrees(card));
+
+        var teaser = L(Rendering.NodeKinds.Link, "teaser", null,
+            L(Rendering.NodeKinds.Media, "teaser-body", new { spacing = "md" },
+                V("image", "image", "image", new { aspect = "1:1", sizes = "(min-width: 640px) 240px, 33vw" }),
+                L(Rendering.NodeKinds.Stack, "teaser-text", new { spacing = "sm" },
+                    V("title", "headline", "heading", tokens: new { size = "md" }),
+                    V("summary", "description", "text", new { lines = 3 }))));
+        yield return new(post, "teaser", T("Teaser", "تشويقة"), new DisplayTrees(teaser));
+
+        var item = L(Rendering.NodeKinds.Link, "list-item", null,
+            L(Rendering.NodeKinds.Row, "list-item-body", new { spacing = "sm" },
+                V("title", "headline", "heading", tokens: new { size = "sm" }),
+                V("published", "datePublished", "date", new { format = "relative" }, new { size = "sm", tone = "muted" })));
+        yield return new(post, "list-item", T("List item", "عنصر قائمة"), new DisplayTrees(item));
+    }
+
+    private static IEnumerable<StarterDisplay> BlockDisplays()
+    {
+        var d = T("Default", "افتراضي");
+        yield return new("block.heading", "default", d, new(V("text", "text", "heading")));
+        yield return new("block.text", "default", d, new(V("text", "text", "text")));
+        yield return new("block.paragraph", "default", d, new(V("text", "text", "rich")));
+        yield return new("block.quote", "default", d, new(L(Rendering.NodeKinds.Stack, "quote", new { spacing = "sm" },
+            V("text", "text", "text", tokens: new { size = "lg" }),
+            V("said-by", "saidBy", "text", tokens: new { tone = "muted" }, ifHas: "saidBy"),
+            V("source", "source", "link", ifHas: "source"))));
+        yield return new("block.image", "default", d, new(L(Rendering.NodeKinds.Stack, "figure", new { spacing = "sm" },
+            V("image", "image", "image"),
+            V("caption", "caption", "text", tokens: new { size = "sm" }, ifHas: "caption"),
+            V("credit", "credit", "badge", tokens: new { tone = "muted" }, ifHas: "credit"))));
+        yield return new("block.video", "default", d, new(L(Rendering.NodeKinds.Stack, "video-block", new { spacing = "sm" },
+            V("title", "title", "heading"),
+            V("video", "video", "video"),
+            V("description", "description", "text", tokens: new { tone = "muted" }))));
+        yield return new("block.audio", "default", d, new(L(Rendering.NodeKinds.Stack, "audio-block", new { spacing = "sm" },
+            V("title", "title", "heading"),
+            V("audio", "audio", "audio"),
+            V("description", "description", "text", ifHas: "description"))));
+        yield return new("block.gallery", "default", d, new(L(Rendering.NodeKinds.Stack, "gallery", new { spacing = "sm" },
+            V("title", "title", "heading", ifHas: "title"),
+            V("description", "description", "text", ifHas: "description"),
+            L(Rendering.NodeKinds.Grid, "images", new { columns = "3", spacing = "sm" },
+                Children("image-list", new Dictionary<string, string> { ["block.image"] = "default" })))));
+
+        foreach (var key in (string[])["default", "full"])
+        {
+            var title = key == "full" ? T("Full", "كاملة") : d;
+            yield return new("block.section", key, title, new(L(Rendering.NodeKinds.Stack, "section", new { spacing = "md" },
+                V("heading", "heading", "heading"),
+                Children("contents", @default: "default"))));
+            yield return new("block.body", key, title, new(L(Rendering.NodeKinds.Stack, "body", new { spacing = "md" },
+                Children("contents", @default: "default"))));
+        }
+    }
+}

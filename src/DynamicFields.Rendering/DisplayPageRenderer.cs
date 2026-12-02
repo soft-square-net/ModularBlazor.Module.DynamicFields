@@ -1,0 +1,72 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Logging;
+using soft.square.net.DynamicFields.Rendering.Catalog;
+using soft.square.net.DynamicFields.Rendering.Head;
+using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.DynamicFields.Rendering.Model;
+using soft.square.net.DynamicFields.Rendering.Nodes;
+
+namespace soft.square.net.DynamicFields.Rendering;
+
+/// <summary>
+/// What to render: a content (its values in <see cref="Culture"/>: the host applies the translation first), the display
+/// key, the device, where it is shown, and what the host knows (<see cref="Sources"/>, <see cref="Page"/>).
+/// </summary>
+public sealed record DisplayRenderRequest(
+    RenderContent Content,
+    IRenderCatalog Catalog,
+    string Display = "full",
+    Device Device = Device.Default,
+    string Culture = "en",
+    RenderMode Mode = RenderMode.Page,
+    RenderSources? Sources = null,
+    PageInfo? Page = null,
+    int HeadingLevel = 2,
+    bool Preview = false,
+    bool UseStarterDisplays = true,
+    DisplayNodeRegistry? Registry = null);
+
+/// <summary>
+/// A rendered display: the body's HTML, and for a page its head (tags, HTML and JSON-LD); <see cref="Amp"/> whether the
+/// AMP tree and AMP components were used; <see cref="Report"/> what was used and left out.
+/// </summary>
+public sealed record RenderedDisplay(string Html, PageHeadResult? Head, bool Amp, RenderReport Report);
+
+/// <summary>
+/// Renders displays on the server with .NET's <see cref="HtmlRenderer"/> running <see cref="DisplayView"/>: Content's
+/// <c>GET /api/content/posts/{id}/render</c>, the readers site, Module.Seo's checks. The host assembles the document
+/// (its own stylesheets, and for AMP the boilerplate and runtime scripts).
+/// </summary>
+public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactory loggers)
+{
+    public async Task<RenderedDisplay> RenderAsync(DisplayRenderRequest request)
+    {
+        var report = new RenderReport();
+        await using var renderer = new HtmlRenderer(services, loggers);
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var output = await renderer.RenderComponentAsync<DisplayView>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(DisplayView.Content)] = request.Content,
+                [nameof(DisplayView.Catalog)] = request.Catalog,
+                [nameof(DisplayView.Display)] = request.Display,
+                [nameof(DisplayView.Device)] = request.Device,
+                [nameof(DisplayView.Culture)] = request.Culture,
+                [nameof(DisplayView.Mode)] = request.Mode,
+                [nameof(DisplayView.HeadingLevel)] = request.HeadingLevel,
+                [nameof(DisplayView.Sources)] = request.Sources,
+                [nameof(DisplayView.Page)] = request.Page,
+                [nameof(DisplayView.Registry)] = request.Registry,
+                [nameof(DisplayView.Preview)] = request.Preview,
+                [nameof(DisplayView.UseStarterDisplays)] = request.UseStarterDisplays,
+                [nameof(DisplayView.Report)] = report
+            }));
+            return output.ToHtmlString();
+        });
+        var head = request.Mode == RenderMode.Page
+            ? PageHead.Build(request.Content, request.Catalog, request.Culture, request.Page, request.Sources, report.Amp)
+            : null;
+        return new RenderedDisplay(html, head, report.Amp, report);
+    }
+}
