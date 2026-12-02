@@ -412,8 +412,11 @@
     }
   }
 
-  /// <summary>The ids a picker dialog answers with, and (Storage's file browser) the files they are.</summary>
-  private sealed record Picked(IReadOnlyList<string>? Ids, IReadOnlyList<PickedFile>? Files);
+  /// <summary>
+  /// The ids a picker dialog answers with, the platform picker's items (any <c>picker:*</c> provider) and, from Storage's
+  /// file browser, the files they are.
+  /// </summary>
+  private sealed record Picked(IReadOnlyList<string>? Ids, IReadOnlyList<PickedItem>? Items, IReadOnlyList<PickedFile>? Files);
 
   /// <summary>The files picked in this form, by id: what an Asset value shows beside its id.</summary>
   private readonly Dictionary<string, PickedFile> _files = new(StringComparer.Ordinal);
@@ -430,16 +433,24 @@
     if (on) value.Items.Add(option);
   }
 
-  private async Task PickAsync(ContentEditorState.ValueState value, string picker)
+  private async Task PickAsync(ContentEditorState.ValueState value, Pickers.Picker picker)
   {
     var selected = value.Multiple ? value.Items.Where(i => i.Trim().Length > 0).ToArray() : value.Text.Trim().Length > 0 ? [value.Text.Trim()] : [];
     var accept = value.Property.Kind == PropertyKind.Asset ? value.Property.Accept : null;
     var suggestions = value.Property.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(value.Property.Key) is { Count: > 0 } names
       ? names : null;
-    var result = await ModuleDialogs.ShowAsync(picker, new { multiple = value.Multiple, selected, accept, suggestions });
+    // A provider found by capability takes the platform's PickerParameters (accept as one string, like an HTML accept
+    // attribute); a dialog found by its id keeps the shape it was written for (accept as a list).
+    object parameters = picker.ByCapability
+      ? new { multiple = value.Multiple, selected, accept = accept is { Count: > 0 } ? string.Join(",", accept) : null, suggestions }
+      : new { multiple = value.Multiple, selected, accept, suggestions };
+    var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
     if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
     foreach (var file in picked.Files ?? [])
       if (file.Id is { Length: > 0 }) _files[file.Id] = file;
+    if (value.Property.Kind == PropertyKind.Asset && picked.Files is null)
+      foreach (var item in picked.Items ?? [])
+        if (item.Id is { Length: > 0 }) _files[item.Id] = new PickedFile(item.Id, item.Text, PublicUrl: item.Url);
 
     if (value.Multiple)
     {
@@ -474,16 +485,8 @@
     State.Values.FirstOrDefault(v => v.Property.Key == lookup.ParentProperty)?.Property.Label ?? lookup.ParentProperty ?? "";
 
   /// <summary>The picker dialogs of a kind, the preferred first: a media module's asset picker before Storage's files.</summary>
-  private static string[] Pickers(PropertyKind kind) => kind switch
-  {
-    PropertyKind.Asset => ["Module.Media/pick-asset", "Module.Storage/pick-files"],
-    PropertyKind.Keyword => ["Module.Keywords/pick-concepts"],
-    PropertyKind.Term => ["Module.Taxonomies/pick-terms"],
-    _ => []
-  };
-
-  /// <summary>The first picker of the kind the user's catalog has, or null (the id is typed).</summary>
-  private string? PickerFor(PropertyKind kind) => Pickers(kind).FirstOrDefault(ModuleDialogs.IsAvailable);
+  /// <summary>The picker for a kind in the user's catalog, or null (the id is typed).</summary>
+  private Pickers.Picker? PickerFor(PropertyKind kind) => Pickers.For(ModuleDialogs, kind);
 
   private static string InputType(PropertyKind kind) => kind switch
   {
