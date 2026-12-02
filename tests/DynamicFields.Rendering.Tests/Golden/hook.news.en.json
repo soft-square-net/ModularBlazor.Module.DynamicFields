@@ -1,0 +1,265 @@
+{
+  "display": "full (starter)",
+  "tree": "Default",
+  "amp": false,
+  "head": [
+    "title: Cairo opens metro Line 4 | Example News",
+    "meta description: The new line links Giza to New Cairo and will carry a million riders a day.",
+    "meta robots: max-image-preview:large",
+    "link canonical: https://news.example.test/en/news/line-4",
+    "link amphtml: https://news.example.test/en/news/line-4/amp",
+    "link alternate ar: https://news.example.test/ar/news/line-4",
+    "link alternate en: https://news.example.test/en/news/line-4",
+    "link alternate x-default: https://news.example.test/en/news/line-4",
+    "meta og:type: article",
+    "meta og:title: Line 4 opens today",
+    "meta og:description: The new line links Giza to New Cairo and will carry a million riders a day.",
+    "meta og:url: https://news.example.test/en/news/line-4",
+    "meta og:site_name: Example News",
+    "meta og:locale: en",
+    "meta og:locale:alternate: ar",
+    "meta og:image: https://api.example.test/api/storage/public/acme/img-og/1200x630/metro-social.jpg?v=v1abc",
+    "meta og:image:width: 1200",
+    "meta og:image:height: 630",
+    "meta og:image:alt: The metro train",
+    "meta article:published_time: 2026-11-30T08:00:00+02:00",
+    "meta article:modified_time: 2026-11-30T10:30:00+02:00",
+    "meta article:section: Cities",
+    "meta article:tag: Cairo Metro",
+    "meta article:tag: Transport",
+    "meta twitter:card: summary_large_image",
+    "meta twitter:site: @examplenews",
+    "meta twitter:title: Line 4 opens today",
+    "meta twitter:description: A million riders a day",
+    "meta twitter:image: https://api.example.test/api/storage/public/acme/img-og/1200x630/metro-social.jpg?v=v1abc",
+    "meta twitter:image:alt: The metro train"
+  ],
+  "headings": [
+    "h1: Cairo opens metro Line 4",
+    "h2: Cairo Metro",
+    "h2: The stations",
+    "h2: Pictures"
+  ],
+  "images": [
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-metro/1280x720/cairo-metro-line-4.jpg?v=v1abc",
+      "width": "1280",
+      "height": "720",
+      "alt": "A train at a Line 4 platform",
+      "loading": "eager",
+      "fetchpriority": "high",
+      "sizes": "(min-width: 1280px) 1280px, 100vw",
+      "srcset": "6: https://api.example.test/api/storage/public/acme/img-metro/320x180/cairo-metro-line-4.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-metro/1920x1080/cairo-metro-line-4.jpg?v=v1abc 1920w",
+      "sources": [
+        "image/webp: 6: https://api.example.test/api/storage/public/acme/img-metro/320x180/cairo-metro-line-4.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-metro/1920x1080/cairo-metro-line-4.webp?v=v1abc 1920w"
+      ]
+    },
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+      "width": "1280",
+      "height": "854",
+      "alt": "",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "5: https://api.example.test/api/storage/public/acme/img-station/320x213/station.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc 1280w",
+      "sources": [
+        "image/webp: 5: https://api.example.test/api/storage/public/acme/img-station/320x213/station.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-station/1280x854/station.webp?v=v1abc 1280w"
+      ]
+    },
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+      "width": "1280",
+      "height": "854",
+      "alt": "A new station",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "5: https://api.example.test/api/storage/public/acme/img-station/320x213/station.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc 1280w",
+      "sources": [
+        "image/webp: 5: https://api.example.test/api/storage/public/acme/img-station/320x213/station.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-station/1280x854/station.webp?v=v1abc 1280w"
+      ]
+    },
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+      "width": "1200",
+      "height": "1200",
+      "alt": "The route map",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "4: https://api.example.test/api/storage/public/acme/img-map/320x320/map.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc 1200w",
+      "sources": [
+        "image/webp: 4: https://api.example.test/api/storage/public/acme/img-map/320x320/map.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.webp?v=v1abc 1200w"
+      ]
+    },
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+      "width": "640",
+      "height": "480",
+      "alt": "A carriage",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "2: https://api.example.test/api/storage/public/acme/img-small/320x240/small.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc 640w",
+      "sources": [
+        "image/webp: 2: https://api.example.test/api/storage/public/acme/img-small/320x240/small.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-small/640x480/small.webp?v=v1abc 640w"
+      ]
+    }
+  ],
+  "media": [],
+  "times": [
+    "datePublished: 2026-11-30T08:00:00+02:00",
+    "dateModified: 2026-11-30T10:30:00+02:00"
+  ],
+  "links": [
+    "tag: Cities → https://news.example.test/en/cities",
+    "author: Sara Adel → https://news.example.test/en/authors/sara-adel",
+    "tag: Cairo Metro → https://news.example.test/en/tags/cairo-metro",
+    "tag: Transport → https://news.example.test/en/tags/transport"
+  ],
+  "jsonLd": {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "url": "https://news.example.test/en/news/line-4",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://news.example.test/en/news/line-4"
+    },
+    "headline": "Cairo opens metro Line 4",
+    "description": "The new line links Giza to New Cairo and will carry a million riders a day.",
+    "image": [
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-metro/1200x675/cairo-metro-line-4.jpg?v=v1abc",
+        "width": 1200,
+        "height": 675,
+        "creditText": "Photo: A. Hassan / Agency",
+        "license": "https://example.test/license",
+        "acquireLicensePage": "https://example.test/licensing"
+      },
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-metro/1200x900/cairo-metro-line-4.jpg?v=v1abc",
+        "width": 1200,
+        "height": 900,
+        "creditText": "Photo: A. Hassan / Agency",
+        "license": "https://example.test/license",
+        "acquireLicensePage": "https://example.test/licensing"
+      },
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-metro/1200x1200/cairo-metro-line-4.jpg?v=v1abc",
+        "width": 1200,
+        "height": 1200,
+        "creditText": "Photo: A. Hassan / Agency",
+        "license": "https://example.test/license",
+        "acquireLicensePage": "https://example.test/licensing"
+      },
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+        "width": 1280,
+        "height": 854,
+        "caption": "Cairo Metro"
+      },
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+        "width": 1280,
+        "height": 854,
+        "description": "A new station",
+        "caption": "Giza station",
+        "creditText": "Photo: M. Ali"
+      }
+    ],
+    "author": [
+      {
+        "@type": "Person",
+        "name": "Sara Adel",
+        "url": "https://news.example.test/en/authors/sara-adel",
+        "jobTitle": "Transport correspondent"
+      }
+    ],
+    "datePublished": "2026-11-30T08:00:00+02:00",
+    "dateModified": "2026-11-30T10:30:00+02:00",
+    "articleSection": "Cities",
+    "keywords": [
+      "Cairo Metro",
+      "Transport"
+    ],
+    "about": [
+      {
+        "@type": "Organization",
+        "name": "Cairo Metro",
+        "description": "The metro network",
+        "sameAs": [
+          "https://www.wikidata.org/wiki/Q11887"
+        ],
+        "url": "https://news.example.test/en/tags/cairo-metro"
+      }
+    ],
+    "dateline": "CAIRO",
+    "isAccessibleForFree": true,
+    "inLanguage": "en",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Example News",
+      "url": "https://news.example.test",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://news.example.test/logo.png",
+        "width": 600,
+        "height": 60
+      }
+    },
+    "citation": [
+      {
+        "@type": "Quotation",
+        "text": "Cairo Metro"
+      },
+      {
+        "@type": "Quotation",
+        "text": "It is a great day",
+        "spokenByCharacter": {
+          "@type": "Person",
+          "name": "The minister"
+        }
+      }
+    ],
+    "associatedMedia": [
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+        "width": 1200,
+        "height": 1200,
+        "description": "The route map"
+      },
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+        "width": 640,
+        "height": 480,
+        "description": "A carriage"
+      }
+    ],
+    "articleBody": "Cairo Metro\nAbout Cairo Metro.\nCairo Metro\nCairo Metro\n\nThe Cairo Metro opened Line 4; the Cairo Metro grows.\n\nCairo Metro again, and Transport too.\n\nLine 4 opened today.\n\nThe stations"
+  },
+  "keywordLinks": [
+    "Cairo Metro → https://news.example.test/en/tags/cairo-metro (in block.paragraph)",
+    "Transport → https://news.example.test/en/tags/transport (in block.paragraph)"
+  ],
+  "skippedParts": [
+    "h2: Cairo Metro",
+    "a: Cairo Metro",
+    "blockquote: Cairo Metro",
+    "code: Cairo Metro",
+    "div: Cairo Metro",
+    "div: Cairo Metro"
+  ]
+}

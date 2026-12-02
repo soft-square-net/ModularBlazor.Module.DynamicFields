@@ -112,7 +112,24 @@ public class StarterFieldsTests
         news.CanBeRoot.ShouldBeTrue();
         news.SchemaType.ShouldBe("NewsArticle");
         news.Properties.Where(p => p.Required).Select(p => p.SchemaProperty)
-            .ShouldBe(["headline", "description", "image", "author", "datePublished"]);
+            .ShouldBe(["headline", "description", "author", "datePublished"]);
+    }
+
+    [Fact]
+    public void TheSeoPolicyOwnsTheNewsImageAndHeadlineLimits()
+    {
+        var news = StarterFields.Find("post.news")!.Draft.Properties;
+        var article = StarterFields.Find("post.article")!.Draft.Properties;
+
+        news.Single(p => p.Key == "image").Required.ShouldBeFalse("the policy's lead-image rule decides");
+        news.Single(p => p.Key == "headline").MaxLength.ShouldBeNull("the policy's headline rules decide");
+        news.Single(p => p.Key == "headline").Required.ShouldBeTrue();
+        news.Single(p => p.Key == "author").Required.ShouldBeTrue("no SEO rule covers it");
+        news.Single(p => p.Key == "datePublished").Required.ShouldBeTrue("no SEO rule covers it");
+
+        // Only post.news moved in wave 5b; the other kinds keep their limits for now.
+        article.Single(p => p.Key == "image").Required.ShouldBeTrue();
+        article.Single(p => p.Key == "headline").MaxLength.ShouldBe(110);
     }
 
     [Fact]

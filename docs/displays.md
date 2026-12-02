@@ -4,7 +4,8 @@ Status: **reviewed design**. Built so far (wave 1a): the display model, its chec
 the API below, `dynamicfields.display-published.v1`, `block.body` and `block.section`, `schemaProperty` on child rules
 and the starter `seo` values. Wave 2a: `DynamicFields.Rendering` (the renderer, the head, JSON-LD, renditions, the
 `<FieldDisplay>` component), the starter displays (in the library, used when a tenant has none of a key), custom kind
-registration and the golden files. Wave 3b: the field builder's Displays tab (below, "Editing"). Not yet: installing
+registration and the golden files. Wave 3b: the field builder's Displays tab (below, "Editing"). Wave 5b: draft
+resolve (below, "Revisions and publishing") and the rich-text hook ([The rich-text hook](#the-rich-text-hook)). Not yet: installing
 starter displays into a tenant and locked nodes (later waves). Limits chosen: 200 nodes and 12 levels per tree, 50 displays per field.
 
 A **display** is a template that shows a field's content: a declarative tree of layout and value nodes, checked
@@ -166,6 +167,15 @@ API, under `/api/dynamicfields`:
 | `POST /fields/{key}/displays/{display}/publish` | Publish the draft as a new revision |
 | `DELETE /fields/{key}/displays/{display}` | Remove (refused while a placement or post kind names it) |
 | `POST /displays/resolve` | Many displays at once, by `(field, version, display)`, for renderers and caches |
+| `POST /displays/resolve?displays=draft` | The same with the **drafts**: each display's draft where it fits the field version, else its published revision |
+
+**Draft resolve.** A studio's checks render with the design being edited, while publishing checks (and readers get)
+the published displays. `displays=draft` on the query (or `"displays": "draft"` in the body, or `draft: true` on one
+item) asks for drafts. Only callers with `dynamicfields.displays` get them (others: 403). Drafts are read from the
+database on every call, never go into the resolve cache, carry `isDraft: true` and revision 0, and the answer has
+`Cache-Control: no-store`. In the library, `RenderCatalogLoader.Drafts` and `<FieldDisplay Drafts="true">` ask for
+them; `HttpRenderCatalogSource` never caches a draft answer. A catalog loaded with drafts belongs to the request that
+loaded it.
 
 Publishing raises `dynamicfields.display-published.v1` (field, display key, revision, fits) through the outbox.
 
@@ -442,7 +452,49 @@ in a follow-up, so JSON-LD has one builder.
 
 **Caching**: renderers cache resolved displays and rendered HTML by (tenant, field, display, revision, device,
 culture, content version). On `dynamicfields.display-published.v1` Content and ContentDesigner drop what they hold for
-that field.
+that field. Nothing rendered with display drafts is cached.
+
+### The rich-text hook
+
+Keyword links (Module.Seo's `Seo.Linking`, [Keyword links in the body](#keyword-links-in-the-body)) are added at render
+time, in every place that renders: Content's render, the studio, Module.Seo's checks. The renderer offers one hook for
+that, `IRichTextProcessor`, registered through DI so each host plugs in the same library:
+
+```csharp
+services.AddRichTextProcessor<KeywordLinker>();          // scoped by default
+
+public sealed class KeywordLinker : IRichTextProcessor
+{
+    public int Order => 0;                                // lower first; then registration order
+    public bool Accepts(RichTextContext c) => c.Place == RichTextPlace.Body;   // the default
+    public string Process(string html, RichTextContext c) =>
+        RichTextHtml.MapText(html, text => /* link the first match of each concept */ text);
+}
+```
+
+The contract:
+
+- **When.** Once for each rich-text value a display shows `as: rich` (not `excerpt`, which is plain), once per item of
+  a multiple value, in document order, synchronously. Fetch what it needs before the render (the post's concepts come
+  in `RenderSources.Concepts`; anything else through a scoped service).
+- **Input.** The value's HTML, already sanitized: only `p br strong b em i u s sub sup a ul ol li blockquote h2..h6 span
+  code mark`, no attributes but `href` and `rel` on links, text HTML-encoded, headings already at the outline's level.
+- **Context** (`RichTextContext`): the culture, the device, the mode (page or list), AMP, preview, the value's
+  **place**, the content, its field, the property and the display node (with its id), the depth and item index, the post
+  being rendered (`Root`), the host's `Sources` and `Page`, and `State`, one dictionary shared by every call of a render
+  (for "first occurrence only" and "at most N per post").
+- **What to skip.** Inside a value, headings, links, quotations and code are elements (`h2`..`h6`, `a`, `blockquote`,
+  `code`); `RichTextHtml.MapText` calls back only for text outside them (`RichTextHtml.SkippedElements`). Whole values
+  that are headings, links (inside a display's `link` node), quotations (a `Quotation` field or a `citation`), captions
+  (`caption`, `creditText`) or code (`SoftwareSourceCode`) have that **place**, and a processor is called for them only
+  when its `Accepts` says so; by default it isn't.
+- **Output.** Written as is, not sanitized again: keep the markup well formed, encode what you insert, and on AMP pages
+  insert only AMP-valid markup.
+- **Failure.** A processor that throws leaves that value as it was (before that processor); the render's report says so.
+- **Override.** `DisplayRenderRequest.RichText` and `<FieldDisplay RichText>` replace the registered processors for one
+  render; an empty list turns them off.
+- **Custom node kinds** render their nested nodes after the rest of the page, so a rich-text value inside one comes last
+  in the hook's order.
 
 ## ContentDesigner
 

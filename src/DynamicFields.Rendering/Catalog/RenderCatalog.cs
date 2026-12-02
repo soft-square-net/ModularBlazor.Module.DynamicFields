@@ -66,6 +66,14 @@ public interface IRenderCatalogSource
 /// </summary>
 public sealed class RenderCatalogLoader(IRenderCatalogSource source)
 {
+    /// <summary>
+    /// Ask for the display <b>drafts</b> (each request's <see cref="DisplayRequest.Draft"/>): a display's draft where it
+    /// fits the field version, else its published revision. For previews and the studio's checks only: the API answers
+    /// only callers with <c>dynamicfields.displays</c>, and nothing loaded this way is cached by
+    /// <see cref="HttpRenderCatalogSource"/>. Keep such a catalog to the request that loaded it.
+    /// </summary>
+    public bool Drafts { get; init; }
+
     public async Task<RenderCatalog> LoadAsync(RenderContent root, string display, Device device, CancellationToken ct = default,
         RenderCatalog? into = null)
     {
@@ -79,7 +87,7 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
                 .Where(a => !catalog.Knows(a.Field, a.FieldVersion, a.Key)).Distinct().ToList();
             if (asks.Count > 0)
             {
-                var answers = await source.ResolveAsync([.. asks.Select(a => new DisplayRequest(a.Field, a.FieldVersion, a.Key))], ct);
+                var answers = await source.ResolveAsync([.. asks.Select(a => new DisplayRequest(a.Field, a.FieldVersion, a.Key, Drafts))], ct);
                 foreach (var a in asks)
                 {
                     var answer = answers.FirstOrDefault(r => r.Field == a.Field && (r.Version == a.FieldVersion || a.FieldVersion == 0) && r.Display == a.Key);
@@ -134,7 +142,8 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
 /// The DynamicFields API as a catalog source, for client modules: <c>GET /api/dynamicfields/fields/{key}/versions/{n}</c>
 /// and <c>POST /api/dynamicfields/displays/resolve</c> through the given client (its base address, tenant header and
 /// token set by the host). Published field versions never change, so they are cached for good; displays for
-/// <paramref name="displayLifetime"/> (default 5 minutes), per tenant.
+/// <paramref name="displayLifetime"/> (default 5 minutes), per tenant. Draft asks always go to the API and their answers
+/// are never cached.
 /// </summary>
 public sealed class HttpRenderCatalogSource(HttpClient http, Func<string?>? tenant = null, TimeSpan? displayLifetime = null) : IRenderCatalogSource
 {
@@ -175,7 +184,9 @@ public sealed class HttpRenderCatalogSource(HttpClient http, Func<string?>? tena
             foreach (var answer in got)
             {
                 answers.Add(answer);
-                if (answer.Display is { } d && !batch.Any(b => b.Draft && b.Field == answer.Field && b.Display == d))
+                // Drafts are never cached: not the answers to a draft ask, nor any answer that carries a draft.
+                if (answer.Display is { } d && !answer.Displays.Any(x => x.IsDraft)
+                    && !batch.Any(b => b.Draft && b.Field == answer.Field && b.Display == d))
                     Displays[(Tenant, answer.Field, answer.Version, d)] = (answer, now);
             }
         }

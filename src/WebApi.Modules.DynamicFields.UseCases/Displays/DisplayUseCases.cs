@@ -170,7 +170,8 @@ public sealed class DeleteDisplayHandler(IRepository<FieldDisplay> displays, Tim
 /// <summary>
 /// One display a renderer asks for: of <paramref name="Field"/>, for content made with field version
 /// <paramref name="Version"/> (0: the newest), the display <paramref name="Display"/> (null: every display that serves the
-/// version). <paramref name="Draft"/>: the draft instead (previews and the studio only; never cached).
+/// version). <paramref name="Draft"/>: its draft instead, where it has one that fits the version, else its published
+/// revision (previews and the studio only; never cached; needs <c>dynamicfields.displays</c>).
 /// </summary>
 public sealed record DisplayRequest(string Field, int Version, string? Display = null, bool Draft = false);
 
@@ -183,11 +184,26 @@ public sealed record ResolvedRequest(string Field, int Version, string? Display,
 /// <summary>
 /// Many displays at once, for renderers and their caches. Published displays come from a per-tenant cache
 /// (<see cref="DisplayCache"/>); a published revision serves a field version when it fits it.
+/// <paramref name="Displays"/> <c>draft</c> asks for every item's draft (as if each set <see cref="DisplayRequest.Draft"/>):
+/// a display's draft where it fits the version, else its published revision, so a studio renders the design being
+/// edited. Drafts need <c>dynamicfields.displays</c>, are read from the database on each call and are never cached.
 /// </summary>
-public sealed record ResolveDisplaysQuery(IReadOnlyList<DisplayRequest> Items) : IQuery<Result<IReadOnlyList<ResolvedRequest>>>;
+public sealed record ResolveDisplaysQuery(IReadOnlyList<DisplayRequest> Items, string? Displays = null)
+    : IQuery<Result<IReadOnlyList<ResolvedRequest>>>
+{
+    /// <summary>The <c>displays</c> value that asks for drafts.</summary>
+    public const string Draft = "draft";
+
+    /// <summary>The <c>displays</c> value (the default) that asks for published revisions only.</summary>
+    public const string Published = "published";
+
+    /// <summary>Whether this query reads drafts (the request-wide <c>displays=draft</c> or any item's flag).</summary>
+    public bool WantsDrafts =>
+        string.Equals(Displays?.Trim(), Draft, StringComparison.OrdinalIgnoreCase) || (Items ?? []).Any(i => i is { Draft: true });
+}
 
 public sealed class ResolveDisplaysHandler(IReadRepository<FieldDefinition> fields, IReadRepository<FieldDisplay> displays,
-    DisplayCache cache, ITenantContext tenant) : IQueryHandler<ResolveDisplaysQuery, Result<IReadOnlyList<ResolvedRequest>>>
+    DisplayCache cache, ITenantContext tenant, IAccessScopes access) : IQueryHandler<ResolveDisplaysQuery, Result<IReadOnlyList<ResolvedRequest>>>
 {
     /// <summary>The most requests in one call.</summary>
     public const int MaxItems = 200;
@@ -195,15 +211,25 @@ public sealed class ResolveDisplaysHandler(IReadRepository<FieldDefinition> fiel
     public async ValueTask<Result<IReadOnlyList<ResolvedRequest>>> Handle(ResolveDisplaysQuery query, CancellationToken ct)
     {
         var items = query.Items ?? [];
+        var mode = query.Displays?.Trim().ToLowerInvariant();
+        if (mode is not (null or "" or ResolveDisplaysQuery.Draft or ResolveDisplaysQuery.Published))
+            return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError("displays",
+                $"displays is '{ResolveDisplaysQuery.Published}' (the default) or '{ResolveDisplaysQuery.Draft}'."));
+        var allDrafts = mode == ResolveDisplaysQuery.Draft;
         if (items.Count > MaxItems)
             return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError("items", $"At most {MaxItems} displays at once."));
         for (var i = 0; i < items.Count; i++)
         {
             if (items[i] is null || string.IsNullOrWhiteSpace(items[i].Field) || items[i].Version < 0)
                 return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError($"items/{i}", "Each request names a field and a version (0: the newest)."));
-            if (items[i].Draft && items[i].Display is null)
+            if (items[i].Draft && !allDrafts && items[i].Display is null)
                 return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError($"items/{i}", "A draft is asked for by its display key."));
         }
+
+        var draftFields = items.Where(i => allDrafts || i.Draft).Select(i => i.Field.Trim()).Distinct(StringComparer.Ordinal).ToList();
+        if (draftFields.Count > 0 && !await access.HasPermissionAsync(DynamicFieldsPermissions.Displays, ct))
+            return Result<IReadOnlyList<ResolvedRequest>>.Forbidden(
+                $"Display drafts are only for people who may edit displays ({DynamicFieldsPermissions.Displays}).");
 
         var tenantId = tenant.TenantId ?? "";
         var known = new Dictionary<string, FieldDisplays>(StringComparer.Ordinal);
@@ -229,6 +255,12 @@ public sealed class ResolveDisplaysHandler(IReadRepository<FieldDefinition> fiel
             }
         }
 
+        // Drafts come straight from the database on every call and never go into the cache.
+        var drafts = new Dictionary<(string Field, string Key), FieldDisplay>();
+        if (draftFields.Count > 0)
+            foreach (var d in await displays.ListAsync(new DisplaysOfFieldsSpec(draftFields), ct))
+                drafts[(d.FieldKey, d.Key)] = d;
+
         var results = new List<ResolvedRequest>(items.Count);
         foreach (var item in items)
         {
@@ -240,17 +272,30 @@ public sealed class ResolveDisplaysHandler(IReadRepository<FieldDefinition> fiel
                 continue;
             }
             var version = item.Version == 0 ? entry.LatestVersion : item.Version;
-            if (item.Draft)
+            if (allDrafts || item.Draft)
             {
-                var draft = await displays.FirstOrDefaultAsync(new DisplayDetailSpec(key, displayKey!), ct);
-                results.Add(new(key, version, displayKey, true, draft is null ? []
-                    : [new ResolvedDisplay(draft.Key, 0, draft.Draft.Title, draft.Draft.Fits ?? "", draft.Draft.Trees, IsDraft: true)]));
+                IEnumerable<string> draftKeys = displayKey is not null ? [displayKey]
+                    : entry.Displays.Keys.Concat(drafts.Keys.Where(d => d.Field == key).Select(d => d.Key)).Distinct().Order(StringComparer.Ordinal);
+                var served = new List<ResolvedDisplay>();
+                foreach (var k in draftKeys)
+                {
+                    if (drafts.TryGetValue((key, k), out var draft) && DraftServes(draft, version)) served.Add(DraftOf(draft));
+                    else if (entry.Serving(k, version) is { } published) served.Add(ResolvedDisplay.From(published));
+                }
+                results.Add(new(key, version, displayKey, true, served));
                 continue;
             }
-            var keys = displayKey is null ? entry.Displays.Keys.Order(StringComparer.Ordinal) : (IEnumerable<string>)[displayKey];
+            IEnumerable<string> keys = displayKey is null ? entry.Displays.Keys.Order(StringComparer.Ordinal) : [displayKey];
             results.Add(new(key, version, displayKey, true,
                 [.. keys.Select(k => entry.Serving(k, version)).OfType<DisplaySnapshot>().Select(ResolvedDisplay.From)]));
         }
         return Result<IReadOnlyList<ResolvedRequest>>.Success(results);
     }
+
+    /// <summary>A draft serves a field version its <c>fits</c> includes (a draft without a readable range serves any).</summary>
+    private static bool DraftServes(FieldDisplay display, int version) =>
+        DisplayFits.Parse(display.Draft.Fits) is not { } fits || fits.Includes(version);
+
+    private static ResolvedDisplay DraftOf(FieldDisplay display) =>
+        new(display.Key, 0, display.Draft.Title, display.Draft.Fits ?? "", display.Draft.Trees, IsDraft: true);
 }

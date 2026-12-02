@@ -77,19 +77,28 @@ public sealed class Delete : IEndpoint
         (await sender.Send(new DeleteDisplayCommand(key, display, version), ct)).ToNoContentResult();
 }
 
-/// <summary>POST /displays/resolve: many displays at once, by (field, version, display), for renderers and caches.</summary>
+/// <summary>
+/// POST /displays/resolve?displays=draft: many displays at once, by (field, version, display), for renderers and caches.
+/// <c>displays=draft</c> (or <c>"displays": "draft"</c> in the body) returns the display drafts where they fit, for
+/// callers with <c>dynamicfields.displays</c> only (403 otherwise); such answers carry <c>Cache-Control: no-store</c>.
+/// </summary>
 public sealed class Resolve : IEndpoint
 {
-    /// <summary>The request body.</summary>
-    public sealed record ResolveRequest(IReadOnlyList<DisplayRequest> Items);
+    /// <summary>The request body; <paramref name="Displays"/> as the query's <c>displays</c> (the query wins).</summary>
+    public sealed record ResolveRequest(IReadOnlyList<DisplayRequest> Items, string? Displays = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder displays) =>
         displays.MapPost("/resolve", HandleAsync)
             .RequirePermission(DynamicFieldsPermissions.Read)
             .WithName("DynamicFields_ResolveDisplays")
-            .WithSummary("The displays serving each (field, version, display); none: the renderer uses the field's starter layout.");
+            .WithSummary("The displays serving each (field, version, display); none: the renderer uses the field's starter layout. " +
+                "displays=draft: the drafts where they fit (needs dynamicfields.displays; never cached).");
 
-    private static async Task<Results<Ok<IReadOnlyList<ResolvedRequest>>, ProblemHttpResult>> HandleAsync(ResolveRequest request, ISender sender,
-        CancellationToken ct) =>
-        (await sender.Send(new ResolveDisplaysQuery(request.Items ?? []), ct)).ToOkResult();
+    private static async Task<Results<Ok<IReadOnlyList<ResolvedRequest>>, ProblemHttpResult>> HandleAsync(ResolveRequest request,
+        HttpContext http, ISender sender, CancellationToken ct, string? displays = null)
+    {
+        var query = new ResolveDisplaysQuery(request.Items ?? [], displays ?? request.Displays);
+        if (query.WantsDrafts) http.Response.Headers.CacheControl = "no-store";
+        return (await sender.Send(query, ct)).ToOkResult();
+    }
 }

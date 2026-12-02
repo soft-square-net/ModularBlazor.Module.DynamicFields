@@ -76,6 +76,31 @@ public sealed class DisplayStore : IDisposable
     }
 
     [Fact]
+    public async Task ADraftResolveReadsEveryDisplayOfTheFieldsPublishedOrNot()
+    {
+        await using (var context = _database.For("acme"))
+        {
+            var repository = new EfRepository<FieldDisplay>(context);
+            var published = FieldDisplay.Create(DisplayRules.Check("block.image", "card", Card(), [Image]), "u1", Now);
+            published.Publish(DisplayRules.Check("block.image", "card", published.Draft, [Image], publishing: true), "u1", Now);
+            await repository.AddAsync(published, Ct);
+            await repository.AddAsync(FieldDisplay.Create(DisplayRules.Check("block.image", "teaser", Card(), [Image]), "u1", Now), Ct);
+        }
+
+        await using (var context = _database.For("acme"))
+        {
+            var repository = new EfRepository<FieldDisplay>(context);
+            (await repository.ListAsync(new PublishedDisplaysOfFieldsSpec(["block.image"]), Ct)).Select(d => d.Key).ShouldBe(["card"]);
+            var all = await repository.ListAsync(new DisplaysOfFieldsSpec(["block.image", "block.video"]), Ct);
+            all.Select(d => d.Key).ShouldBe(["card", "teaser"], ignoreOrder: true);
+            all.Single(d => d.Key == "teaser").Draft.Trees.Default.ShouldNotBeNull();
+        }
+
+        await using (var other = _database.For("globex"))
+            (await new EfRepository<FieldDisplay>(other).ListAsync(new DisplaysOfFieldsSpec(["block.image"]), Ct)).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task AKeyIsUniqueWithinItsField()
     {
         await using var context = _database.For("acme");

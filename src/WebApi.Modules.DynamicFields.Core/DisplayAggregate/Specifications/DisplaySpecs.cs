@@ -28,6 +28,15 @@ public sealed class PublishedDisplaysOfFieldsSpec : Specification<FieldDisplay>
         Query.Where(d => fieldKeys.Contains(d.FieldKey) && d.LatestRevision > 0).Include(d => d.Revisions).AsNoTracking();
 }
 
+/// <summary>
+/// Every display of these fields, published or not, untracked: their drafts, for a draft resolve (never cached).
+/// </summary>
+public sealed class DisplaysOfFieldsSpec : Specification<FieldDisplay>
+{
+    public DisplaysOfFieldsSpec(IReadOnlyCollection<string> fieldKeys) =>
+        Query.Where(d => fieldKeys.Contains(d.FieldKey)).Include(d => d.Revisions).AsNoTracking();
+}
+
 /// <summary>How many displays a field has.</summary>
 public sealed class DisplayCountSpec : Specification<FieldDisplay>
 {
