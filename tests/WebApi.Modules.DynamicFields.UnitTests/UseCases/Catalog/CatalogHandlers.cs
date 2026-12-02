@@ -130,7 +130,7 @@ public class CatalogHandlers
         var result = await new ListStarterFieldsHandler(_read).Handle(new ListStarterFieldsQuery(), Ct);
 
         result.Value.Single(f => f.Key == "block.image").Installed.ShouldBeTrue();
-        result.Value.Single(f => f.Key == "post.news").Children.ShouldContain("block.gallery");
+        result.Value.Single(f => f.Key == "post.news").Children.ShouldBe(["block.body"]);
         result.Value.Count(f => f.Installed).ShouldBe(1);
     }
 

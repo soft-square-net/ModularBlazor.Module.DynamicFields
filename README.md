@@ -66,6 +66,7 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `GET /catalog/root-post-fields` | `dynamicfields.read` | `ListRootPostFieldsQuery`: the published root post fields (the post kinds) by key, `[{ key, title, description, schemaType, urlPrefix, version }]` (see "Root post fields and their URLs") |
 | `GET /catalog/starter-fields` | `dynamicfields.read` | `ListStarterFieldsQuery`: the starter library, each marked `installed` when the tenant has a field with its key |
 | `POST /catalog/starter-fields/install` `{ keys? }` | `dynamicfields.manage` | `InstallStarterFieldsCommand`: creates and publishes them (no keys: all) with the fields they contain; `{ installed, skipped, drafts }` |
+| `POST /catalog/starter-fields/body-upgrade?dryRun=` | `dynamicfields.manage` | `UpgradeStarterPostsToBodyCommand`: publishes a new version of each installed starter post kind that still has blocks at its top, holding one `block.body` instead (installing the body's fields first); earlier versions stay; `{ dryRun, installed, upgraded: [{ key, fromVersion, version, bodyVersion, schemaProperty }], alreadyBody, skipped: [{ key, reason }] }` |
 | `GET /fields/{key}/displays` | `dynamicfields.read` | `ListDisplaysQuery`: the field's displays, each with its newest revision, what it fits, the draft flag and `fitsLatestVersion` (false: a display to fix) |
 | `GET /fields/{key}/displays/{display}?revision=&draft=` | `dynamicfields.read` | `GetDisplayQuery`: the draft, a revision, or the newest revision |
 | `PUT /fields/{key}/displays/{display}/draft` `{ version, draft }` | `dynamicfields.displays` | `SaveDisplayDraftCommand`: version 0 creates the display; 400 with every error (JSON Pointers); warnings come back with the draft |
@@ -102,7 +103,10 @@ required alternative text), `block.video`, `block.audio`, `block.gallery` (of im
 (URL prefix `articles`), `post.news` (`news`), `post.review` (`reviews`, a schema.org Review with what it reviews and its
 rating), `post.blog` (`blog`), `post.video` (`videos`), `post.reportage` (`reportage`, a schema.org ReportageNewsArticle
 with a dateline), `post.photo-story` (`photo-stories`, an Article whose pictures are in its gallery and image blocks) and
-`post.other` (`posts`, an Article), which may contain any block. Every post also has `staffAuthors` ("Staff authors"):
+`post.other` (`posts`, an Article). Each post holds exactly one `block.body` (min 1, max 1), published as `articleBody`
+in an Article (Article, NewsArticle, BlogPosting, ReportageNewsArticle) and as `text` in a Review or a VideoObject; the
+body holds the blocks and `block.section`s (sections may hold sections). Its lead (the main image) and related posts
+are the post's own values. Every post also has `staffAuthors` ("Staff authors"):
 the members who wrote it, a User value (multiple, optional) beside the `author` byline, which stays text as published.
 It has no schema.org property, so JSON-LD leaves it out. The posts group their values: `main` (Story) and `seo`
 (Search and sharing: the summary and keywords). `post.video` is a schema.org VideoObject with the same value keys as the
@@ -302,6 +306,13 @@ the value is multiple. Names and email addresses are never stored; they are look
   answer, so they cannot be picked or kept either.
 - **Search** may index it as `keyword` (the id; a "by staff author" facet) or `exists`.
 - **JSON-LD** leaves it out (above).
+
+Starter posts installed before posts held one body have the eight blocks at their top. An admin runs
+`POST /catalog/starter-fields/body-upgrade` (a dry run first) once per tenant, before Content's body migration
+(`POST /api/content/body-migration`): each such kind gets a new version holding one `block.body` and the child rules the
+tenant added that are not body contents; its values, style and URL stay. The versions before stay published, so posts
+made with them still validate until the migration moves them. A kind with unpublished draft changes is skipped (publish
+or undo them, then run it again); running it again changes nothing. Nothing runs at startup.
 
 Starter posts installed before this version have no `staffAuthors`: installing again skips fields the tenant has, so
 add the value in the builder (key `staffAuthors`, kind Person, Multiple) and publish, or delete and reinstall an

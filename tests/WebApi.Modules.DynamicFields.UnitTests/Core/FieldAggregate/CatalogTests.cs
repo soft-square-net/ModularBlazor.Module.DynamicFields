@@ -101,7 +101,7 @@ public class StarterFieldsTests
     public void WithChildrenAddsWhatAFieldContains()
     {
         StarterFields.WithChildren(["block.gallery"]).ShouldBe(["block.image", "block.gallery"]);
-        StarterFields.WithChildren(["post.news"]).Count.ShouldBe(9); // eight blocks and the post
+        StarterFields.WithChildren(["post.news"]).Count.ShouldBe(11); // eight blocks, the section, the body and the post
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class StarterFieldsTests
 
         post.CanBeRoot.ShouldBeTrue();
         post.SchemaType.ShouldBe(schemaType);
-        post.Children.ShouldBe(article.Children);
+        post.Children.ShouldBe([StarterFields.BodyRule(schemaType)]); // articleBody, or text for a VideoObject
         post.Style.ShouldBe(article.Style);
         post.Groups.ShouldBe(article.Groups);
         post.Properties.Where(p => p.Required).Select(p => p.Key)
