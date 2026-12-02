@@ -488,7 +488,7 @@ To be planned in detail in a later review (rollout and migration):
 
 ## Open points
 
-- Rollout order and phases, and what ships first.
+- Rollout order and phases: see the Module.Seo rollout plan (`docs/rollout.md`); displays come first.
 - The node limit per tree, and the exact depth limit.
 - Whether a list display may use `children` at all (cost on long lists).
 - How a custom kind's options are described to the editors (a small schema on the attribute).
