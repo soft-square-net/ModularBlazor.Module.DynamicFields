@@ -150,6 +150,11 @@
           }
           @if (_detail is not null && !readOnly)
           {
+            @if (Dirty)
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Busy" @onclick="UndoChangesAsync"
+                      title="@L["Back to the saved draft"]">@L["Undo changes"]</button>
+            }
             @if (_confirmDelete)
             {
               <span class="df-confirm" role="alert">@L["Delete display {0} and its revisions?", ed.Key]
@@ -425,6 +430,15 @@
   }
 
   [Inject] private Microsoft.JSInterop.IJSRuntime Js { get; set; } = default!;
+
+  /// <summary>Drops the unsaved changes: the saved draft again, from the API.</summary>
+  private Task UndoChangesAsync() => _editor is not { } ed ? Task.CompletedTask : RunAsync(async () =>
+  {
+    var device = _device;
+    var detail = await Api.GetDisplayAsync(FieldKey, ed.Key, null, true);
+    Open(DisplayEditor.From(detail), detail);
+    if (VisibleDevices.Contains(device)) { _device = device; _selected = _editor!.Tree(_editor.SourceOf(device)); }
+  }, toast: false);
 
   private void Discard()
   {
