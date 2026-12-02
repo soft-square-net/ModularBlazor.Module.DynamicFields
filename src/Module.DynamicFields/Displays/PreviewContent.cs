@@ -31,7 +31,7 @@ public static class PreviewContent
             JsonNode? one = p.Kind switch
             {
                 RM.PropertyKind.Text when p.SchemaProperty is "headline" or "name" => ar ? "عنوان رئيسي تجريبي للمعاينة" : "A sample headline for the preview",
-                RM.PropertyKind.Text => ar ? $"{p.Label}: نص تجريبي" : $"Sample {p.Label.ToLowerInvariant()}",
+                RM.PropertyKind.Text => ar ? "نص تجريبي لهذه القيمة" : $"Sample {p.Label.ToLowerInvariant()}",
                 RM.PropertyKind.RichText => ar
                     ? "<p>هذه فقرة تجريبية تُظهر كيف يبدو النص المنسق في هذا العرض. <strong>نص عريض</strong> ورابط.</p>"
                     : "<p>This sample paragraph shows how formatted text looks in this display, with <strong>bold words</strong> and more.</p>",

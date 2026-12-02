@@ -70,11 +70,11 @@
   {
     var type = TypeOf(_s.SchemaType);
     <div class="df-tabs" role="tablist">
-      <button type="button" role="tab" aria-selected="@(_tab == Tab.Builder)" class="df-tab @(_tab == Tab.Builder ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Builder">@L["Builder"]</button>
-      <button type="button" role="tab" aria-selected="@JsonTab" class="df-tab @(JsonTab ? "df-tab-on" : "")" @onclick="OpenJson">@L["JSON"]</button>
+      <button type="button" role="tab" aria-selected="@(_tab == Tab.Builder ? "true" : "false")" class="df-tab @(_tab == Tab.Builder ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Builder">@L["Builder"]</button>
+      <button type="button" role="tab" aria-selected="@(JsonTab ? "true" : "false")" class="df-tab @(JsonTab ? "df-tab-on" : "")" @onclick="OpenJson">@L["JSON"]</button>
       @if (_detail is { } withDisplays)
       {
-        <button type="button" role="tab" aria-selected="@(_tab == Tab.Displays)" class="df-tab @(_tab == Tab.Displays ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Displays"
+        <button type="button" role="tab" aria-selected="@(_tab == Tab.Displays ? "true" : "false")" class="df-tab @(_tab == Tab.Displays ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Displays"
                 title="@L["How the field's content is shown: cards, teasers, the full page"]">@L["Displays"]</button>
       }
     </div>
