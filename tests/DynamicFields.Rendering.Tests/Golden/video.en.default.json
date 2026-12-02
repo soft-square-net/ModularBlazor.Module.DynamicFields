@@ -1,0 +1,115 @@
+{
+  "display": "full (starter)",
+  "tree": "Default",
+  "amp": false,
+  "head": [
+    "title: A ride on Line 4 | Example News",
+    "meta description: A filmed ride from end to end, station by station.",
+    "meta robots: noindex",
+    "link canonical: https://partner.example.test/videos/line-4-ride",
+    "link amphtml: https://news.example.test/en/news/video/amp",
+    "link alternate ar: https://news.example.test/ar/news/video",
+    "link alternate en: https://news.example.test/en/news/video",
+    "link alternate x-default: https://news.example.test/en/news/video",
+    "meta og:type: article",
+    "meta og:title: A ride on Line 4",
+    "meta og:description: A filmed ride from end to end, station by station.",
+    "meta og:url: https://partner.example.test/videos/line-4-ride",
+    "meta og:site_name: Example News",
+    "meta og:locale: en",
+    "meta og:locale:alternate: ar",
+    "meta og:image: https://api.example.test/api/storage/public/acme/img-og/1200x630/metro-social.jpg?v=v1abc",
+    "meta og:image:width: 1200",
+    "meta og:image:height: 630",
+    "meta og:image:alt: The metro train",
+    "meta article:published_time: 2026-11-30T12:00:00+02:00",
+    "meta twitter:card: summary_large_image",
+    "meta twitter:site: @examplenews",
+    "meta twitter:title: Ride Line 4 with us",
+    "meta twitter:description: A filmed ride from end to end, station by station.",
+    "meta twitter:image: https://api.example.test/api/storage/public/acme/img-station/1200x630/station.jpg?v=v1abc"
+  ],
+  "headings": [
+    "h1: A ride on Line 4"
+  ],
+  "images": [
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-og/1280x720/metro-social.jpg?v=v1abc",
+      "width": "1280",
+      "height": "720",
+      "alt": "The metro train",
+      "loading": "eager",
+      "fetchpriority": "high",
+      "sizes": "(min-width: 1280px) 1280px, 100vw",
+      "srcset": "6: https://api.example.test/api/storage/public/acme/img-og/320x180/metro-social.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-og/1920x1080/metro-social.jpg?v=v1abc 1920w",
+      "sources": [
+        "image/webp: 6: https://api.example.test/api/storage/public/acme/img-og/320x180/metro-social.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-og/1920x1080/metro-social.webp?v=v1abc 1920w"
+      ]
+    }
+  ],
+  "media": [
+    "video: https://cdn.example.test/tour.mp4"
+  ],
+  "times": [
+    "datePublished: 2026-11-30T12:00:00+02:00"
+  ],
+  "links": [
+    "author: Sara Adel → https://news.example.test/en/authors/sara-adel"
+  ],
+  "jsonLd": {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "url": "https://news.example.test/en/news/video",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://news.example.test/en/news/video"
+    },
+    "name": "A ride on Line 4",
+    "description": "A filmed ride from end to end, station by station.",
+    "thumbnailUrl": [
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-og/1200x675/metro-social.jpg?v=v1abc",
+        "width": 1200,
+        "height": 675
+      },
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-og/1200x900/metro-social.jpg?v=v1abc",
+        "width": 1200,
+        "height": 900
+      },
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-og/960x960/metro-social.jpg?v=v1abc",
+        "width": 960,
+        "height": 960
+      }
+    ],
+    "author": [
+      {
+        "@type": "Person",
+        "name": "Sara Adel",
+        "url": "https://news.example.test/en/authors/sara-adel",
+        "jobTitle": "Transport correspondent"
+      }
+    ],
+    "uploadDate": "2026-11-30T12:00:00+02:00",
+    "contentUrl": "https://cdn.example.test/tour.mp4",
+    "embedUrl": "https://player.example.test/tour",
+    "duration": "PT4M30S",
+    "inLanguage": "en",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Example News",
+      "url": "https://news.example.test",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://news.example.test/logo.png",
+        "width": 600,
+        "height": 60
+      }
+    }
+  }
+}

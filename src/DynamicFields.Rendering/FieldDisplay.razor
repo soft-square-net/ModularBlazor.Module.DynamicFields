@@ -1,0 +1,60 @@
+@using soft.square.net.DynamicFields.Rendering.Nodes
+@* <FieldDisplay Content="node" Display="card" Device="Device.Mobile" />: a content shown with one of its field's displays,
+   for client modules (Content's lists, the NewsRoom board, search). Fields and displays are loaded once through the
+   registered IRenderCatalogSource (the DynamicFields API: POST /displays/resolve, cached per tenant) unless Catalog is
+   given. Sources (files, concepts, people) come from the parameter or a cascading RenderSources. *@
+@if (_catalog is not null)
+{
+    <DisplayView Content="Content" Catalog="_catalog" Display="@Display" Device="Device" Culture="@Culture" Mode="Mode"
+                 HeadingLevel="HeadingLevel" Sources="Sources ?? CascadedSources" Page="Page" Registry="Registry" Preview="Preview" />
+}
+else if (_failed && Preview)
+{
+    <span data-df-placeholder="display">‹@Content.Field›</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public RenderContent Content { get; set; } = default!;
+    [Parameter] public string Display { get; set; } = "card";
+    [Parameter] public Device Device { get; set; } = Device.Default;
+    [Parameter] public string? Culture { get; set; }
+    [Parameter] public RenderMode Mode { get; set; } = RenderMode.List;
+    [Parameter] public int HeadingLevel { get; set; } = 2;
+    [Parameter] public RenderSources? Sources { get; set; }
+    [Parameter] public PageInfo? Page { get; set; }
+    [Parameter] public bool Preview { get; set; }
+    [Parameter] public IRenderCatalog? Catalog { get; set; }
+    [Parameter] public DisplayNodeRegistry? Registry { get; set; }
+
+    [CascadingParameter] public RenderSources? CascadedSources { get; set; }
+
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    private IRenderCatalog? _catalog;
+    private bool _failed;
+    private (RenderContent?, string?, Device) _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Catalog is not null)
+        {
+            _catalog = Catalog;
+            return;
+        }
+        if (_loaded == (Content, Display, Device) && _catalog is not null) return;
+        _loaded = (Content, Display, Device);
+        if (Services.GetService(typeof(IRenderCatalogSource)) is not IRenderCatalogSource source)
+        {
+            _failed = true;
+            return;
+        }
+        try
+        {
+            _catalog = await new RenderCatalogLoader(source).LoadAsync(Content, Display, Device);
+        }
+        catch (HttpRequestException)
+        {
+            _failed = true;
+        }
+    }
+}
