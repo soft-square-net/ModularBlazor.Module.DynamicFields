@@ -57,7 +57,8 @@ templates and most of its hand-written block renderers.
 
 ## Building blocks
 
-A tree is made of nodes. Every node has a `kind`, may carry `tokens` (the existing `StyleVocabulary`: width,
+A tree is made of nodes. Every node has a `kind` and a stable `id` (unique in the display, kept across revisions, so
+ContentDesigner's overrides can name it), may carry `tokens` (the existing `StyleVocabulary`: width,
 alignment, spacing, tone, text size, heading level, aspect ratio, columns and layout, responsive where they are today)
 and may carry an `if` condition.
 
@@ -371,10 +372,41 @@ that field.
 
 ## ContentDesigner
 
-- **Block templates are replaced by displays.** "Save as block template" becomes "Save as a display draft" on the
-  field. A placement picks a display, and the Properties grid gets a **Display** row.
+- **Block templates are replaced by displays.** A placement picks a display, and the Properties grid gets a **Display**
+  row.
 - A block's resolution order: the placement's display → the field's `default` display → a custom node kind's renderer
   → the starter layout.
+
+### Overrides and the canvas toolbar
+
+The display is the shared design; a placement may **override** its look on one page without changing the display.
+
+- **The toolbar.** Hovering or selecting an item on the canvas shows a small floating toolbar of icon buttons, like a
+  WYSIWYG editor's, above the item (below it near the canvas's top edge): tone and color, weight (bold), text size,
+  alignment (start, center, end), width, spacing, "hide in this view", and "⋯" to open the full Properties grid.
+  Keyboard: it follows the selection and is reachable with Tab; each button has a name and a tooltip.
+- **What it acts on.** The item under the pointer: the whole block (its tokens), or **one node inside the block's
+  display** (the caption, the credit, the heading), named by the node's `id`.
+- **Values.** The existing style tokens, and for color either a theme **tone** (primary, muted, accent, danger, …,
+  with dark-mode variants) or a **custom color**. A custom color is stored as a value; it has no dark-mode variant
+  unless one is given, and a contrast check against its background warns when it is hard to read.
+- **Views.** An override is set in the current device view (Mobile, Tablet, Desktop, AMP); the other views inherit it
+  unless they have their own, as ContentDesigner's views work today. An "All views" toggle sets it for every view.
+- **Stored in ContentDesigner**, in the design: `{ placement, view, node?, tokens }`. The order applied is the display
+  → its device tree → the placement's overrides for the view.
+- **SEO stays.** The toolbar can change a heading's size and weight, not its level, and can't hide a role node
+  (title, lead image, byline, date). See [SEO](#seo).
+- **Promote.** "Save to display draft" moves a placement's overrides into the field's display draft (the node's tokens,
+  per device tree), so every page gets them after publishing. This replaces "Save as block template".
+
+### Text formatting in the canvas
+
+On a rich text node, selecting words shows **bold, italic and link** in the toolbar. That edits the **content's value**,
+not the design:
+
+- it needs the right to edit that content (for a shared content placed in the body, only its assignee);
+- it goes through Content like any other edit (draft, review, translation of the current language only);
+- the studio shows it as a content change, apart from design changes.
 - The **`items` part becomes the body**: a part that renders the body tree with its displays. Each section is also a
   part that can be placed on its own.
 - The Structure panel shows the body tree.
@@ -387,7 +419,8 @@ To be planned in detail in a later review (rollout and migration):
 
 - A one-time migration wraps each post's top-level blocks in a new `block.body`. The old `articleBody` text, if any,
   becomes the body's first paragraph. Post kinds then allow only the body (plus lead and related fields).
-- Each ContentDesigner block template becomes a display draft on its field. Its views become device trees; its part
+- Each ContentDesigner block template becomes a display draft on its field (or, when it was used on one page only, that
+  placement's overrides). Its views become device trees; its part
   order and hidden parts become the tree's order and leave out nodes. Placements that named the template name the
   display.
 
