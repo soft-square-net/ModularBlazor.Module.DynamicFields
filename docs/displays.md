@@ -312,20 +312,21 @@ SEO reaches past fields (links, the rendered outline, keywords, translations, si
 | DynamicFields | Module.Seo |
 | --- | --- |
 | SEO roles in `SchemaOrgCatalog`, and the renderer applying them | The tenant's SEO policy and its content checks (`POST /seo/check`) |
-| JSON-LD (`JsonLdBuilder`), and the page's head written by the renderer | Sitemaps (with Google News), robots.txt and redirects, served through Site |
-| Display checks (roles, locked nodes, AMP components) | IndexNow pings on publish, change and takedown |
-| | Keyword links in the body (below) |
+| JSON-LD (`JsonLdBuilder`), and the page's head written by the renderer | Sitemaps (with Google News) and robots.txt, served through Site; the primary host |
+| Display checks (roles, locked nodes, AMP components) | Manual redirects (posts' own redirects stay in Content) |
+| `DynamicFields.Rendering`, which Module.Seo uses to render the page it checks | IndexNow pings on publish, change and takedown; keyword links in the body (below) |
 
-Content's post editor and the ContentDesigner studio call `POST /seo/check`; Content's publish step calls it too and
-stops on a rule set to "blocks". Without Module.Seo installed, nothing is checked or blocked, and the renderer still
-applies the roles and writes a basic head.
+Content's post editor and the ContentDesigner studio call `POST /seo/check`. Content's publish step doesn't know
+Module.Seo: it asks every provider of the platform's **publish check contract** (`IPublishCheck`), of which Module.Seo
+is one, and stops on a rule set to "blocks". Content owns the override (`content.publish-override`). Without
+Module.Seo installed, nothing is checked or blocked, and the renderer still applies the roles and writes a basic head.
 
 Module.Seo has its own proposal: [ModularBlazor.Module.Seo, docs/design.md](https://github.com/soft-square-net/ModularBlazor.Module.Seo/blob/docs/design/docs/design.md).
 
 ### Checks and the tenant's SEO policy
 
 Content checks run in Content's post editor (an **SEO** panel) and in the ContentDesigner studio, on the post's values
-and its rendered page. A **tenant policy** in Module.Seo sets each rule to **off**, **warning** or **blocks
+and its page, which Module.Seo renders itself in the site's resolution order. A **tenant policy** in Module.Seo sets each rule to **off**, **warning** or **blocks
 publishing**:
 
 | Rule | Starter policy |
@@ -340,7 +341,8 @@ publishing**:
 | A link whose text is empty or only "here" / "more" | Warning |
 | A translation without its own headline and description | Warning |
 
-Blocking rules are checked again on publish (Content's publish step), so a post can't be published around the panel.
+Blocking rules are checked again on publish (through `IPublishCheck`), so a post can't be published around the panel;
+only a member with `content.publish-override` can publish past them, and that is recorded.
 Display checks (roles, locked nodes, AMP components) are not part of the policy: they are always errors.
 
 ### Keyword links in the body
