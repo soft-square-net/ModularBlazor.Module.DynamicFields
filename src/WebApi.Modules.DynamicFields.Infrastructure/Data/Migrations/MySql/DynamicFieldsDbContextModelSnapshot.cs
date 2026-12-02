@@ -19,6 +19,163 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedAt");
+
+                    b.ToTable("dynamicfields_integration_inbox", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Envelope")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt", "OccurredAt");
+
+                    b.ToTable("dynamicfields_integration_outbox", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.DisplayRevision", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DisplayId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Fits")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PublishedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisplayId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("dynamicfields_display_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.FieldDisplay", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("DraftJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("HasDraftChanges")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("LatestRevision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "FieldKey", "Key")
+                        .IsUnique();
+
+                    b.ToTable("dynamicfields_displays", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldDefinition", b =>
                 {
                     b.Property<int>("Id")
@@ -119,12 +276,25 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
                     b.ToTable("dynamicfields_field_versions", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.DisplayRevision", b =>
+                {
+                    b.HasOne("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.FieldDisplay", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("DisplayId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldVersion", b =>
                 {
                     b.HasOne("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldDefinition", null)
                         .WithMany("Versions")
                         .HasForeignKey("FieldId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.FieldDisplay", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldDefinition", b =>

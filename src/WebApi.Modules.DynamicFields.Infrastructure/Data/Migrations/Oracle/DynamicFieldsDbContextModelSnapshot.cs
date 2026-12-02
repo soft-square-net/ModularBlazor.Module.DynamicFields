@@ -22,6 +22,168 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedAt");
+
+                    b.ToTable("dynamicfields_integration_inbox", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Envelope")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt", "OccurredAt");
+
+                    b.ToTable("dynamicfields_integration_outbox", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.DisplayRevision", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DisplayId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Fits")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("NVARCHAR2(32)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("PublishedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("NCLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisplayId", "Number")
+                        .IsUnique()
+                        .HasFilter("\"DisplayId\" IS NOT NULL");
+
+                    b.ToTable("dynamicfields_display_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.FieldDisplay", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("DraftJson")
+                        .IsRequired()
+                        .HasColumnType("NCLOB");
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<bool>("HasDraftChanges")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("LatestRevision")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "FieldKey", "Key")
+                        .IsUnique();
+
+                    b.ToTable("dynamicfields_displays", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldDefinition", b =>
                 {
                     b.Property<int>("Id")
@@ -127,12 +289,25 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
                     b.ToTable("dynamicfields_field_versions", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.DisplayRevision", b =>
+                {
+                    b.HasOne("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.FieldDisplay", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("DisplayId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldVersion", b =>
                 {
                     b.HasOne("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldDefinition", null)
                         .WithMany("Versions")
                         .HasForeignKey("FieldId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.FieldDisplay", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.FieldDefinition", b =>

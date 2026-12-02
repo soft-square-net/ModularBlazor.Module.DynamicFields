@@ -1,6 +1,7 @@
 using Carter;
 using Catalog = soft.square.net.WebApi.Modules.DynamicFields.Web.Catalog;
 using Content = soft.square.net.WebApi.Modules.DynamicFields.Web.Content;
+using Displays = soft.square.net.WebApi.Modules.DynamicFields.Web.Displays;
 using Fields = soft.square.net.WebApi.Modules.DynamicFields.Web.Fields;
 using Schemas = soft.square.net.WebApi.Modules.DynamicFields.Web.Schemas;
 
@@ -25,6 +26,19 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Fields.EditDraft.Map(fields);
         Fields.Publish.Map(fields);
         Fields.Delete.Map(fields);
+
+        // A field's displays, under /fields/{key}/displays, and many at once for renderers.
+        var fieldDisplays = app.MapGroup("/fields").WithTags("Displays").AddEndpointFilter<DynamicFieldsProblemsFilter>();
+
+        Displays.List.Map(fieldDisplays);
+        Displays.Get.Map(fieldDisplays);
+        Displays.SaveDraft.Map(fieldDisplays);
+        Displays.Publish.Map(fieldDisplays);
+        Displays.Delete.Map(fieldDisplays);
+
+        var displays = app.MapGroup("/displays").WithTags("Displays").AddEndpointFilter<DynamicFieldsProblemsFilter>();
+
+        Displays.Resolve.Map(displays);
 
         var content = app.MapGroup("/content").WithTags("Content").AddEndpointFilter<DynamicFieldsProblemsFilter>();
 

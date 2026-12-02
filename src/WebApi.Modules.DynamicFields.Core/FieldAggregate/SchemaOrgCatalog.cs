@@ -265,6 +265,40 @@ public static class SchemaOrgCatalog
         new("PodcastEpisode", "Episode", "An episode of a podcast.", []),
     ];
 
+    /// <summary>
+    /// The schema.org properties a child rule may fill (<see cref="ChildRule.SchemaProperty"/>), each with the type it
+    /// belongs to: the parent's type must be that type or one of its subtypes. A body fills <c>articleBody</c> in an
+    /// Article (and its subtypes) and <c>text</c> in any other CreativeWork; other children fill <c>hasPart</c>,
+    /// <c>mentions</c>, the media properties, <c>citation</c> or a page's <c>relatedLink</c>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ChildProperties { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["articleBody"] = "Article",
+        ["text"] = "CreativeWork",
+        ["hasPart"] = "CreativeWork",
+        ["mentions"] = "CreativeWork",
+        ["associatedMedia"] = "CreativeWork",
+        ["image"] = "CreativeWork",
+        ["video"] = "CreativeWork",
+        ["audio"] = "CreativeWork",
+        ["citation"] = "CreativeWork",
+        ["relatedLink"] = "WebPage"
+    };
+
+    /// <summary>
+    /// The SEO roles of a page (Full) display and the schema.org properties that carry each, in order of preference: the
+    /// title (<c>headline</c>, else <c>name</c>), the lead image, the byline and the date. A field whose values carry a
+    /// role must show it in every tree of its <c>full</c> display (<see cref="DisplayAggregate.DisplayRules"/>); the
+    /// renderer applies what each role means (one <c>&lt;h1&gt;</c>, an eager lead image, ...).
+    /// </summary>
+    public static IReadOnlyList<SeoRole> SeoRoles { get; } =
+    [
+        new("title", ["headline", "name"]),
+        new("lead image", ["image", "thumbnailUrl"]),
+        new("byline", ["author"]),
+        new("date", ["datePublished", "dateModified"])
+    ];
+
     /// <summary>Every property, by name.</summary>
     public static IReadOnlyDictionary<string, SchemaOrgProperty> Properties { get; } =
         AllProperties.ToDictionary(p => p.Name, StringComparer.Ordinal);
@@ -321,6 +355,9 @@ public static class SchemaOrgCatalog
     public static IReadOnlyList<string>? AcceptFor(string type, string property) =>
         property == "contentUrl" ? ContentAcceptOf(type) : Properties.GetValueOrDefault(property)?.Accept;
 }
+
+/// <summary>An SEO role and the schema.org properties that carry it (<see cref="SchemaOrgCatalog.SeoRoles"/>).</summary>
+public sealed record SeoRole(string Name, IReadOnlyList<string> Properties);
 
 /// <summary>
 /// Style choices fields commonly need, as theme tokens the site's theme maps to CSS. The builder offers them as

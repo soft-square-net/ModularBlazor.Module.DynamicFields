@@ -1,6 +1,9 @@
 # Displays (design)
 
-Status: **proposal**, for review. Nothing here is built yet.
+Status: **reviewed design**. Built so far (wave 1a): the display model, its checks, drafts, revisions and publishing,
+the API below, `dynamicfields.display-published.v1`, `block.body` and `block.section`, `schemaProperty` on child rules
+and the starter `seo` values. Not yet: the renderer, starter displays, custom kind registration, locked nodes and the
+Displays tab (later waves). Limits chosen: 200 nodes and 12 levels per tree, 50 displays per field.
 
 A **display** is a template that shows a field's content: a declarative tree of layout and value nodes, checked
 against the field, published with its own revisions. DynamicFields owns displays. Content, ContentDesigner, NewsRoom,

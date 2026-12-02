@@ -1,0 +1,95 @@
+using soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
+
+namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Displays;
+
+/// <summary>GET /fields/{key}/displays: the field's displays (published revision, what it fits, draft flag).</summary>
+public sealed class List : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapGet("/{key}/displays", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_ListDisplays")
+            .WithSummary("A field's displays; fitsLatestVersion false marks one to fix for the field's newest version.");
+
+    private static async Task<Results<Ok<IReadOnlyList<DisplaySummaryDto>>, ProblemHttpResult>> HandleAsync(string key, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ListDisplaysQuery(key), ct)).ToOkResult();
+}
+
+/// <summary>GET /fields/{key}/displays/{display}?revision=&amp;draft=: one display (the newest revision by default).</summary>
+public sealed class Get : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapGet("/{key}/displays/{display}", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_GetDisplay")
+            .WithSummary("One display: draft=true for its draft, revision=N for a published revision, else the newest revision.");
+
+    private static async Task<Results<Ok<DisplayDetailDto>, ProblemHttpResult>> HandleAsync(string key, string display, ISender sender,
+        CancellationToken ct, int? revision = null, bool draft = false) =>
+        (await sender.Send(new GetDisplayQuery(key, display, revision, draft), ct)).ToOkResult();
+}
+
+/// <summary>PUT /fields/{key}/displays/{display}/draft: save the draft (version 0 creates the display); checked.</summary>
+public sealed class SaveDraft : IEndpoint
+{
+    /// <summary>The request body.</summary>
+    public sealed record DraftSave(int Version, DisplayDraft Draft);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapPut("/{key}/displays/{display}/draft", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Displays)
+            .WithName("DynamicFields_SaveDisplayDraft")
+            .WithSummary("Save a display's draft, checked against the field versions it fits; unknown custom kinds come back as warnings.");
+
+    private static async Task<Results<Ok<DisplayDetailDto>, ProblemHttpResult>> HandleAsync(string key, string display, DraftSave save,
+        ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SaveDisplayDraftCommand(key, display, save.Version, save.Draft), ct)).ToOkResult();
+}
+
+/// <summary>POST /fields/{key}/displays/{display}/publish: publish the draft as a new revision (no review).</summary>
+public sealed class Publish : IEndpoint
+{
+    /// <summary>The request body.</summary>
+    public sealed record PublishRequest(int Version);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapPost("/{key}/displays/{display}/publish", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Displays)
+            .WithName("DynamicFields_PublishDisplay")
+            .WithSummary("Publish a display's draft as its next revision; it applies everywhere at once.");
+
+    private static async Task<Results<Ok<DisplayDetailDto>, ProblemHttpResult>> HandleAsync(string key, string display, PublishRequest request,
+        ISender sender, CancellationToken ct) =>
+        (await sender.Send(new PublishDisplayCommand(key, display, request.Version), ct)).ToOkResult();
+}
+
+/// <summary>DELETE /fields/{key}/displays/{display}?version=: remove a display, its draft and its revisions.</summary>
+public sealed class Delete : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapDelete("/{key}/displays/{display}", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Displays)
+            .WithName("DynamicFields_DeleteDisplay")
+            .WithSummary("Remove a display; renderers fall back to the field's other displays or its starter layout.");
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(string key, string display, int version, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new DeleteDisplayCommand(key, display, version), ct)).ToNoContentResult();
+}
+
+/// <summary>POST /displays/resolve: many displays at once, by (field, version, display), for renderers and caches.</summary>
+public sealed class Resolve : IEndpoint
+{
+    /// <summary>The request body.</summary>
+    public sealed record ResolveRequest(IReadOnlyList<DisplayRequest> Items);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder displays) =>
+        displays.MapPost("/resolve", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_ResolveDisplays")
+            .WithSummary("The displays serving each (field, version, display); none: the renderer uses the field's starter layout.");
+
+    private static async Task<Results<Ok<IReadOnlyList<ResolvedRequest>>, ProblemHttpResult>> HandleAsync(ResolveRequest request, ISender sender,
+        CancellationToken ct) =>
+        (await sender.Send(new ResolveDisplaysQuery(request.Items ?? []), ct)).ToOkResult();
+}

@@ -277,6 +277,266 @@
         }
       }
     },
+    "/api/dynamicfields/fields/{key}/displays": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "A field's displays; fitsLatestVersion false marks one to fix for the field's newest version.",
+        "operationId": "DynamicFields_ListDisplays",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DisplaySummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "One display: draft=true for its draft, revision=N for a published revision, else the newest revision.",
+        "operationId": "DynamicFields_GetDisplay",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "draft",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Remove a display; renderers fall back to the field's other displays or its starter layout.",
+        "operationId": "DynamicFields_DeleteDisplay",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/draft": {
+      "put": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Save a display's draft, checked against the field versions it fits; unknown custom kinds come back as warnings.",
+        "operationId": "DynamicFields_SaveDisplayDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/publish": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Publish a display's draft as its next revision; it applies everywhere at once.",
+        "operationId": "DynamicFields_PublishDisplay",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/displays/resolve": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "The displays serving each (field, version, display); none: the renderer uses the field's starter layout.",
+        "operationId": "DynamicFields_ResolveDisplays",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResolvedRequest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/content/validate": {
       "post": {
         "tags": [
@@ -589,6 +849,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "schemaProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -703,6 +969,469 @@
           }
         }
       },
+      "DisplayCondition": {
+        "type": "object",
+        "properties": {
+          "has-value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "equals": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "not": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayCondition"
+              }
+            ]
+          },
+          "all": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayCondition"
+            }
+          },
+          "any": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayCondition"
+            }
+          }
+        }
+      },
+      "DisplayDetailDto": {
+        "required": [
+          "field",
+          "key",
+          "isDraft",
+          "revision",
+          "title",
+          "fits",
+          "trees",
+          "latestRevision",
+          "hasDraftChanges",
+          "revisions",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          },
+          "latestRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasDraftChanges": {
+            "type": "boolean"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayRevisionInfo"
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIssue"
+            }
+          }
+        }
+      },
+      "DisplayDraft": {
+        "required": [
+          "title",
+          "trees"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisplayIssue": {
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DisplayNode": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokens": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "if": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayCondition"
+              }
+            ]
+          },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayNode"
+            }
+          },
+          "property": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "as": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "options": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "placeholder": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "only": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "except": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "first": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "displays": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "default": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limit": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DisplayRequest": {
+        "required": [
+          "field",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draft": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DisplayRevisionInfo": {
+        "required": [
+          "number",
+          "fits",
+          "publishedAt",
+          "publishedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fits": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "DisplaySummaryDto": {
+        "required": [
+          "field",
+          "key",
+          "title",
+          "latestRevision",
+          "fits",
+          "hasDraftChanges",
+          "fitsLatestVersion",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "latestRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasDraftChanges": {
+            "type": "boolean"
+          },
+          "fitsLatestVersion": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DisplayTrees": {
+        "required": [
+          "default"
+        ],
+        "type": "object",
+        "properties": {
+          "default": {
+            "$ref": "#/components/schemas/DisplayNode"
+          },
+          "mobile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          },
+          "tablet": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          },
+          "desktop": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          },
+          "amp": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          }
+        }
+      },
       "DraftEdit": {
         "required": [
           "version",
@@ -716,6 +1445,22 @@
           },
           "draft": {
             "$ref": "#/components/schemas/FieldDraft"
+          }
+        }
+      },
+      "DraftSave": {
+        "required": [
+          "version",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/DisplayDraft"
           }
         }
       },
@@ -1508,6 +2253,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "schemaProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1560,6 +2311,89 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ResolvedDisplay": {
+        "required": [
+          "key",
+          "revision",
+          "title",
+          "fits",
+          "trees"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": "string"
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          },
+          "isDraft": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ResolvedRequest": {
+        "required": [
+          "field",
+          "version",
+          "display",
+          "fieldFound",
+          "displays"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldFound": {
+            "type": "boolean"
+          },
+          "displays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedDisplay"
+            }
+          }
+        }
+      },
+      "ResolveRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayRequest"
+            }
           }
         }
       },
@@ -2128,6 +2962,9 @@
   "tags": [
     {
       "name": "Fields"
+    },
+    {
+      "name": "Displays"
     },
     {
       "name": "Content"

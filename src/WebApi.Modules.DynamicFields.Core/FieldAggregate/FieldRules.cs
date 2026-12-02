@@ -188,7 +188,7 @@ public static partial class FieldRules
         return trimmed;
     }
 
-    /// <summary>Checks a draft and returns it trimmed. <paramref name="ownKey"/> is the field's own key (no self-children).</summary>
+    /// <summary>Checks a draft and returns it trimmed. <paramref name="ownKey"/> is the field's own key (for its indexed values).</summary>
     public static FieldDraft Check(string ownKey, FieldDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -211,7 +211,7 @@ public static partial class FieldRules
         if (style.Count > MaxStyleProperties) throw new DomainException($"A field has at most {MaxStyleProperties} style properties.");
         Unique(style.Select(s => s.Key), "style property");
 
-        var children = (draft.Children ?? []).Select(c => CheckChild(ownKey, c)).ToList();
+        var children = (draft.Children ?? []).Select(c => CheckChild(draft.SchemaType!, c)).ToList();
         if (children.Count > MaxChildRules) throw new DomainException($"A field allows at most {MaxChildRules} kinds of children.");
         Unique(children.Select(c => c.FieldKey), "child field");
 
@@ -488,14 +488,26 @@ public static partial class FieldRules
         return s with { Key = key, Label = label, Values = values, Default = fallback };
     }
 
-    private static ChildRule CheckChild(string ownKey, ChildRule c)
+    /// <summary>
+    /// A child rule. A field may name itself (a section in a section); content nests at most
+    /// <see cref="ContentValidation.ContentTreeValidator.MaxDepth"/> levels, so that never runs away.
+    /// </summary>
+    private static ChildRule CheckChild(string schemaType, ChildRule c)
     {
         if (c is null) throw new DomainException("A child rule is missing.");
         var key = CheckKey(c.FieldKey);
-        if (key == ownKey) throw new DomainException($"Field '{ownKey}' cannot contain itself.");
         if (c.Min < 0 || c.Max is < 1 || c.Min > c.Max)
             throw new DomainException($"Child '{key}': the counts are 0 ≤ minimum ≤ maximum, and the maximum at least 1.");
-        return c with { FieldKey = key };
+        var schemaProperty = string.IsNullOrWhiteSpace(c.SchemaProperty) ? null : c.SchemaProperty.Trim();
+        if (schemaProperty is not null)
+        {
+            if (!SchemaOrgCatalog.ChildProperties.TryGetValue(schemaProperty, out var owner))
+                throw new DomainException($"Child '{key}': children fill one of these schema.org properties: {string.Join(", ", SchemaOrgCatalog.ChildProperties.Keys.Order(StringComparer.Ordinal))}; not '{schemaProperty}'.");
+            if (!SchemaOrgCatalog.PathOf(schemaType).Contains(owner))
+                throw new DomainException($"Child '{key}': '{schemaProperty}' is a property of {owner} and its subtypes, not of {schemaType}"
+                    + (schemaProperty == "articleBody" ? "; use 'text'." : "."));
+        }
+        return c with { FieldKey = key, SchemaProperty = schemaProperty };
     }
 
     private static string? Text(string? value, string what, int max, bool required)
