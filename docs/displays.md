@@ -304,10 +304,27 @@ The renderer (server render) writes the head from the same post and its `seo` va
   canonical);
 - the JSON-LD.
 
+### Who owns what: a new SEO module
+
+SEO reaches past fields (links, the rendered outline, keywords, translations, sitemaps), so a new module,
+**`Module.Seo`**, owns it. DynamicFields keeps what is about fields.
+
+| DynamicFields | Module.Seo |
+| --- | --- |
+| SEO roles in `SchemaOrgCatalog`, and the renderer applying them | The tenant's SEO policy and its content checks (`POST /seo/check`) |
+| JSON-LD (`JsonLdBuilder`) | The page's head, sitemaps (with a Google News sitemap), robots.txt |
+| Display checks (roles, locked nodes, AMP components) | Redirects when a post's URL changes, IndexNow pings on publish |
+| | Keyword links in the body (below) |
+
+Content's post editor and the ContentDesigner studio call `POST /seo/check`; Content's publish step calls it too and
+stops on a rule set to "blocks". Without Module.Seo installed, nothing is checked or blocked, and the renderer still
+applies the roles and writes a basic head.
+
 ### Checks and the tenant's SEO policy
 
 Content checks run in Content's post editor (an **SEO** panel) and in the ContentDesigner studio, on the post's values
-and its rendered page. A **tenant policy** sets each rule to **off**, **warning** or **blocks publishing**:
+and its rendered page. A **tenant policy** in Module.Seo sets each rule to **off**, **warning** or **blocks
+publishing**:
 
 | Rule | Starter policy |
 | --- | --- |
@@ -323,6 +340,25 @@ and its rendered page. A **tenant policy** sets each rule to **off**, **warning*
 
 Blocking rules are checked again on publish (Content's publish step), so a post can't be published around the panel.
 Display checks (roles, locked nodes, AMP components) are not part of the policy: they are always errors.
+
+### Keyword links in the body
+
+The concepts attached to a post (`keywords`, `about`, `mentions`) become highlighted links where they appear in its
+body. A Keywords concept has a slug, labels per language (with alternative labels) and `sameAs` links.
+
+- **Matching**: each concept's labels in the post's language, alternative labels included, whole words only.
+- **Only the first occurrence** of each concept is linked, up to a number per post the policy sets. Never inside a
+  heading, an existing link, a quotation or a caption.
+- **Target**: the concept's page on the tenant's site (its tag page, from the slug); when the tenant has no tag pages,
+  the concept's first `sameAs` link, with `rel` as the policy sets for external links.
+- **Look**: the `keyword-link` style token, which displays and ContentDesigner's overrides can change.
+- **At render time**: links are never written into the content, so renaming, merging or removing a concept changes
+  every post at once.
+- **Control**: the policy turns it on or off for the tenant; an author can turn it off for one post, or unlink one
+  occurrence (stored on the post as a small exception list).
+
+Module.Seo provides the matching (a text pass over the rendered body); the renderer asks for it when the module is
+installed.
 
 ## Editing
 
@@ -430,4 +466,4 @@ To be planned in detail in a later review (rollout and migration):
 - The node limit per tree, and the exact depth limit.
 - Whether a list display may use `children` at all (cost on long lists).
 - How a custom kind's options are described to the editors (a small schema on the attribute).
-- Where the SEO policy lives (Content's settings, as it checks on publish) and its exact limits.
+- The SEO policy's exact limits, and Module.Seo's own design (a separate proposal).
