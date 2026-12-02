@@ -9,7 +9,9 @@
     parameters  { field: "block.image", version?: number (0 or none: the newest), content?: {...}, style?: {...},
                   nodeId?: "n3f9c2a1b7d04", group?: "seo" (a root field's value group: only its values, no style),
                   suggestions?: { "<value key>": ["name", ...] } (names for a Keyword or Term value's picker, e.g. an
-                  AI's keywords: passed to the picker dialog as its suggestions; nothing is chosen with them) }
+                  AI's keywords: passed to the picker dialog as its suggestions; nothing is chosen with them),
+                  postId?: "123" or 123 (the post the node belongs to: its suggested concepts show as "Suggested"
+                  chips on the Keyword and Term values they go in; SEO wave 8a), culture?: "ar" (the language edited) }
     result      { field, version, nodeId, content, style }   checked by the server before the dialog closes
   The result always has a node id: the one given, else a new one (NodeIds.New). Translation and design overlays key on
   it, so a caller keeps it with the node. With a group, the other values come back as they were given.
@@ -23,7 +25,8 @@
   }
   else
   {
-    <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions" />
+    <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions"
+                       PostId="@_postId" Culture="@_culture" />
   }
 </div>
 <div class="mud-dialog-actions">
@@ -37,7 +40,10 @@
 
   /// <summary>The caller's parameters (web JSON).</summary>
   private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style, string? NodeId, string? Group,
-    Dictionary<string, List<string>?>? Suggestions);
+    Dictionary<string, List<string>?>? Suggestions, JsonElement? PostId, string? Culture);
+
+  private string? _postId;
+  private string? _culture;
 
   private ContentEditorState? _state;
   private Dictionary<string, string> _issues = [];
@@ -67,6 +73,8 @@
       _group = version.Field.Groups?.Any(g => g.Key == parameters.Group) == true ? parameters.Group : null;
       _styleOpen = parameters.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
       _suggestions = ContentEditorForm.CleanSuggestions(parameters.Suggestions);
+      _postId = soft.square.net.Module.DynamicFields.Suggestions.SuggestedChips.PostIdOf(parameters.PostId);
+      _culture = string.IsNullOrWhiteSpace(parameters.Culture) ? null : parameters.Culture.Trim();
     }, toast: false);
   }
 

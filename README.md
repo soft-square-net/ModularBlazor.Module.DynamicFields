@@ -218,7 +218,7 @@ in each device and language. "Save draft" sends it to the API, whose check error
 
 ```csharp
 var result = await ModuleDialogs.ShowAsync("Module.DynamicFields/edit-content",
-    new { field = "block.image", version = 2, content, style, nodeId, group, suggestions }); // all but field are optional
+    new { field = "block.image", version = 2, content, style, nodeId, group, suggestions, postId, culture }); // all but field are optional
 if (!result.Canceled) { /* result.Data: { field, version, nodeId, content, style } */ }
 ```
 
@@ -228,6 +228,20 @@ checks only them, and returns the other values as they were given.
 `suggestions` (`{ "<value key>": ["name", ...] }`, e.g. an AI's keyword names) are names for a Keyword or Term value's
 picker: the form lists them under the value and passes them to the picker dialog as `suggestions` (at most 20, each
 once). They are never values; the user still chooses in the picker.
+
+**"Suggested" chips (SEO wave 8a).** With `postId` (a string or a number) and optionally `culture` (the language
+edited), the form asks for the post's suggested concepts and shows them as chips above each Keyword or Term value they go
+in (a suggestion's `value` is the value's key), best first, at most 12, without the concepts the value already holds.
+Each chip's reasons show on hover. A click adds the concept to the value (after its items, or in place of a single
+value's id; saved with the dialog); ✕ dismisses it on the post. A new name (no concept yet, e.g. from AI) is marked
+"new" and offers **Create concept** when a dialog provides `create:concept` (else `Module.Keywords/create-concept`):
+called with `{ name, type, language }`, it answers `{ id }` (or `{ conceptId }`, `{ ids: [...] }`), which is then added.
+
+The suggestions come through a small port, `IConceptSuggestions` (`GetAsync`, `DismissAsync`), so this module has no
+reference to Module.Seo. The default, `SeoConceptSuggestions`, calls `GET /api/seo/suggestions/{postId}?culture=` and
+`POST /api/seo/suggestions/{postId}/dismiss` (`{ conceptId }` or `{ name }`) through the gateway, as plain JSON. Any
+answer but a success (404 when Module.Seo isn't installed, 403, an unreachable gateway, a body it can't read) is "no
+suggestions": no chips, no error. A host may register its own `IConceptSuggestions` in the container.
 
 It loads the field version (the newest when none is given) and builds one control per value: text, a textarea for rich
 text, number, checkbox, date, date and time, URL, a select (or checkboxes when multiple) for a choice, and a list with

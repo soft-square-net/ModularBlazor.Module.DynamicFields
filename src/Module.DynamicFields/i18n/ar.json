@@ -451,5 +451,13 @@
   "Mobile": "الجوال",
   "Tablet": "الجهاز اللوحي",
   "Desktop": "سطح المكتب",
-  "AMP": "AMP"
+  "AMP": "AMP",
+  "Suggested": "مقترح",
+  "new": "جديد",
+  "Create concept": "إنشاء مفهوم",
+  "Create concept {0}": "إنشاء المفهوم {0}",
+  "Dismiss": "تجاهل",
+  "Dismiss {0}": "تجاهل {0}",
+  "Couldn't dismiss {0}: you may not change this post, or suggestions aren't available.": "تعذّر تجاهل {0}: لا يمكنك تعديل هذا المنشور، أو أن الاقتراحات غير متاحة.",
+  "Concepts can't be created here.": "لا يمكن إنشاء المفاهيم هنا."
 }
