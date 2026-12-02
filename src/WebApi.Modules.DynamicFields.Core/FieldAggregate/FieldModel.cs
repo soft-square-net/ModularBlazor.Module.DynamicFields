@@ -148,8 +148,14 @@ public sealed record StyleProperty(
     bool Responsive = false,
     string? Default = null);
 
-/// <summary>A field the parent may contain as a child node, and how many of it (<see cref="Max"/> null: no limit).</summary>
-public sealed record ChildRule(string FieldKey, int Min = 0, int? Max = null);
+/// <summary>
+/// A field the parent may contain as a child node, and how many of it (<see cref="Max"/> null: no limit). A field may
+/// name itself, so a section can hold sections (the child is then pinned to the parent's own version).
+/// <see cref="SchemaProperty"/>: the schema.org property of the parent the children fill in JSON-LD (<c>articleBody</c>
+/// for a body, <c>hasPart</c>, <c>mentions</c>, ...); it must belong to the parent's type
+/// (<see cref="SchemaOrgCatalog.ChildProperties"/>). Null: the children are published as they are today.
+/// </summary>
+public sealed record ChildRule(string FieldKey, int Min = 0, int? Max = null, string? SchemaProperty = null);
 
 /// <summary>
 /// What an author edits: everything about a field except its key. Publishing freezes it as a numbered
@@ -179,8 +185,11 @@ public sealed record FieldDraft(
     IReadOnlyList<PropertyGroup>? Groups = null,
     string? UrlPrefix = null);
 
-/// <summary>A child rule as published: the child field pinned to the version that was current then.</summary>
-public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max);
+/// <summary>
+/// A child rule as published: the child field pinned to the version that was current then (a field that contains itself:
+/// its own version), and the schema.org property the children fill (<see cref="ChildRule.SchemaProperty"/>).
+/// </summary>
+public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max, string? SchemaProperty = null);
 
 /// <summary>
 /// A published field version: immutable, so content made with it always validates the same way. Children are pinned

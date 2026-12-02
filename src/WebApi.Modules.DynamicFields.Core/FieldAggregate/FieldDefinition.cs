@@ -77,7 +77,8 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
 
     /// <summary>
     /// Publishes the draft as the next version. <paramref name="publishedChildren"/> gives the newest published version of
-    /// each child field (by key); every child the draft allows must have one, and is pinned to it. A root field needs its
+    /// each child field (by key); every child the draft allows must have one, and is pinned to it. A field that contains
+    /// itself is pinned to the version being published. A root field needs its
     /// URL prefix, and it must not be one of <paramref name="takenUrlPrefixes"/>: the prefixes of the tenant's other
     /// published root fields. <paramref name="tenantIndex"/>: what the tenant's other fields index for Search, for the
     /// tenant-wide rules of indexed values (<see cref="FieldRules.CheckTenantIndex"/>); null: not checked. The version
@@ -90,7 +91,8 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
         if (!HasDraftChanges) throw new DomainException($"Field '{Key}' has no changes since version {LatestVersion}.");
 
         var draft = Draft;
-        var missing = draft.Children.Where(c => !publishedChildren.ContainsKey(c.FieldKey)).Select(c => c.FieldKey).ToList();
+        var number = LatestVersion + 1;
+        var missing = draft.Children.Where(c => c.FieldKey != Key && !publishedChildren.ContainsKey(c.FieldKey)).Select(c => c.FieldKey).ToList();
         if (missing.Count > 0)
             throw new DomainException($"Publish these child fields first: {string.Join(", ", missing)}.");
 
@@ -107,9 +109,9 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
                 [.. tenantIndex.EverPublished.Concat(_versions.SelectMany(v => FieldRules.Indexed(Key, v.Snapshot.Properties).Select(i => i.Name)))],
                 tenantIndex.MaxNames);
 
-        var snapshot = new FieldSnapshot(Key, LatestVersion + 1, draft.Title, draft.Description, draft.SchemaType, draft.CanBeRoot,
+        var snapshot = new FieldSnapshot(Key, number, draft.Title, draft.Description, draft.SchemaType, draft.CanBeRoot,
             draft.Properties, draft.Style,
-            [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, publishedChildren[c.FieldKey], c.Min, c.Max))],
+            [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == Key ? number : publishedChildren[c.FieldKey], c.Min, c.Max, c.SchemaProperty))],
             draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri);
 
         var version = new FieldVersion(snapshot, publishedBy, now);

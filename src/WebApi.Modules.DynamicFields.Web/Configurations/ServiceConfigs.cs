@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Configurations;
 
@@ -19,6 +21,14 @@ public static class ServiceConfigs
         // Services shared by several use cases go here (AddScoped<...>()); handlers themselves need no registration.
         // The content check: one per module load (it holds the schema engine's dialect).
         services.AddSingleton<IContentValidator, ContentValidator>();
+        // Displays: the resolve cache (one per module load, all tenants, keyed by tenant) and the outbox events.
+        services.AddSingleton(sp =>
+        {
+            var options = sp.GetRequiredService<IOptions<DynamicFieldsOptions>>().Value;
+            return new DisplayCache(options.DisplayCacheSize, TimeSpan.FromSeconds(options.DisplayCacheSeconds),
+                sp.GetService<TimeProvider>() ?? TimeProvider.System);
+        });
+        services.AddScoped<DisplayEvents>(); // dynamicfields.display-published.v1, into the outbox
 
         services.AddMediatorSourceGen();
         return services;

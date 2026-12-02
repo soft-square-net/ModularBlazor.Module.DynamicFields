@@ -1,0 +1,256 @@
+using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.Specifications;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Fields;
+
+namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
+
+/// <summary>A field's published versions, newest last; null when there is no such field.</summary>
+internal static class FieldVersions
+{
+    public static async Task<IReadOnlyList<FieldSnapshot>?> OfAsync(IReadRepository<FieldDefinition> fields, string key, CancellationToken ct) =>
+        await fields.FirstOrDefaultAsync(new FieldDetailSpec(key), ct) is { } field
+            ? [.. field.Versions.OrderBy(v => v.Number).Select(v => v.Snapshot)]
+            : null;
+}
+
+// ---- GET /fields/{key}/displays ----
+
+/// <summary>A field's displays by key, with what each fits.</summary>
+public sealed record ListDisplaysQuery(string Field) : IQuery<Result<IReadOnlyList<DisplaySummaryDto>>>;
+
+public sealed class ListDisplaysHandler(IReadRepository<FieldDefinition> fields, IReadRepository<FieldDisplay> displays)
+    : IQueryHandler<ListDisplaysQuery, Result<IReadOnlyList<DisplaySummaryDto>>>
+{
+    public async ValueTask<Result<IReadOnlyList<DisplaySummaryDto>>> Handle(ListDisplaysQuery query, CancellationToken ct)
+    {
+        if (await FieldVersions.OfAsync(fields, query.Field, ct) is not { } versions)
+            return Result<IReadOnlyList<DisplaySummaryDto>>.NotFound(FieldResults.NotFoundMessage(query.Field));
+        var latest = versions.Count == 0 ? null : versions[^1];
+        var list = await displays.ListAsync(new DisplaysOfFieldSpec(query.Field), ct);
+        return Result<IReadOnlyList<DisplaySummaryDto>>.Success([.. list.Select(d => DisplaySummaryDto.From(d, latest))]);
+    }
+}
+
+// ---- GET /fields/{key}/displays/{display}?revision=&draft= ----
+
+/// <summary>
+/// One display: its draft (<paramref name="Draft"/>), a published revision (<paramref name="Revision"/>), or else its
+/// newest published revision.
+/// </summary>
+public sealed record GetDisplayQuery(string Field, string Key, int? Revision = null, bool Draft = false) : IQuery<Result<DisplayDetailDto>>;
+
+public sealed class GetDisplayHandler(IReadRepository<FieldDisplay> displays) : IQueryHandler<GetDisplayQuery, Result<DisplayDetailDto>>
+{
+    public async ValueTask<Result<DisplayDetailDto>> Handle(GetDisplayQuery query, CancellationToken ct)
+    {
+        if (await displays.FirstOrDefaultAsync(new DisplayDetailSpec(query.Field, query.Key), ct) is not { } display)
+            return Result<DisplayDetailDto>.NotFound(DisplayResults.NotFoundMessage(query.Field, query.Key));
+        if (query.Draft) return DisplayDetailDto.Draft(display);
+
+        var number = query.Revision is > 0 ? query.Revision.Value : display.LatestRevision;
+        return display.GetRevision(number) is { } revision
+            ? DisplayDetailDto.Of(display, revision)
+            : Result<DisplayDetailDto>.NotFound(number == 0
+                ? $"Display '{query.Key}' of '{query.Field}' is not published yet; ask for its draft."
+                : $"Display '{query.Key}' of '{query.Field}' has no revision {number}.");
+    }
+}
+
+// ---- PUT /fields/{key}/displays/{display}/draft ----
+
+/// <summary>
+/// Save a display's draft, creating the display when the field has none by that key (<paramref name="Version"/> 0). The
+/// draft is checked against the field versions it fits: errors refuse it; warnings come back with the saved draft.
+/// <paramref name="Version"/> is the version the caller read.
+/// </summary>
+public sealed record SaveDisplayDraftCommand(string Field, string Key, int Version, DisplayDraft Draft) : ICommand<Result<DisplayDetailDto>>;
+
+public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fields, IRepository<FieldDisplay> displays, IAccessScopes access,
+    TimeProvider clock) : ICommandHandler<SaveDisplayDraftCommand, Result<DisplayDetailDto>>
+{
+    public async ValueTask<Result<DisplayDetailDto>> Handle(SaveDisplayDraftCommand command, CancellationToken ct)
+    {
+        if (access.UserId is not { Length: > 0 } me) return Result<DisplayDetailDto>.Unauthorized("Sign in first.");
+        if (!DisplayRules.IsKey(command.Key))
+            return Result<DisplayDetailDto>.Invalid(new ValidationError("key", $"A display key is lowercase words joined by '-' (e.g. card, list-item): '{command.Key}'."));
+        if (command.Draft is null) return Result<DisplayDetailDto>.Invalid(new ValidationError("draft", "The draft is missing."));
+        if (await FieldVersions.OfAsync(fields, command.Field, ct) is not { } versions)
+            return Result<DisplayDetailDto>.NotFound(FieldResults.NotFoundMessage(command.Field));
+
+        var display = await displays.FirstOrDefaultAsync(new DisplayByKeySpec(command.Field, command.Key), ct);
+        var current = display?.Version ?? 0;
+        if (current != command.Version)
+            return Result<DisplayDetailDto>.Conflict(DisplayResults.StaleMessage(command.Field, command.Key, current, command.Version));
+        if (display is null && await displays.CountAsync(new DisplayCountSpec(command.Field), ct) >= DisplayRules.MaxDisplaysPerField)
+            return Result<DisplayDetailDto>.Conflict($"Field '{command.Field}' has {DisplayRules.MaxDisplaysPerField} displays, the most it can have.");
+
+        var check = DisplayRules.Check(command.Field, command.Key, command.Draft, versions);
+        if (check.HasErrors) return DisplayResults.Invalid<DisplayDetailDto>(check);
+
+        var now = clock.GetUtcNow();
+        if (display is null)
+        {
+            display = FieldDisplay.Create(check, me, now);
+            await displays.AddAsync(display, ct);
+        }
+        else
+        {
+            display.SaveDraft(check, now);
+            await displays.UpdateAsync(display, ct);
+        }
+        return DisplayDetailDto.Draft(display, [.. check.Warnings]);
+    }
+}
+
+// ---- POST /fields/{key}/displays/{display}/publish ----
+
+/// <summary>
+/// Publish a display's draft as its next revision, after checking every tree against each field version in its range.
+/// Raises <c>dynamicfields.display-published.v1</c>. <paramref name="Version"/> is the version the caller read.
+/// </summary>
+public sealed record PublishDisplayCommand(string Field, string Key, int Version) : ICommand<Result<DisplayDetailDto>>;
+
+public sealed class PublishDisplayHandler(IReadRepository<FieldDefinition> fields, IRepository<FieldDisplay> displays, IAccessScopes access,
+    TimeProvider clock, DisplayEvents events, DisplayCache cache, ITenantContext tenant) : ICommandHandler<PublishDisplayCommand, Result<DisplayDetailDto>>
+{
+    public async ValueTask<Result<DisplayDetailDto>> Handle(PublishDisplayCommand command, CancellationToken ct)
+    {
+        if (access.UserId is not { Length: > 0 } me) return Result<DisplayDetailDto>.Unauthorized("Sign in first.");
+        if (await displays.FirstOrDefaultAsync(new DisplayByKeySpec(command.Field, command.Key), ct) is not { } display)
+            return Result<DisplayDetailDto>.NotFound(DisplayResults.NotFoundMessage(command.Field, command.Key));
+        if (display.Version != command.Version)
+            return Result<DisplayDetailDto>.Conflict(DisplayResults.StaleMessage(command.Field, command.Key, display.Version, command.Version));
+        if (!display.HasDraftChanges)
+            return Result<DisplayDetailDto>.Conflict($"Display '{command.Key}' of '{command.Field}' has no changes since revision {display.LatestRevision}.");
+
+        var versions = await FieldVersions.OfAsync(fields, command.Field, ct) ?? [];
+        var check = DisplayRules.Check(command.Field, command.Key, display.Draft, versions, publishing: true);
+        if (check.HasErrors) return DisplayResults.Invalid<DisplayDetailDto>(check);
+
+        var now = clock.GetUtcNow();
+        var revision = display.Publish(check, me, now);
+        events.Published(revision.Snapshot, now);
+        await displays.UpdateAsync(display, ct);
+        if (tenant.TenantId is { } id) cache.Forget(id, display.FieldKey);
+        return DisplayDetailDto.Of(display, revision);
+    }
+}
+
+// ---- DELETE /fields/{key}/displays/{display}?version= ----
+
+/// <summary>
+/// Delete a display, its draft and its revisions. A published one raises <c>dynamicfields.display-published.v1</c> with
+/// <c>removed</c>, so renderers drop it. (The design refuses it while a ContentDesigner placement or a post kind names it;
+/// DynamicFields cannot see those yet.) <paramref name="Version"/> is the version the caller read.
+/// </summary>
+public sealed record DeleteDisplayCommand(string Field, string Key, int Version) : ICommand<Result>;
+
+public sealed class DeleteDisplayHandler(IRepository<FieldDisplay> displays, TimeProvider clock, DisplayEvents events, DisplayCache cache,
+    ITenantContext tenant) : ICommandHandler<DeleteDisplayCommand, Result>
+{
+    public async ValueTask<Result> Handle(DeleteDisplayCommand command, CancellationToken ct)
+    {
+        if (await displays.FirstOrDefaultAsync(new DisplayByKeySpec(command.Field, command.Key), ct) is not { } display)
+            return Result.NotFound(DisplayResults.NotFoundMessage(command.Field, command.Key));
+        if (display.Version != command.Version)
+            return Result.Conflict(DisplayResults.StaleMessage(command.Field, command.Key, display.Version, command.Version));
+
+        events.Removed(display, clock.GetUtcNow());
+        await displays.DeleteAsync(display, ct);
+        if (tenant.TenantId is { } id) cache.Forget(id, display.FieldKey);
+        return Result.NoContent();
+    }
+}
+
+// ---- POST /displays/resolve ----
+
+/// <summary>
+/// One display a renderer asks for: of <paramref name="Field"/>, for content made with field version
+/// <paramref name="Version"/> (0: the newest), the display <paramref name="Display"/> (null: every display that serves the
+/// version). <paramref name="Draft"/>: the draft instead (previews and the studio only; never cached).
+/// </summary>
+public sealed record DisplayRequest(string Field, int Version, string? Display = null, bool Draft = false);
+
+/// <summary>
+/// What serves one request: the field version it was resolved for, and the displays (none: the renderer uses the field's
+/// starter layout; also when the field is unknown, <see cref="FieldFound"/> false).
+/// </summary>
+public sealed record ResolvedRequest(string Field, int Version, string? Display, bool FieldFound, IReadOnlyList<ResolvedDisplay> Displays);
+
+/// <summary>
+/// Many displays at once, for renderers and their caches. Published displays come from a per-tenant cache
+/// (<see cref="DisplayCache"/>); a published revision serves a field version when it fits it.
+/// </summary>
+public sealed record ResolveDisplaysQuery(IReadOnlyList<DisplayRequest> Items) : IQuery<Result<IReadOnlyList<ResolvedRequest>>>;
+
+public sealed class ResolveDisplaysHandler(IReadRepository<FieldDefinition> fields, IReadRepository<FieldDisplay> displays,
+    DisplayCache cache, ITenantContext tenant) : IQueryHandler<ResolveDisplaysQuery, Result<IReadOnlyList<ResolvedRequest>>>
+{
+    /// <summary>The most requests in one call.</summary>
+    public const int MaxItems = 200;
+
+    public async ValueTask<Result<IReadOnlyList<ResolvedRequest>>> Handle(ResolveDisplaysQuery query, CancellationToken ct)
+    {
+        var items = query.Items ?? [];
+        if (items.Count > MaxItems)
+            return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError("items", $"At most {MaxItems} displays at once."));
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is null || string.IsNullOrWhiteSpace(items[i].Field) || items[i].Version < 0)
+                return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError($"items/{i}", "Each request names a field and a version (0: the newest)."));
+            if (items[i].Draft && items[i].Display is null)
+                return Result<IReadOnlyList<ResolvedRequest>>.Invalid(new ValidationError($"items/{i}", "A draft is asked for by its display key."));
+        }
+
+        var tenantId = tenant.TenantId ?? "";
+        var known = new Dictionary<string, FieldDisplays>(StringComparer.Ordinal);
+        var missing = new List<string>();
+        foreach (var field in items.Select(i => i.Field.Trim()).Distinct(StringComparer.Ordinal))
+        {
+            var newest = items.Where(i => i.Field.Trim() == field).Max(i => i.Version);
+            if (cache.Find(tenantId, field, newest) is { } hit) known[field] = hit;
+            else missing.Add(field);
+        }
+        if (missing.Count > 0)
+        {
+            var loadedFields = await fields.ListAsync(new FieldsByKeysSpec(missing), ct);
+            var loadedDisplays = await displays.ListAsync(new PublishedDisplaysOfFieldsSpec(missing), ct);
+            foreach (var field in loadedFields)
+            {
+                var entry = new FieldDisplays(
+                    field.Versions.ToDictionary(v => v.Number, v => v.Snapshot),
+                    loadedDisplays.Where(d => d.FieldKey == field.Key).ToDictionary(d => d.Key,
+                        d => (IReadOnlyList<DisplaySnapshot>)[.. d.Revisions.OrderByDescending(r => r.Number).Select(r => r.Snapshot)], StringComparer.Ordinal));
+                known[field.Key] = entry;
+                cache.Store(tenantId, field.Key, entry);
+            }
+        }
+
+        var results = new List<ResolvedRequest>(items.Count);
+        foreach (var item in items)
+        {
+            var key = item.Field.Trim();
+            var displayKey = item.Display?.Trim();
+            if (!known.TryGetValue(key, out var entry))
+            {
+                results.Add(new(key, item.Version, displayKey, false, []));
+                continue;
+            }
+            var version = item.Version == 0 ? entry.LatestVersion : item.Version;
+            if (item.Draft)
+            {
+                var draft = await displays.FirstOrDefaultAsync(new DisplayDetailSpec(key, displayKey!), ct);
+                results.Add(new(key, version, displayKey, true, draft is null ? []
+                    : [new ResolvedDisplay(draft.Key, 0, draft.Draft.Title, draft.Draft.Fits ?? "", draft.Draft.Trees, IsDraft: true)]));
+                continue;
+            }
+            var keys = displayKey is null ? entry.Displays.Keys.Order(StringComparer.Ordinal) : (IEnumerable<string>)[displayKey];
+            results.Add(new(key, version, displayKey, true,
+                [.. keys.Select(k => entry.Serving(k, version)).OfType<DisplaySnapshot>().Select(ResolvedDisplay.From)]));
+        }
+        return Result<IReadOnlyList<ResolvedRequest>>.Success(results);
+    }
+}

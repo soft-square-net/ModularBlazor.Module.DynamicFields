@@ -213,8 +213,8 @@ public class FieldSchemaCompilerTests
         var pending = StarterFields.All.ToList();
         while (pending.Count > 0)
         {
-            var ready = pending.First(f => f.Draft.Children.All(c => published.ContainsKey(c.FieldKey)));
-            published[ready.Key] = Publish(ready.Key, ready.Draft, ready.Draft.Children.ToDictionary(c => c.FieldKey, _ => 1));
+            var ready = pending.First(f => f.Draft.Children.All(c => c.FieldKey == f.Key || published.ContainsKey(c.FieldKey)));
+            published[ready.Key] = Publish(ready.Key, ready.Draft, ready.Draft.Children.Where(c => c.FieldKey != ready.Key).ToDictionary(c => c.FieldKey, _ => 1));
             pending.Remove(ready);
         }
         return published.Values;

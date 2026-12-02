@@ -85,9 +85,9 @@ public class FieldRulesTests
     }
 
     [Fact]
-    public void AFieldCannotContainItself() =>
-        Should.Throw<DomainException>(() => FieldDefinition.Create("block.x",
-            Paragraph() with { Children = [new ChildRule("block.x")] }, "author-1", Now)).Message.ShouldContain("itself");
+    public void AFieldMayContainItselfPinnedToItsOwnVersion() =>
+        FieldDefinition.Create("block.x", Paragraph() with { Children = [new ChildRule("block.x")] }, "author-1", Now)
+            .Publish(new Dictionary<string, int>(), "author-1", Now).Snapshot.Children.ShouldBe([new PinnedChild("block.x", 1, 0, null)]);
 
     [Fact]
     public void ChildCountsAreOrdered() =>

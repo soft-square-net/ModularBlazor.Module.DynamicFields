@@ -24,7 +24,10 @@ public sealed class DynamicFieldsModule : IRuntimeModule
             // Compiled field versions the schema engine keeps across requests (all tenants; 0: none).
             ["DynamicFields:SchemaCacheSize"] = "1000",
             // The most Search names (x-index) a tenant's fields use, every published version counted.
-            ["DynamicFields:MaxIndexedNames"] = "200"
+            ["DynamicFields:MaxIndexedNames"] = "200",
+            // Fields whose resolved displays POST /displays/resolve keeps (all tenants; 0: none), and for how long.
+            ["DynamicFields:DisplayCacheSize"] = "2000",
+            ["DynamicFields:DisplayCacheSeconds"] = "300"
         },
         Permissions = DynamicFieldsPermissions.All
     };

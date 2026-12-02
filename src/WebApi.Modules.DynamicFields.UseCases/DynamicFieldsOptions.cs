@@ -23,6 +23,18 @@ public sealed class DynamicFieldsOptions
     /// each name once per tenant index, so this keeps the mapping small. A field indexes at most 20 values itself.
     /// </summary>
     public int MaxIndexedNames { get; set; } = 200;
+
+    /// <summary>
+    /// How many fields' resolved displays <c>POST /displays/resolve</c> keeps (per module load, all tenants together;
+    /// oldest leave first). 0 keeps none.
+    /// </summary>
+    public int DisplayCacheSize { get; set; } = 2000;
+
+    /// <summary>
+    /// How long a field's resolved displays are kept, in seconds. Publishing or deleting a display drops them at once on
+    /// the instance that did it; this bounds how long another instance serves the old ones. 0 keeps none.
+    /// </summary>
+    public int DisplayCacheSeconds { get; set; } = 300;
 }
 
 /// <summary>The engines that check content (<see cref="DynamicFieldsOptions.ValidationEngine"/>).</summary>

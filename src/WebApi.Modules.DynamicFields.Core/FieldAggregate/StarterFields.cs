@@ -6,12 +6,14 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 public sealed record StarterField(string Key, FieldDraft Draft);
 
 /// <summary>
-/// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery) and posts
+/// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery), the two
+/// containers of a post's body (<c>block.section</c> and <c>block.body</c>, which hold blocks and sections) and posts
 /// (article, news, review, blog post, video, reportage, photo story, other) built on the schema.org catalog, with the
 /// values search engines ask for marked required. Every post also has <c>staffAuthors</c>, the members who wrote it (a
 /// User value, optional, beside the <c>author</c> byline). Each post has its static URL (<see cref="FieldDraft.UrlPrefix"/>):
 /// <c>articles</c>, <c>news</c>, <c>reviews</c>, <c>blog</c>, <c>videos</c>, <c>reportage</c>, <c>photo-stories</c>,
-/// <c>posts</c>. A tenant installs them on demand; they then are ordinary fields it can change and publish
+/// <c>posts</c>. Every post has the SEO values Module.Seo reads (<c>seoTitle</c>, the Open Graph and X sets, <c>noindex</c>,
+/// <c>canonical</c>, ...) in its <c>seo</c> group. A tenant installs them on demand; they then are ordinary fields it can change and publish
 /// again. Listed children first, so installing in this order can publish each field right away.
 /// </summary>
 public static class StarterFields
@@ -32,6 +34,36 @@ public static class StarterFields
         ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery"];
 
     private static IReadOnlyList<ChildRule> AnyBlock => [.. Blocks.Select(b => new ChildRule(b))];
+
+    /// <summary>What a body or a section holds: any block, and sections (a section may hold sections).</summary>
+    private static IReadOnlyList<ChildRule> BlocksAndSections => [.. AnyBlock, new ChildRule("block.section")];
+
+    /// <summary>
+    /// A post's SEO values, in its <c>seo</c> group (Module.Seo's design, "A post's SEO values"): an SEO title for
+    /// <c>&lt;title&gt;</c>, two optional social sets (Open Graph and X) that fall back to the SEO values, <c>noindex</c>, a
+    /// canonical address, keyword links (on unless turned off, and the concepts not to link), cornerstone, and the related
+    /// posts pinned or hidden. None is a schema.org property, so JSON-LD leaves them out; ids are not translated.
+    /// </summary>
+    private static IReadOnlyList<FieldProperty> SeoValues { get; } =
+    [
+        Seo("seoTitle", "SEO title", PropertyKind.Text, "The page's <title> and og:title instead of the headline.", maxLength: 120),
+        Seo("ogTitle", "Open Graph title", PropertyKind.Text, "The title Facebook, LinkedIn, WhatsApp and Telegram show; the SEO title when empty.", maxLength: 120),
+        Seo("ogDescription", "Open Graph description", PropertyKind.Text, "The description they show; the summary when empty.", maxLength: 300),
+        Seo("ogImage", "Open Graph image", PropertyKind.Asset, "The image they show; the main image when empty.") with { Accept = ["image/*"] },
+        Seo("xTitle", "X title", PropertyKind.Text, "The title X shows; the Open Graph title when empty.", maxLength: 120),
+        Seo("xDescription", "X description", PropertyKind.Text, "The description X shows; the Open Graph description when empty.", maxLength: 300),
+        Seo("xImage", "X image", PropertyKind.Asset, "The image X shows; the Open Graph image when empty.") with { Accept = ["image/*"] },
+        Seo("noindex", "Hide from search engines", PropertyKind.Boolean, "Adds robots noindex and leaves the post out of sitemaps."),
+        Seo("canonical", "Canonical address", PropertyKind.Url, "Only when the post copies another page: that page's address."),
+        Seo("keywordLinks", "Keyword links", PropertyKind.Boolean, "Links the post's keywords where they appear in the body; on unless turned off."),
+        Seo("keywordLinkExceptions", "Keywords not to link", PropertyKind.Text, "Concepts (ids) never linked in this post.", maxLength: 128) with { Multiple = true, Translatable = false },
+        Seo("cornerstone", "Cornerstone", PropertyKind.Boolean, "The main post about its concepts; other posts about them should link here."),
+        Seo("relatedPinned", "Related posts pinned", PropertyKind.Text, "Posts (ids) always shown first among the related posts.", maxLength: 128) with { Multiple = true, Translatable = false },
+        Seo("relatedHidden", "Related posts hidden", PropertyKind.Text, "Posts (ids) never shown among the related posts.", maxLength: 128) with { Multiple = true, Translatable = false }
+    ];
+
+    private static FieldProperty Seo(string key, string label, PropertyKind kind, string help, int? maxLength = null) =>
+        new(key, label, kind, HelpText: help, MaxLength: maxLength, Group: "seo");
 
     /// <summary>
     /// A post's value groups: the story itself, and what the SEO section looks after (routed to it apart). Values without
@@ -63,7 +95,8 @@ public static class StarterFields
         P("section", "articleSection", "Section"),
         P("keywords") with { Group = "seo" },
         P("about"),
-        .. extra
+        .. extra,
+        .. SeoValues
     ];
 
     /// <summary>
@@ -148,6 +181,17 @@ public static class StarterFields
             [StylePresets.Columns, StylePresets.Spacing],
             [new ChildRule("block.image", 1, 100)],
             "A gallery of images.")),
+
+        new("block.section", new FieldDraft("Section", "WebPageElement", false,
+            [P("heading", "headline", "Heading", required: true, help: "The section's title; its level comes from the outline.", maxLength: 200),
+             new FieldProperty("anchor", "Anchor", PropertyKind.Text, HelpText: "A short name for links to this section (#anchor), e.g. timeline.",
+                 MaxLength: 64, Translatable: false)],
+            [StylePresets.Spacing, StylePresets.Tone], BlocksAndSections,
+            "A titled part of a body, which may hold blocks and sections.")),
+
+        new("block.body", new FieldDraft("Body", "WebPageElement", false,
+            [], [StylePresets.Spacing], BlocksAndSections,
+            "A post's body: its blocks and sections, in order. Copy it and choose the fields it allows before adding it to a post kind.")),
 
         new("post.article", new FieldDraft("Article", "Article", true,
             PostValues(), [StylePresets.Layout, StylePresets.Tone], AnyBlock,

@@ -40,8 +40,9 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
                displays.md: the design proposal for displays (templates that show a field's content)
 ```
 
-The module's id, route prefix and database schema are `dynamicfields`; its permissions are `dynamicfields.read` and
-`dynamicfields.manage`.
+The module's id, route prefix and database schema are `dynamicfields`; its permissions are `dynamicfields.read`,
+`dynamicfields.manage` and `dynamicfields.displays`. It publishes one integration event through its outbox,
+`dynamicfields.display-published.v1`.
 
 ## The API
 
@@ -63,6 +64,12 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `GET /catalog/root-post-fields` | `dynamicfields.read` | `ListRootPostFieldsQuery`: the published root post fields (the post kinds) by key, `[{ key, title, description, schemaType, urlPrefix, version }]` (see "Root post fields and their URLs") |
 | `GET /catalog/starter-fields` | `dynamicfields.read` | `ListStarterFieldsQuery`: the starter library, each marked `installed` when the tenant has a field with its key |
 | `POST /catalog/starter-fields/install` `{ keys? }` | `dynamicfields.manage` | `InstallStarterFieldsCommand`: creates and publishes them (no keys: all) with the fields they contain; `{ installed, skipped, drafts }` |
+| `GET /fields/{key}/displays` | `dynamicfields.read` | `ListDisplaysQuery`: the field's displays, each with its newest revision, what it fits, the draft flag and `fitsLatestVersion` (false: a display to fix) |
+| `GET /fields/{key}/displays/{display}?revision=&draft=` | `dynamicfields.read` | `GetDisplayQuery`: the draft, a revision, or the newest revision |
+| `PUT /fields/{key}/displays/{display}/draft` `{ version, draft }` | `dynamicfields.displays` | `SaveDisplayDraftCommand`: version 0 creates the display; 400 with every error (JSON Pointers); warnings come back with the draft |
+| `POST /fields/{key}/displays/{display}/publish` `{ version }` | `dynamicfields.displays` | `PublishDisplayCommand`: the next revision, checked against each field version it fits; raises `dynamicfields.display-published.v1` |
+| `DELETE /fields/{key}/displays/{display}?version=` | `dynamicfields.displays` | `DeleteDisplayCommand`: 204; a published display raises the event with `removed: true` |
+| `POST /displays/resolve` `{ items: [{ field, version, display?, draft? }] }` | `dynamicfields.read` | `ResolveDisplaysQuery`: per request, the displays serving that field version (none: the starter layout); cached per tenant |
 
 A broken rule in a draft (a bad key, an unknown schema.org type, a choice without options, ...) is a 409 with the rule
 as its detail. Content validation checks, at every node: the field version is published; the root can be a post; the
@@ -306,6 +313,26 @@ contents as children, in reading order. This module only has ids, so the caller 
 A User value is always left out, even when it names a schema.org property (JSON-LD never carries user ids; a public
 site resolves staff authors' names itself). A value whose file or name is not given is left out, and so is a media content without its file; a node whose field
 version is not published is left out and listed in `skipped`. `placeholders: true` shows what is empty as `‹label›`.
+
+### Displays
+
+A display shows a field's content: a tree of layout and value nodes per device (`default`, and optionally `mobile`,
+`tablet`, `desktop`, `amp`), kept beside the field with one draft and numbered revisions (see
+[docs/displays.md](docs/displays.md)). Saving and publishing check every tree against each published field version the
+display `fits` (`^3`, `3` or `3-5`; default: from the newest version on): a `value` node names a property and shows it
+`as` its kind allows, a `children` node names only allowed child fields, conditions name real properties, tokens are
+the style vocabulary's, ids are unique in a tree (missing ones are given). Limits: 200 nodes and 12 levels per tree, 50
+displays per field. An unknown (custom) kind is a warning. A `full` display must show each SEO role the field's values
+carry (title, lead image, byline, date) in every tree: a warning in a draft, an error on publish.
+
+`POST /displays/resolve` answers from a per-tenant cache (`DynamicFields:DisplayCacheSize`, default 2000 fields;
+`DynamicFields:DisplayCacheSeconds`, default 300); publishing or deleting drops the field at once on that instance. A
+revision serves a field version above the ones it was checked against only while its trees still fit that version.
+
+The starter library has the body's containers, `block.body` and `block.section` (both hold the blocks and sections; a
+field may name itself as a child, pinned to its own version), and every starter post has the `seo` values Module.Seo
+reads. A child rule may say which schema.org property of the parent its children fill (`schemaProperty`: `articleBody`
+in an Article, `text` in other works, `hasPart`, `mentions`, ...).
 
 ## Building
 

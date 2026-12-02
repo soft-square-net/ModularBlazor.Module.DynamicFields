@@ -130,7 +130,7 @@ public sealed class InstallStarterFieldsHandler(IRepository<FieldDefinition> fie
 
             var starter = StarterFields.Find(key)!;
             var field = FieldDefinition.Create(key, starter.Draft, me, now);
-            if (starter.Draft.Children.All(c => published.ContainsKey(c.FieldKey))
+            if (starter.Draft.Children.All(c => c.FieldKey == key || published.ContainsKey(c.FieldKey))
                 && (starter.Draft.UrlPrefix is not { } prefix || !taken.Contains(prefix)))
             {
                 field.Publish(published, me, now, taken);

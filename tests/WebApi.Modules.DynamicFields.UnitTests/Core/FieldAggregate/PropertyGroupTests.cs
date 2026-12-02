@@ -95,7 +95,9 @@ public class PropertyGroupTests
         {
             var draft = FieldRules.Check(key, StarterFields.Find(key)!.Draft);
             draft.Groups!.Select(g => g.Key).ShouldBe(["main", "seo"]);
-            draft.Properties.Where(p => p.Group == "seo").Select(p => p.Key).ShouldBe(["description", "keywords"]);
+            draft.Properties.Where(p => p.Group == "seo").Select(p => p.Key).ShouldBe(["description", "keywords", "seoTitle", "ogTitle",
+                "ogDescription", "ogImage", "xTitle", "xDescription", "xImage", "noindex", "canonical", "keywordLinks",
+                "keywordLinkExceptions", "cornerstone", "relatedPinned", "relatedHidden"]);
             draft.Properties.Single(p => p.Key == "headline").Group.ShouldBe("main");
         }
     }
