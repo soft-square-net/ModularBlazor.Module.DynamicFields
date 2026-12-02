@@ -54,6 +54,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Catalog.RootPostFields.Map(catalog);
         Catalog.StarterFields.Map(catalog);
         Catalog.InstallStarterFields.Map(catalog);
+        Catalog.UpgradeStarterPostsToBody.Map(catalog);
 
         // The dialect and its meta-schemas: public files, no problems filter (nothing to translate).
         var schemas = app.MapGroup("/schemas").WithTags("Schemas");

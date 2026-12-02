@@ -57,3 +57,19 @@ public sealed class InstallStarterFields : IEndpoint
     private static async Task<Results<Ok<StarterInstallReport>, ProblemHttpResult>> HandleAsync(StarterInstall request, ISender sender, CancellationToken ct) =>
         (await sender.Send(new InstallStarterFieldsCommand(request.Keys), ct)).ToOkResult();
 }
+
+/// <summary>
+/// POST /catalog/starter-fields/body-upgrade?dryRun=: give the tenant's starter post kinds a version holding one
+/// <c>block.body</c> (installing the body's fields first); earlier versions stay. Run before Content's body migration.
+/// </summary>
+public sealed class UpgradeStarterPostsToBody : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder catalog) =>
+        catalog.MapPost("/starter-fields/body-upgrade", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Manage)
+            .WithName("DynamicFields_UpgradeStarterPostsToBody")
+            .WithSummary("Publish a new version of each starter post kind holding one block.body instead of blocks at its top; earlier versions stay. dryRun=true only reports.");
+
+    private static async Task<Results<Ok<BodyUpgradeReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, bool dryRun = false) =>
+        (await sender.Send(new UpgradeStarterPostsToBodyCommand(dryRun), ct)).ToOkResult();
+}

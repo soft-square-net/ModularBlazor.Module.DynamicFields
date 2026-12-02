@@ -9,7 +9,9 @@ public sealed record StarterField(string Key, FieldDraft Draft);
 /// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery), the two
 /// containers of a post's body (<c>block.section</c> and <c>block.body</c>, which hold blocks and sections) and posts
 /// (article, news, review, blog post, video, reportage, photo story, other) built on the schema.org catalog, with the
-/// values search engines ask for marked required. Every post also has <c>staffAuthors</c>, the members who wrote it (a
+/// values search engines ask for marked required. A post holds exactly one <c>block.body</c> (<see cref="BodyRule"/>:
+/// <c>articleBody</c> in an Article, <c>text</c> in a Review or a VideoObject); its lead (the main image) and related
+/// posts are its own values. Every post also has <c>staffAuthors</c>, the members who wrote it (a
 /// User value, optional, beside the <c>author</c> byline). Each post has its static URL (<see cref="FieldDraft.UrlPrefix"/>):
 /// <c>articles</c>, <c>news</c>, <c>reviews</c>, <c>blog</c>, <c>videos</c>, <c>reportage</c>, <c>photo-stories</c>,
 /// <c>posts</c>. Every post has the SEO values Module.Seo reads (<c>seoTitle</c>, the Open Graph and X sets, <c>noindex</c>,
@@ -33,10 +35,31 @@ public static class StarterFields
     private static readonly string[] Blocks =
         ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery"];
 
-    private static IReadOnlyList<ChildRule> AnyBlock => [.. Blocks.Select(b => new ChildRule(b))];
+    /// <summary>The keys a post's body holds: the blocks and <c>block.section</c>.</summary>
+    public static IReadOnlyList<string> BodyContentKeys { get; } = [.. Blocks, Section];
+
+    /// <summary>The post kinds of the starter library (those that can be a post's root).</summary>
+    public static IReadOnlyList<string> PostKinds { get; } =
+        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.other"];
+
+    /// <summary>The body's key.</summary>
+    public const string Body = "block.body";
+
+    /// <summary>The section's key.</summary>
+    public const string Section = "block.section";
 
     /// <summary>What a body or a section holds: any block, and sections (a section may hold sections).</summary>
-    private static IReadOnlyList<ChildRule> BlocksAndSections => [.. AnyBlock, new ChildRule("block.section")];
+    private static IReadOnlyList<ChildRule> BlocksAndSections => [.. BodyContentKeys.Select(b => new ChildRule(b))];
+
+    /// <summary>
+    /// The child rule of a post's body: exactly one <c>block.body</c>, published as <c>articleBody</c> when the post's
+    /// schema.org type is an Article (or one of its subtypes), else as <c>text</c>.
+    /// </summary>
+    public static ChildRule BodyRule(string schemaType) =>
+        new(Body, 1, 1, SchemaOrgCatalog.PathOf(schemaType).Contains("Article") ? "articleBody" : "text");
+
+    /// <summary>A post kind's children: its one body (lead and related values are the post's own values).</summary>
+    private static IReadOnlyList<ChildRule> OneBody(string schemaType) => [BodyRule(schemaType)];
 
     /// <summary>
     /// A post's SEO values, in its <c>seo</c> group (Module.Seo's design, "A post's SEO values"): an SEO title for
@@ -211,44 +234,44 @@ public static class StarterFields
 
         new("block.body", new FieldDraft("Body", "WebPageElement", false,
             [], [StylePresets.Spacing], BlocksAndSections,
-            "A post's body: its blocks and sections, in order. Copy it and choose the fields it allows before adding it to a post kind.")),
+            "A post's body: its blocks and sections, in order. Every starter post holds one.")),
 
         new("post.article", new FieldDraft("Article", "Article", true,
-            PostValues(), [StylePresets.Layout, StylePresets.Tone], AnyBlock,
-            "A general article, made of blocks.", Groups: PostGroups, UrlPrefix: "articles")),
+            PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Article"),
+            "A general article, its body made of blocks and sections.", Groups: PostGroups, UrlPrefix: "articles")),
 
         new("post.news", new FieldDraft("News", "NewsArticle", true,
             NewsValues(P("dateline"), P("isAccessibleForFree", "isAccessibleForFree", "Free to read")),
-            [StylePresets.Layout, StylePresets.Tone], AnyBlock,
+            [StylePresets.Layout, StylePresets.Tone], OneBody("NewsArticle"),
             "A news story, with its dateline.", Groups: PostGroups, UrlPrefix: "news")),
 
         new("post.review", new FieldDraft("Review", "Review", true,
             PostValues(P("itemReviewed", required: true), P("reviewRating")),
-            [StylePresets.Layout, StylePresets.Tone], AnyBlock,
+            [StylePresets.Layout, StylePresets.Tone], OneBody("Review"),
             "A review of a film, a book, a product or a place, with its rating.", Groups: PostGroups, UrlPrefix: "reviews")),
 
         new("post.blog", new FieldDraft("Blog post", "BlogPosting", true,
-            PostValues(), [StylePresets.Layout, StylePresets.Tone], AnyBlock,
-            "A blog post, made of blocks.", Groups: PostGroups, UrlPrefix: "blog")),
+            PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("BlogPosting"),
+            "A blog post, its body made of blocks and sections.", Groups: PostGroups, UrlPrefix: "blog")),
 
         new("post.video", new FieldDraft("Video", "VideoObject", true,
-            VideoValues(), [StylePresets.Layout, StylePresets.Tone], AnyBlock,
+            VideoValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("VideoObject"),
             "A video as a post of its own, with what search engines need to show it.", Groups: PostGroups,
             UrlPrefix: "videos")),
 
         new("post.reportage", new FieldDraft("Reportage", "ReportageNewsArticle", true,
             PostValues(P("dateline"), P("isAccessibleForFree", "isAccessibleForFree", "Free to read")),
-            [StylePresets.Layout, StylePresets.Tone], AnyBlock,
+            [StylePresets.Layout, StylePresets.Tone], OneBody("ReportageNewsArticle"),
             "Factual reporting, from the scene or from sources.", Groups: PostGroups, UrlPrefix: "reportage")),
 
         new("post.photo-story", new FieldDraft("Photo story", "Article", true,
-            PostValues(), [StylePresets.Layout, StylePresets.Tone], AnyBlock,
-            "A story told mainly in pictures, with image galleries among its blocks.", Groups: PostGroups,
+            PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Article"),
+            "A story told mainly in pictures, with image galleries in its body.", Groups: PostGroups,
             UrlPrefix: "photo-stories")),
 
         new("post.other", new FieldDraft("Other", "Article", true,
-            PostValues(), [StylePresets.Layout, StylePresets.Tone], AnyBlock,
-            "A post of no other kind, made of blocks.", Groups: PostGroups, UrlPrefix: "posts")),
+            PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Article"),
+            "A post of no other kind, its body made of blocks and sections.", Groups: PostGroups, UrlPrefix: "posts")),
     ];
 
     /// <summary>A starter field by key, or null.</summary>

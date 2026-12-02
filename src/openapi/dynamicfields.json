@@ -801,6 +801,37 @@
         }
       }
     },
+    "/api/dynamicfields/catalog/starter-fields/body-upgrade": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Publish a new version of each starter post kind holding one block.body instead of blocks at its top; earlier versions stay. dryRun=true only reports.",
+        "operationId": "DynamicFields_UpgradeStarterPostsToBody",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyUpgradeReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/schemas/2026-12/{name}": {
       "get": {
         "tags": [
@@ -838,6 +869,90 @@
   },
   "components": {
     "schemas": {
+      "BodyUpgradeReport": {
+        "required": [
+          "dryRun",
+          "installed",
+          "upgraded",
+          "alreadyBody",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "upgraded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodyUpgradedKind"
+            }
+          },
+          "alreadyBody": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodyUpgradeSkip"
+            }
+          }
+        }
+      },
+      "BodyUpgradeSkip": {
+        "required": [
+          "key",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyUpgradedKind": {
+        "required": [
+          "key",
+          "fromVersion",
+          "version",
+          "bodyVersion",
+          "schemaProperty"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bodyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemaProperty": {
+            "type": "string"
+          }
+        }
+      },
       "ChildRule": {
         "required": [
           "fieldKey"
