@@ -247,14 +247,24 @@ It loads the field version (the newest when none is given) and builds one contro
 text, number, checkbox, date, date and time, URL, a select (or checkboxes when multiple) for a choice, and a list with
 Add and remove for multiple values. Style values are selects of the field's tokens; a responsive one can be set per
 breakpoint. Save checks required values, then asks `POST /content/validate-node`, and shows each issue under its value.
-Asset, Keyword and Term values are ids, with a Choose button when the user's catalog has a picker dialog for them
-(parameters `{ multiple, selected, accept }`, result `{ ids, files? }`); without one, the id is typed:
+Asset, Keyword and Term values are ids, with a Choose button when the user's catalog has a picker dialog for them;
+without one, the id is typed. The editor (`Pickers`) looks for a dialog by **capability** first: the first module dialog
+that provides `picker:asset`, `picker:keyword` or `picker:term` (`PickerCapabilities`), so any module can offer a
+picker without DynamicFields knowing it. Such a dialog gets the platform's `PickerParameters`
+(`{ multiple, selected, accept: "image/*,.pdf" }`) and answers a `PickerResult` (`{ ids, items: [{ id, text, url? }] }`;
+Storage's `files` are used when present). Modules listed before they declared a capability are still found by id, with
+the shapes they were written for (`accept` as a list, result `{ ids, files? }`):
 
 - **Asset:** `Module.Media/pick-asset` when a media module is installed, else the Storage module's file browser,
   `Module.Storage/pick-files`, limited to the property's `accept` list. The chosen file shows by name, type and size
   (an image in a public folder as a thumbnail). The builder sets `accept` per Asset value, typed or with one click
   (Any file, Images, Video, Audio, Documents);
 - **Keyword:** `Module.Keywords/pick-concepts`; **Term:** `Module.Taxonomies/pick-terms`.
+
+Values that pick from another module's **lookup** (a Lookup property) use the platform's lookup controls over the
+lookup catalog: Taxonomies (`taxonomies.terms`, `taxonomies.term-tree`, `taxonomies.schemes`), Keywords
+(`keywords.concepts`), Content (`content.categories`), Shifts (`shifts.sections`, `shifts.departments`) and Organization
+(`organization.people`) declare them.
 
 User values are the platform's `UserField`, never a bare id (see [User values](#user-values)).
 Rich text is a plain textarea for now. The form itself is `ContentEditorForm`, which the builder's
