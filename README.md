@@ -195,6 +195,15 @@ The draft's JSON stays available in the **JSON** tab. Save, Publish, "Try the ed
 version) and Delete (while never published) are at the top. Everything goes through `DynamicFieldsClient`, so what a
 user may do is what the API allows; its errors (403, 409 with the broken rule, ...) show as messages.
 
+The **Displays** tab (a published field) edits the field's displays ([docs/displays.md](docs/displays.md), "Editing"):
+the list (add one from the starter layout or as a copy of a starter display, rename its title, delete), a **device
+switcher** (Default, Mobile, Tablet, Desktop, and AMP when the tenant has it; "Copy the Default tree into this device",
+"Remove this device's tree"), the **outline** of the device's tree (add a node, ↑↓ or drag to reorder and nest, remove),
+a **property grid** for the selected node (*as*, options, tokens, condition) and a live **preview** through
+`DynamicFields.Rendering`'s `<FieldDisplay>`, from sample values or a post's (Content's `GET /api/content/posts/{id}`),
+in each device and language. "Save draft" sends it to the API, whose check errors show on the nodes they name;
+"Publish" needs `dynamicfields.displays`. Earlier revisions can be looked at and copied back into the draft.
+
 ### The edit dialog
 
 `Module.DynamicFields/edit-content` is the one generic editor for a node's values and style, opened by id through
@@ -409,10 +418,11 @@ plus the private Mediator and Ardalis.Result). Zip it and upload it on the clien
 (`/host-modules`, as a platform admin), then activate it: the tenant migrations run per tenant, the routes are mapped
 under `/api/dynamicfields`.
 
-The client parts are two assemblies, uploaded on the client's Client Modules page (`/client-modules`), the API client
-first: `soft.square.net.WebApi.Modules.DynamicFields.Client.dll` (hidden; other client modules may depend on it) and
-`soft.square.net.Module.DynamicFields.dll` (the Fields page). The playground builds all three for you: `playground/out/dynamicfields.zip`
-and `playground/out/client/`.
+The client parts are uploaded on the client's Client Modules page (`/client-modules`), the API client first:
+`soft.square.net.WebApi.Modules.DynamicFields.Client.dll` (hidden; other client modules may depend on it), then the UI
+module as a .zip of `src/Module.DynamicFields/bin/<Configuration>/net10.0/client-module/`: `soft.square.net.Module.DynamicFields.dll`
+(the Fields page and the field builder) with its private `soft.square.net.DynamicFields.Rendering.dll` (the Displays tab's
+live preview). The playground builds them all for you: `playground/out/dynamicfields.zip` and `playground/out/client/`.
 
 ## Developing
 

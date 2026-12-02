@@ -1,0 +1,199 @@
+@inherits TextsBase
+@using RM = soft.square.net.DynamicFields.Rendering.Model
+@*
+  The outline of one device's tree: every node with its kind and what it shows. Click a node to select it (the property
+  grid edits it). Add a node inside the selected one (or after it, when it holds none), remove it, move it with ↑↓ or
+  Alt+↑/↓, or drag it: onto the top of a row puts it before that node, the bottom after it, the middle of a layout node
+  (stack, row, grid, media, link) inside it at its end (drag to nest). Nodes the API found a problem with are marked, with the message as their tooltip.
+*@
+
+<div class="df-outline">
+  @if (!ReadOnly)
+  {
+    <div class="df-toolbar" role="toolbar" aria-label="@L["Outline"]">
+      <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-add-kind">
+        <select class="mud-input-slot" aria-label="@L["Kind of node to add"]" @bind="_addKind">
+          @foreach (var k in NodeKindCatalog.BuiltIn)
+          {
+            <option value="@k.Name">@L[k.Label]</option>
+          }
+        </select>
+      </div>
+      @if (_addKind == "value")
+      {
+        <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-add-kind">
+          <select class="mud-input-slot" aria-label="@L["Value to show"]" @bind="_addProperty">
+            @foreach (var p in Field.Properties)
+            {
+              <option value="@p.Key">@p.Label</option>
+            }
+          </select>
+        </div>
+      }
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Add"
+              title="@(Selected is null ? L["At the end of the tree"] : Editor.Tree(Device) is { } t && ReferenceEquals(Selected, t) || DisplayEditor.MayNest(Selected.Kind) ? L["Inside the selected node"] : L["After the selected node"])">@L["＋ Add"]</button>
+      <span class="df-toolbar-gap"></span>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!CanMove)" aria-label="@L["Earlier"]" title="@L["Earlier (Alt+↑)"]" @onclick="() => Move(-1)">↑</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!CanMove)" aria-label="@L["Later"]" title="@L["Later (Alt+↓)"]" @onclick="() => Move(1)">↓</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" disabled="@(!CanMove)" title="@L["Remove the selected node and what it holds"]" @onclick="Remove">@L["Remove"]</button>
+    </div>
+  }
+
+  @if (Editor.Tree(Device) is { } tree)
+  {
+    <ul class="df-tree" role="tree" aria-label="@L["Outline"]" @onkeydown="Key">
+      @Item(tree, 1)
+    </ul>
+    <p class="df-hint">@L["{0} of {1} nodes", DisplayEditor.Count(tree), DisplayEditor.MaxNodes]</p>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public DisplayEditor Editor { get; set; } = default!;
+  [Parameter, EditorRequired] public RM.RenderField Field { get; set; } = default!;
+  [Parameter] public RM.Device Device { get; set; }
+  [Parameter] public DisplayNode? Selected { get; set; }
+  [Parameter] public EventCallback<DisplayNode?> SelectedChanged { get; set; }
+
+  /// <summary>Called after every change to the tree.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  /// <summary>The API's issues by node (errors and warnings).</summary>
+  [Parameter] public IReadOnlyDictionary<DisplayNode, IReadOnlyList<DisplayIssue>>? Issues { get; set; }
+
+  /// <summary>A revision being looked at: no changes.</summary>
+  [Parameter] public bool ReadOnly { get; set; }
+
+  private string _addKind = "value";
+  private string? _addProperty;
+
+  private bool CanMove => !ReadOnly && Selected is not null && Editor.Tree(Device) is { } t && !ReferenceEquals(Selected, t);
+
+  protected override void OnParametersSet() => _addProperty ??= Field.Properties.FirstOrDefault()?.Key;
+
+  private RenderFragment Item(DisplayNode node, int level) => __builder =>
+  {
+    var selected = ReferenceEquals(Selected, node);
+    var issues = Issues?.GetValueOrDefault(node);
+    var errors = issues?.Count(i => i.Warning != true) ?? 0;
+    var warnings = (issues?.Count ?? 0) - errors;
+    var nests = DisplayEditor.MayNest(node.Kind);
+    <li class="df-tree__item @(selected ? "is-selected" : "") @(errors > 0 ? "is-error" : warnings > 0 ? "is-warning" : "") @(_over == node ? "is-drop-" + _where : "")"
+        role="treeitem" aria-level="@level" aria-selected="@(selected ? "true" : "false")" @key="node">
+      <button type="button" class="df-tree__label" draggable="@((!ReadOnly && level > 1).ToString().ToLowerInvariant())"
+              title="@(issues is { Count: > 0 } ? string.Join("\n", issues.Select(i => i.Message)) : null)"
+              @onclick="() => Select(node)"
+              @ondragstart="() => _dragged = node" @ondragend="EndDrag"
+              @ondragover="e => Over(node, nests, e)" @ondragover:preventDefault="true"
+              @ondragleave="() => { if (_over == node) _over = null; }"
+              @ondrop="() => Drop(node, nests)" @ondrop:preventDefault="true">
+        <span class="df-tree__kind">@KindLabel(node.Kind)</span>
+        <span class="df-tree__what">@Summary(node)</span>
+        @if (node.If is not null) { <span class="mn-chip df-tree__tag" title="@L["Shown only when its condition holds"]">@L["if"]</span> }
+        @if (node.Tokens is { ValueKind: System.Text.Json.JsonValueKind.Object } tk && tk.EnumerateObject().Any()) { <span class="df-tree__tag df-tree__tokens" title="@L["Style tokens"]">◆</span> }
+        @if (errors > 0) { <span class="df-tree__badge df-tree__badge--error" aria-label="@L["{0} errors", errors]">!</span> }
+        else if (warnings > 0) { <span class="df-tree__badge df-tree__badge--warning" aria-label="@L["{0} warnings", warnings]">!</span> }
+      </button>
+      @if (node.Children is { Count: > 0 } children)
+      {
+        <ul role="group">
+          @foreach (var child in children) { @Item(child, level + 1) }
+        </ul>
+      }
+    </li>
+  };
+
+  private string KindLabel(string? kind) =>
+    NodeKindCatalog.BuiltIn.FirstOrDefault(k => k.Name == kind) is { } k ? L[k.Label] : kind ?? "?";
+
+  /// <summary>What a node shows, in a few words.</summary>
+  private string Summary(DisplayNode node) => node.Kind switch
+  {
+    "value" => $"{(Field.Property(node.Property)?.Label ?? node.Property ?? L["(no value)"])} · {node.As ?? "?"}",
+    "text" => node.Text is { Count: > 0 } t ? (DisplayEditor.TextIn(t, Lang) ?? t.Values.First()) : "",
+    "children" => node.Only is { Count: > 0 } only ? L["only {0}", string.Join(", ", only)]
+      : node.Except is { Count: > 0 } except ? L["except {0}", string.Join(", ", except)] : L["all"],
+    "link" => node.Property is { } p ? L["to {0}", Field.Property(p)?.Label ?? p] : L["to the content's page"],
+    _ => node.Children is { Count: > 0 } c ? L["{0} nodes", c.Count] : ""
+  };
+
+  private static string Lang => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+  private Task Select(DisplayNode node) => SelectedChanged.InvokeAsync(node);
+
+  private async Task Add()
+  {
+    if (ReadOnly || Editor.Tree(Device) is null) return;
+    string? shownAs = null;
+    if (_addKind == "value" && Field.Property(_addProperty) is { } p)
+      shownAs = p.Key == soft.square.net.DynamicFields.Rendering.SeoRoles.TitleOf(Field)?.Key ? "heading" : NodeKindCatalog.AsFor(p.Kind)[0];
+    var target = Selected ?? Editor.Tree(Device);
+    var node = Editor.Add(Device, target, _addKind, _addKind == "value" ? _addProperty : null, shownAs);
+    await Changed.InvokeAsync();
+    await SelectedChanged.InvokeAsync(node);
+  }
+
+  private async Task Remove()
+  {
+    if (!CanMove || Editor.Tree(Device) is not { } tree) return;
+    var parent = DisplayEditor.ParentOf(tree, Selected!);
+    if (Editor.Remove(Device, Selected!))
+    {
+      await Changed.InvokeAsync();
+      await SelectedChanged.InvokeAsync(parent);
+    }
+  }
+
+  private async Task Move(int by)
+  {
+    if (CanMove && Editor.Move(Device, Selected!, by)) await Changed.InvokeAsync();
+  }
+
+  private async Task Key(KeyboardEventArgs e)
+  {
+    if (!e.AltKey) return;
+    if (e.Key == "ArrowUp") await Move(-1);
+    else if (e.Key == "ArrowDown") await Move(1);
+  }
+
+  // ───────────── drag to move and nest ─────────────
+
+  private DisplayNode? _dragged;
+  private DisplayNode? _over;
+  private string _where = "before";
+
+  /// <summary>Where a drop on a row goes: its top part before it, its bottom part after it, the middle of a layout node inside it.</summary>
+  private void Over(DisplayNode target, bool nests, DragEventArgs e)
+  {
+    if (ReadOnly || _dragged is null || ReferenceEquals(_dragged, target) || DisplayEditor.Walk(_dragged).Contains(target)) { _over = null; return; }
+    var isRoot = ReferenceEquals(Editor.Tree(Device), target);
+    _over = target;
+    _where = isRoot ? "inside" : e.OffsetY < 7 ? "before" : nests && e.OffsetY < 19 ? "inside" : "after";
+  }
+
+  private void EndDrag()
+  {
+    _dragged = null;
+    _over = null;
+  }
+
+  private async Task Drop(DisplayNode target, bool nests)
+  {
+    var dragged = _dragged;
+    var where = _where;
+    EndDrag();
+    if (ReadOnly || dragged is null || ReferenceEquals(dragged, target) || Editor.Tree(Device) is not { } tree) return;
+    bool moved;
+    if (where == "inside" && nests)
+      moved = Editor.MoveTo(Device, dragged, target, int.MaxValue / 2);
+    else
+    {
+      if (DisplayEditor.ParentOf(tree, target) is not { } parent) return;
+      var index = parent.Children!.ToList().IndexOf(target) + (where == "after" ? 1 : 0);
+      moved = Editor.MoveTo(Device, dragged, parent, index);
+    }
+    if (!moved) return;
+    await Changed.InvokeAsync();
+    await SelectedChanged.InvokeAsync(dragged);
+  }
+}

@@ -41,7 +41,8 @@
     <AssemblyMetadata Include="ModuleOutput" Value="$([System.IO.Path]::GetFullPath('$(ModuleOutput)'))" />
     <AssemblyMetadata Include="ModulePackage" Value="$([System.IO.Path]::GetFullPath('$(ModulePackage)'))" />
     <AssemblyMetadata Include="ApiClientOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\WebApi.Modules.DynamicFields.Client\bin\$(Configuration)\net10.0\soft.square.net.WebApi.Modules.DynamicFields.Client.dll'))" />
-    <AssemblyMetadata Include="UiOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Module.DynamicFields\bin\$(Configuration)\net10.0\soft.square.net.Module.DynamicFields.dll'))" />
+    <!-- The UI module's folder: its assembly and its private ones (DynamicFields.Rendering), installed as one module. -->
+    <AssemblyMetadata Include="UiOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Module.DynamicFields\bin\$(Configuration)\net10.0\client-module'))" />
     <AssemblyMetadata Include="PlaygroundData" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory).data'))" />
   </ItemGroup>
 
@@ -52,15 +53,18 @@
 
   <!-- After every build, the module's parts ready to upload (install loop; the dev loop loads them directly):
          out/dynamicfields.zip    server part, for the Host Modules page
-         out/client/*.dll      client parts, for the Client Modules page: the API client (hidden) first, then the UI -->
+         out/client/            client parts, for the Client Modules page: the API client (hidden) .dll first, then the UI .zip (with DynamicFields.Rendering) -->
   <Target Name="PackModuleForUpload" AfterTargets="Build">
     <ItemGroup>
       <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\WebApi.Modules.DynamicFields.Client\bin\$(Configuration)\net10.0\soft.square.net.WebApi.Modules.DynamicFields.Client.dll" />
-      <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\Module.DynamicFields\bin\$(Configuration)\net10.0\soft.square.net.Module.DynamicFields.dll" />
+      <_UiPart Include="$(MSBuildThisFileDirectory)..\src\Module.DynamicFields\bin\$(Configuration)\net10.0\client-module\*.dll" />
     </ItemGroup>
     <MakeDir Directories="$(MSBuildThisFileDirectory)out\client" />
     <ZipDirectory SourceDirectory="$(ModuleOutput)" DestinationFile="$(ModulePackage)" Overwrite="true" />
     <Copy SourceFiles="@(_ClientPart)" DestinationFolder="$(MSBuildThisFileDirectory)out\client" SkipUnchangedFiles="true" />
+    <!-- The UI module with its private assemblies, as one .zip for the Client Modules page. -->
+    <ZipDirectory SourceDirectory="$(MSBuildThisFileDirectory)..\src\Module.DynamicFields\bin\$(Configuration)\net10.0\client-module"
+                  DestinationFile="$(MSBuildThisFileDirectory)out\client\soft.square.net.Module.DynamicFields.zip" Overwrite="true" Condition="'@(_UiPart)' != ''" />
     <Message Importance="high" Text="Module parts for upload: $([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)out'))" />
   </Target>
 

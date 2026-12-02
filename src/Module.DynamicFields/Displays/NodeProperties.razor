@@ -1,0 +1,422 @@
+@inherits TextsBase
+@using System.Text.Json
+@using RM = soft.square.net.DynamicFields.Rendering.Model
+@*
+  The property grid of the node selected in the outline: its kind; for a value, the property it shows and *as* what,
+  with that *as*'s options; for static text, its words per language; for children, which children and with which
+  displays; its style tokens; and its condition. What the API found wrong shows on the row it is about.
+*@
+
+@if (Node is null)
+{
+  <p class="df-hint">@L["Select a node in the outline to edit it."]</p>
+}
+else
+{
+  var node = Node;
+  var property = Field.Property(node.Property);
+  <PropertyGrid Title="@(node.Kind == "value" ? property?.Label ?? node.Property : KindLabel(node.Kind))" Kind="@($"{KindLabel(node.Kind)} · {node.Id}")">
+    @if (NodeIssues.Count > 0)
+    {
+      <ul class="df-pg__issues" role="alert">
+        @foreach (var issue in NodeIssues)
+        {
+          <li class="@(issue.Warning == true ? "df-pg__issue--warning" : "")">@issue.Message</li>
+        }
+      </ul>
+    }
+
+    <PropCategory Title="@L["Node"]">
+      <PropRow Name="@L["Kind"]" For="np-kind" Issue="@IssueAt("kind")" Description="@L["What the node is: a layout (stack, row, grid, media, link) holds other nodes; a value shows one of the field's values; children shows the content's children."]">
+        <select id="np-kind" class="df-pg__input" disabled="@(ReadOnly || IsRoot && node.Children is { Count: > 0 } && !DisplayEditor.MayNest(node.Kind))" value="@node.Kind" @onchange="e => Change(() => DisplayEditor.ChangeKind(node, e.Value?.ToString() ?? node.Kind!))">
+          @foreach (var k in NodeKindCatalog.BuiltIn)
+          {
+            <option value="@k.Name">@L[k.Label]</option>
+          }
+          @if (!NodeKindCatalog.IsBuiltIn(node.Kind)) { <option value="@node.Kind">@node.Kind</option> }
+        </select>
+      </PropRow>
+      <PropRow Name="@L["Id"]" Description="@L["Stable across revisions: the Content Designer's overrides name the node by it."]">
+        <span class="df-pg__text" dir="ltr">@node.Id</span>
+      </PropRow>
+    </PropCategory>
+
+    @if (node.Kind == "value")
+    {
+      <PropCategory Title="@L["Value"]">
+        <PropRow Name="@L["Shows"]" For="np-property" Required="true" Issue="@IssueAt("property")" Description="@L["The field's value this node shows."]">
+          <select id="np-property" class="df-pg__input" disabled="@ReadOnly" value="@node.Property" @onchange="e => Change(() => SetProperty(node, e.Value?.ToString()))">
+            @if (property is null) { <option value="@node.Property">@(node.Property ?? L["(choose)"])</option> }
+            @foreach (var p in Field.Properties)
+            {
+              <option value="@p.Key">@p.Label (@p.Key)</option>
+            }
+          </select>
+        </PropRow>
+        <PropRow Name="@L["As"]" For="np-as" Required="true" Issue="@IssueAt("as")" Description="@L["How the value is shown; the choices depend on its kind (a text as a heading, text or badge; a file as an image, video, audio or download)."]">
+          <select id="np-as" class="df-pg__input" disabled="@ReadOnly" value="@node.As" @onchange="e => Change(() => node.As = e.Value?.ToString())">
+            @{ var choices = property is null ? [] : NodeKindCatalog.AsFor(property.Kind); }
+            @if (node.As is null || !choices.Contains(node.As)) { <option value="@node.As">@(node.As ?? L["(choose)"])</option> }
+            @foreach (var a in choices)
+            {
+              <option value="@a">@AsLabel(a)</option>
+            }
+          </select>
+        </PropRow>
+        <PropRow Name="@L["Placeholder"]" For="np-placeholder" Description="@L["When the value is empty, previews and the studio show ‹label› instead of nothing. Public pages never do."]">
+          <input id="np-placeholder" type="checkbox" class="df-pg__check" disabled="@ReadOnly" checked="@(node.Placeholder == true)"
+                 @onchange="e => Change(() => node.Placeholder = e.Value is true ? true : null)" />
+        </PropRow>
+        @if (property?.Kind == RM.PropertyKind.Boolean)
+        {
+          @foreach (var lang in Languages)
+          {
+            var l = lang;
+            <PropRow Name="@L["Label ({0})", l]" For="@($"np-label-{l}")" Issue="@IssueAt("label")" Description="@L["The badge's words when the value is yes."]">
+              <input id="@($"np-label-{l}")" class="df-pg__input" dir="@(l == "ar" ? "rtl" : "ltr")" disabled="@ReadOnly" value="@DisplayEditor.TextIn(node.Label, l)"
+                     @onchange="e => Change(() => node.Label = SetText(node.Label, l, e.Value?.ToString()))" />
+            </PropRow>
+          }
+        }
+      </PropCategory>
+
+      var options = NodeKindCatalog.OptionsFor(node.As);
+      <PropCategory Title="@L["Options"]" Note="@node.As">
+        @foreach (var option in options)
+        {
+          var o = option;
+          <PropRow Name="@OptionLabel(o.Name)" For="@($"np-o-{o.Name}")" Issue="@IssueAt("options")" Description="@OptionHelp(o.Name)">
+            @if (o.Values is { } values)
+            {
+              <select id="@($"np-o-{o.Name}")" class="df-pg__input" disabled="@ReadOnly" value="@(DisplayEditor.Option(node, o.Name) ?? "")"
+                      @onchange="e => Change(() => DisplayEditor.SetOption(node, o.Name, e.Value?.ToString()))">
+                <option value="">@L["(default)"]</option>
+                @foreach (var v in values) { <option value="@v">@v</option> }
+              </select>
+            }
+            else
+            {
+              <input id="@($"np-o-{o.Name}")" class="df-pg__input" dir="ltr" disabled="@ReadOnly" value="@(DisplayEditor.Option(node, o.Name) ?? "")"
+                     @onchange="e => Change(() => DisplayEditor.SetOption(node, o.Name, e.Value?.ToString()))" />
+            }
+          </PropRow>
+        }
+        <PropRow Name="@L["All options (JSON)"]" For="np-options" Wide="true" Issue="@(_optionsError ?? IssueAt("options"))" Description="@L["Every option as JSON, for the ones not listed above (a custom kind's)."]">
+          <textarea id="np-options" class="df-pg__input df-pg__textarea" dir="ltr" spellcheck="false" disabled="@ReadOnly" rows="2"
+                    value="@DisplayEditor.ToText(node.Options)" @onchange="e => SetJson(e.Value?.ToString(), t => node.Options = DisplayEditor.ElementFromText(t), ref _optionsError)"></textarea>
+        </PropRow>
+      </PropCategory>
+    }
+
+    @if (node.Kind == "link")
+    {
+      <PropCategory Title="@L["Link"]">
+        <PropRow Name="@L["To"]" For="np-link" Issue="@IssueAt("property")" Description="@L["The content's page, or the address a web-address value holds."]">
+          <select id="np-link" class="df-pg__input" disabled="@ReadOnly" value="@(node.Property ?? "")" @onchange="e => Change(() => node.Property = e.Value?.ToString() is { Length: > 0 } v ? v : null)">
+            <option value="">@L["The content's page"]</option>
+            @foreach (var p in Field.Properties.Where(p => p.Kind == RM.PropertyKind.Url))
+            {
+              <option value="@p.Key">@p.Label</option>
+            }
+          </select>
+        </PropRow>
+      </PropCategory>
+    }
+
+    @if (node.Kind == "text")
+    {
+      <PropCategory Title="@L["Text"]">
+        @foreach (var lang in Languages)
+        {
+          var l = lang;
+          <PropRow Name="@LanguageName(l)" For="@($"np-text-{l}")" Issue="@IssueAt("text")" Description="@L["Static words, translated like field labels: \"Read more\", \"Photo:\"."]">
+            <input id="@($"np-text-{l}")" class="df-pg__input" dir="@(l == "ar" ? "rtl" : "ltr")" disabled="@ReadOnly" value="@DisplayEditor.TextIn(node.Text, l)"
+                   @onchange="e => Change(() => node.Text = SetText(node.Text, l, e.Value?.ToString()))" />
+          </PropRow>
+        }
+      </PropCategory>
+    }
+
+    @if (node.Kind == "children")
+    {
+      <PropCategory Title="@L["Children"]">
+        <PropRow Name="@L["Only"]" For="np-only" Issue="@IssueAt("only")" Description="@L["Field keys to keep, separated by commas. Empty: every child."]">
+          <input id="np-only" class="df-pg__input" dir="ltr" disabled="@ReadOnly" value="@Join(node.Only)" list="np-child-fields" @onchange="e => Change(() => node.Only = Split(e.Value))" />
+        </PropRow>
+        <PropRow Name="@L["Except"]" For="np-except" Issue="@IssueAt("except")" Description="@L["Field keys to leave out, separated by commas."]">
+          <input id="np-except" class="df-pg__input" dir="ltr" disabled="@ReadOnly" value="@Join(node.Except)" @onchange="e => Change(() => node.Except = Split(e.Value))" />
+        </PropRow>
+        <PropRow Name="@L["First"]" For="np-first" Issue="@IssueAt("first")" Description="@L["Field keys to put before the rest, in that order; the rest keep the content's order."]">
+          <input id="np-first" class="df-pg__input" dir="ltr" disabled="@ReadOnly" value="@Join(node.First)" @onchange="e => Change(() => node.First = Split(e.Value))" />
+        </PropRow>
+        <PropRow Name="@L["Displays"]" For="np-displays" Wide="true" Issue="@(_displaysError ?? IssueAt("displays"))" Description="@L["A display key for each child field, one per line: block.image=card."]">
+          <textarea id="np-displays" class="df-pg__input df-pg__textarea" dir="ltr" spellcheck="false" disabled="@ReadOnly" rows="2"
+                    value="@string.Join("\n", (node.Displays ?? new Dictionary<string, string>()).Select(p => $"{p.Key}={p.Value}"))"
+                    @onchange="e => SetDisplays(node, e.Value?.ToString())"></textarea>
+        </PropRow>
+        <PropRow Name="@L["Default display"]" For="np-default" Issue="@IssueAt("default")" Description="@L["The display key for the other children (then each field's card, then its starter layout)."]">
+          <input id="np-default" class="df-pg__input" dir="ltr" disabled="@ReadOnly" value="@node.Default" placeholder="card"
+                 @onchange="e => Change(() => node.Default = e.Value?.ToString() is { Length: > 0 } v ? v.Trim() : null)" />
+        </PropRow>
+        <PropRow Name="@L["At most"]" For="np-limit" Issue="@IssueAt("limit")" Description="@L["Show at most this many children. Empty: all."]">
+          <input id="np-limit" type="number" min="1" step="1" class="df-pg__input" disabled="@ReadOnly" value="@node.Limit"
+                 @onchange="e => Change(() => node.Limit = int.TryParse(e.Value?.ToString(), out var n) && n > 0 ? n : null)" />
+        </PropRow>
+      </PropCategory>
+      <datalist id="np-child-fields">
+        @foreach (var c in Field.Children ?? []) { <option value="@c.FieldKey"></option> }
+      </datalist>
+    }
+
+    <PropCategory Title="@L["Style tokens"]" Id="tokens">
+      @foreach (var token in NodeKindCatalog.CommonTokens(node.Kind, node.As))
+      {
+        @TokenRow(node, token)
+      }
+    </PropCategory>
+    <PropCategory Title="@L["More tokens"]" Id="more-tokens" StartFolded="true">
+      @foreach (var token in NodeKindCatalog.Tokens.Keys.Except(NodeKindCatalog.CommonTokens(node.Kind, node.As)))
+      {
+        @TokenRow(node, token)
+      }
+    </PropCategory>
+
+    <PropCategory Title="@L["Condition"]" Id="condition">
+      <PropRow Name="@L["Show"]" For="np-if" Issue="@IssueAt("if")" Description="@L["Show the node always, only when a value is filled in, only when a value equals something, or by a condition written as JSON (not, all, any)."]">
+        <select id="np-if" class="df-pg__input" disabled="@ReadOnly" value="@ConditionMode(node)" @onchange="e => Change(() => SetConditionMode(node, e.Value?.ToString()))">
+          <option value="always">@L["Always"]</option>
+          <option value="has-value">@L["When a value is filled in"]</option>
+          <option value="equals">@L["When a value equals"]</option>
+          <option value="json">@L["Written as JSON"]</option>
+        </select>
+      </PropRow>
+      @switch (ConditionMode(node))
+      {
+        case "has-value":
+          <PropRow Name="@L["Value"]" For="np-if-has" Issue="@IssueAt("if/has-value")">
+            <select id="np-if-has" class="df-pg__input" disabled="@ReadOnly" value="@node.If!.HasValue" @onchange="e => Change(() => node.If = new DisplayCondition { HasValue = e.Value?.ToString() })">
+              @foreach (var p in Field.Properties) { <option value="@p.Key">@p.Label</option> }
+            </select>
+          </PropRow>
+          break;
+        case "equals":
+          var (eqKey, eqValue) = EqualsOf(node);
+          <PropRow Name="@L["Value"]" For="np-if-eq" Issue="@IssueAt("if/equals")">
+            <select id="np-if-eq" class="df-pg__input" disabled="@ReadOnly" value="@eqKey" @onchange="e => Change(() => SetEquals(node, e.Value?.ToString(), eqValue))">
+              @foreach (var p in Field.Properties) { <option value="@p.Key">@p.Label</option> }
+            </select>
+          </PropRow>
+          <PropRow Name="@L["Equals"]" For="np-if-eqv" Description="@L["The value to compare with: text, a number, true or false."]">
+            <input id="np-if-eqv" class="df-pg__input" disabled="@ReadOnly" value="@eqValue" @onchange="e => Change(() => SetEquals(node, eqKey, e.Value?.ToString()))" />
+          </PropRow>
+          break;
+        case "json":
+          <PropRow Name="@L["Condition (JSON)"]" For="np-if-json" Wide="true" Issue="@(_conditionError ?? IssueAt("if"))"
+                   Description="@L["One of has-value, equals, not, all, any: { \"all\": [ { \"has-value\": \"image\" }, { \"not\": { \"has-value\": \"video\" } } ] }."]">
+            <textarea id="np-if-json" class="df-pg__input df-pg__textarea" dir="ltr" spellcheck="false" disabled="@ReadOnly" rows="3"
+                      value="@DisplayEditor.ToText(node.If)" @onchange="e => SetJson(e.Value?.ToString(), t => node.If = DisplayEditor.FromText<DisplayCondition>(t), ref _conditionError)"></textarea>
+          </PropRow>
+          break;
+      }
+    </PropCategory>
+  </PropertyGrid>
+}
+
+@code {
+  [Parameter] public DisplayNode? Node { get; set; }
+  [Parameter, EditorRequired] public RM.RenderField Field { get; set; } = default!;
+
+  /// <summary>The node's JSON Pointer in the draft (<c>/trees/default/children/1</c>): issues under it are this node's.</summary>
+  [Parameter] public string? Path { get; set; }
+
+  [Parameter] public IReadOnlyList<DisplayIssue> Issues { get; set; } = [];
+  [Parameter] public bool IsRoot { get; set; }
+  [Parameter] public bool ReadOnly { get; set; }
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private static readonly string[] Languages = ["en", "ar"];
+  private string? _optionsError, _displaysError, _conditionError;
+  private DisplayNode? _shown;
+
+  protected override void OnParametersSet()
+  {
+    if (ReferenceEquals(_shown, Node)) return;
+    _shown = Node;
+    _optionsError = _displaysError = _conditionError = null;
+  }
+
+  /// <summary>This node's issues that no row shows (about the node as a whole, or about its nested nodes' list).</summary>
+  private IReadOnlyList<DisplayIssue> NodeIssues => Path is null ? [] : [.. Issues.Where(i => i.Path == Path || i.Path == Path + "/children" || i.Path == Path + "/id")];
+
+  private string? IssueAt(string member)
+  {
+    if (Path is null) return null;
+    var at = Path + "/" + member;
+    var found = Issues.Where(i => i.Path == at || i.Path.StartsWith(at + "/", StringComparison.Ordinal)).Select(i => i.Message).ToList();
+    return found.Count == 0 ? null : string.Join(" ", found);
+  }
+
+  private async Task Change(Action change)
+  {
+    if (ReadOnly) return;
+    change();
+    await Changed.InvokeAsync();
+  }
+
+  private void SetJson(string? text, Action<string?> apply, ref string? error)
+  {
+    if (ReadOnly) return;
+    try
+    {
+      apply(text);
+      error = null;
+      _ = Changed.InvokeAsync();
+    }
+    catch (JsonException ex)
+    {
+      error = L["Not valid JSON: {0}", ex.Message];
+    }
+  }
+
+  private void SetProperty(DisplayNode node, string? key)
+  {
+    node.Property = key;
+    if (Field.Property(key) is { } p && (node.As is null || !NodeKindCatalog.AsFor(p.Kind).Contains(node.As)))
+      node.As = NodeKindCatalog.AsFor(p.Kind)[0];
+  }
+
+  private RenderFragment TokenRow(DisplayNode node, string token) => __builder =>
+  {
+    var responsive = DisplayEditor.IsResponsive(node, token);
+    <PropRow Name="@L[NodeKindCatalog.TokenLabel(token)]" For="@($"np-t-{token}")" Issue="@IssueAt("tokens/" + token)"
+             Description="@(responsive ? L["Set per screen size; choosing a value here sets one value for every size."] : L["A choice from the theme's tokens ({0}).", token])">
+      <select id="@($"np-t-{token}")" class="df-pg__input" disabled="@ReadOnly" value="@(DisplayEditor.Token(node, token) ?? "")"
+              @onchange="e => Change(() => DisplayEditor.SetToken(node, token, e.Value?.ToString()))">
+        <option value="">@L["(none)"]</option>
+        @foreach (var v in NodeKindCatalog.Tokens[token]) { <option value="@v">@v@(responsive ? " …" : "")</option> }
+      </select>
+    </PropRow>
+  };
+
+  private static Dictionary<string, string>? SetText(IDictionary<string, string>? texts, string lang, string? value)
+  {
+    var result = new Dictionary<string, string>(texts ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+    if (string.IsNullOrWhiteSpace(value)) result.Remove(lang);
+    else result[lang] = value.Trim();
+    return result.Count == 0 ? null : result;
+  }
+
+  private static string Join(IReadOnlyList<string>? keys) => keys is null ? "" : string.Join(", ", keys);
+
+  private static List<string>? Split(object? value)
+  {
+    var keys = (value?.ToString() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    return keys.Count == 0 ? null : keys;
+  }
+
+  private void SetDisplays(DisplayNode node, string? text)
+  {
+    if (ReadOnly) return;
+    var result = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var line in (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+      var eq = line.IndexOf('=');
+      if (eq <= 0 || eq == line.Length - 1)
+      {
+        _displaysError = L["Write one per line: field=display (block.image=card)."];
+        return;
+      }
+      result[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+    }
+    _displaysError = null;
+    node.Displays = result.Count == 0 ? null : result;
+    _ = Changed.InvokeAsync();
+  }
+
+  // ───────────── the condition ─────────────
+
+  private static string ConditionMode(DisplayNode node) => node.If switch
+  {
+    null => "always",
+    { HasValue: not null, Not: null, All: null, Any: null } when node.If.Equals is null => "has-value",
+    { HasValue: null, Not: null, All: null, Any: null, Equals: { ValueKind: JsonValueKind.Object } eq } when eq.EnumerateObject().Count() == 1 => "equals",
+    _ => "json"
+  };
+
+  private void SetConditionMode(DisplayNode node, string? mode)
+  {
+    var first = Field.Properties.FirstOrDefault()?.Key ?? "";
+    node.If = mode switch
+    {
+      "has-value" => new DisplayCondition { HasValue = node.If?.HasValue ?? first },
+      "equals" => new DisplayCondition { Equals = JsonSerializer.SerializeToElement(new Dictionary<string, object?> { [first] = "" }) },
+      "json" => node.If ?? new DisplayCondition { HasValue = first },
+      _ => null
+    };
+  }
+
+  private static (string? Key, string? Value) EqualsOf(DisplayNode node)
+  {
+    if (node.If?.Equals is not { ValueKind: JsonValueKind.Object } eq) return (null, null);
+    var p = eq.EnumerateObject().FirstOrDefault();
+    return (p.Name, p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : p.Value.GetRawText());
+  }
+
+  private static void SetEquals(DisplayNode node, string? key, string? value)
+  {
+    object? typed = value is null ? null
+      : bool.TryParse(value, out var b) ? b
+      : decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n
+      : value;
+    node.If = new DisplayCondition { Equals = JsonSerializer.SerializeToElement(new Dictionary<string, object?> { [key ?? ""] = typed }) };
+  }
+
+  // ───────────── labels ─────────────
+
+  private string KindLabel(string? kind) =>
+    NodeKindCatalog.BuiltIn.FirstOrDefault(k => k.Name == kind) is { } k ? L[k.Label] : kind ?? "?";
+
+  private string AsLabel(string shownAs) => L[shownAs switch
+  {
+    "heading" => "Heading",
+    "text" => "Text",
+    "badge" => "Badge",
+    "rich" => "Formatted text",
+    "excerpt" => "Excerpt",
+    "number" => "Number",
+    "rating" => "Rating",
+    "date" => "Date",
+    "image" => "Image",
+    "video" => "Video",
+    "audio" => "Audio",
+    "download" => "Download",
+    "tags" => "Tags",
+    "chips" => "Chips",
+    "link" => "Link",
+    "embed" => "Embed",
+    "byline" => "Byline",
+    _ => shownAs
+  }];
+
+  private string OptionLabel(string name) => L[name switch
+  {
+    "lines" => "Lines",
+    "max" => "Out of",
+    "format" => "Format",
+    "aspect" => "Crop",
+    "sizes" => "Sizes",
+    _ => name
+  }];
+
+  private string OptionHelp(string name) => L[name switch
+  {
+    "lines" => "Cut the text to this many lines.",
+    "max" => "The rating's highest value (5 when empty).",
+    "format" => "short, long or relative (\"2 hours ago\").",
+    "aspect" => "The image's crop (16:9, 4:3, 1:1, ...); empty: the node's or the content's aspect token.",
+    "sizes" => "The image's sizes attribute; empty: from its width.",
+    _ => name
+  }];
+
+  private string LanguageName(string lang) => lang == "ar" ? L["Arabic"] : L["English"];
+}

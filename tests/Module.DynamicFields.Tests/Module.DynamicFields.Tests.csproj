@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of the Blazor client module's own code: the field builder's Displays tab (Module.DynamicFields/Displays): the
+    display editor's tree operations, device trees and the API's issue paths, the live preview's content and its render
+    through DynamicFields.Rendering. Core is referenced to check what the editor saves with the API's own rules
+    (DisplayRules) and to build fields from the real starter library. No browser, no host.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The client SDK the host provides to client modules (the module's pages compile against it). -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Module.DynamicFields\Module.DynamicFields.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Client\WebApi.Modules.DynamicFields.Client.csproj" />
+    <ProjectReference Include="..\..\src\DynamicFields.Rendering\DynamicFields.Rendering.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Core\WebApi.Modules.DynamicFields.Core.csproj" />
+  </ItemGroup>
+
+</Project>
