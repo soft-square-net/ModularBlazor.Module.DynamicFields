@@ -37,6 +37,7 @@ src/Module.DynamicFields/                          Blazor client module: the Fie
 tests/         UnitTests (Core, UseCases; NSubstitute) and IntegrationTests (Infrastructure on SQLite)
 playground/    Aspire AppHost: the platform (from a Platform checkout) with this module, see "Developing"
 docs/          clean-architecture.md: layers, dependency rules, adding a feature
+               displays.md: the design proposal for displays (templates that show a field's content)
 ```
 
 The module's id, route prefix and database schema are `dynamicfields`; its permissions are `dynamicfields.read` and
