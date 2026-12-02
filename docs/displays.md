@@ -175,8 +175,10 @@ The starter library gets displays for its fields: `card`, `teaser`, `list-item` 
 for each block; `full` for `block.body` and `block.section`. A tenant **copies** a starter display, then edits the
 copy. Starter displays are never changed in place, and installing never overwrites a tenant's display.
 
-When a field has no display for a request, the renderer uses its **starter layout**: a stack of the field's values in
-order, each as its kind's first *as*, then its children.
+When a field has no display of its own for a request, the renderer uses the library's **starter display** of that key
+if there is one and it fits the field's version; only then does it use the field's **starter layout**: a stack of the
+field's values in order, each as its kind's first *as*, then its children. So the fallback is: the tenant's display →
+the starter display → the starter layout. A host can turn the middle step off (`UseStarterDisplays`).
 
 ## Custom node kinds
 
@@ -280,7 +282,7 @@ Some schema.org properties carry a **role**, set in `SchemaOrgCatalog`:
 | Role | Properties | What the renderer does in a page (Full) display |
 | --- | --- | --- |
 | *title* | `headline` (`name` for types without one) | Always the page's only `<h1>`, whatever the node says |
-| *lead image* | `image`, `thumbnailUrl` | `alt`, `width` and `height` always set; loaded eagerly with high priority (it is usually the LCP); every other image is lazy |
+| *lead image* | `image`, `thumbnailUrl` | `alt`, `width` and `height` always set; loaded eagerly with high priority (it is usually the LCP); every other image is lazy. The alt is the post's `imageAlt` value (otherwise the image's own alt in Storage), never the headline |
 | *byline* | `author` (and staff authors) | Shown, with links to the author pages the host gives |
 | *date* | `datePublished`, `dateModified` | A `<time datetime>` with the same values as JSON-LD |
 
@@ -308,6 +310,10 @@ The renderer (server render) writes the head from the same post and its `seo` va
 - the canonical URL, `hreflang` for each published language (and `x-default`), and `amphtml` (and, on the AMP page, its
   canonical);
 - the JSON-LD.
+
+The library also writes the whole document (`RenderedDisplay.Document`): `<html lang dir>`, charset, viewport, the head
+and the host's stylesheets. On an AMP page it adds `<html amp>`, the AMP runtime, the extension script of each AMP
+component the body uses, the AMP boilerplate and the host's CSS in `<style amp-custom>` (at most 75,000 bytes).
 
 ### Who owns what: a new SEO module
 
@@ -431,7 +437,8 @@ node renderers for the web and AMP. Two ways to use it:
   its translations and who may see it, so it hosts the render; it uses the same library through `HtmlRenderer`.
 
 Hosts give the library what DynamicFields doesn't know: asset URLs (Storage), keyword and term names, user names and
-links. That is the same contract as `POST /content/jsonld` today.
+links. That is the same contract as `POST /content/jsonld` today; that endpoint moves onto the library's `PageJsonLd`
+in a follow-up, so JSON-LD has one builder.
 
 **Caching**: renderers cache resolved displays and rendered HTML by (tenant, field, display, revision, device,
 culture, content version). On `dynamicfields.display-published.v1` Content and ContentDesigner drop what they hold for

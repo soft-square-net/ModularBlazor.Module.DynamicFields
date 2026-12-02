@@ -327,6 +327,41 @@ public sealed class RendererTests
         StarterDisplays.All.Count.ShouldBe(8 * 4 + 8 + 4);
     }
 
+    [Fact]
+    public void The_library_writes_the_whole_document_and_AMP_pages_get_their_shell()
+    {
+        var amp = GoldenTests.RenderPage("video", "en", Device.Amp, ampOn: true).Document(new DocumentOptions(["/site.css"], AmpCss: "h1{font-size:2rem}"));
+        amp.ShouldStartWith("<!doctype html>");
+        amp.ShouldContain("<html amp lang=\"en\" dir=\"ltr\">");
+        amp.ShouldContain($"<script async src=\"{PageDocument.AmpRuntime}\"></script>");
+        amp.ShouldContain("custom-element=\"amp-video\"");
+        amp.ShouldNotContain("custom-element=\"amp-img\"");
+        amp.ShouldContain("<style amp-boilerplate>");
+        amp.ShouldContain("<style amp-custom>h1{font-size:2rem}</style>");
+        amp.ShouldNotContain("/site.css");
+
+        var web = GoldenTests.RenderPage("news", "ar", Device.Default, ampOn: true).Document(new DocumentOptions(["/site.css"]));
+        web.ShouldStartWith("<!doctype html>");
+        web.ShouldContain("<html lang=\"ar\" dir=\"rtl\">");
+        web.ShouldContain("<link rel=\"stylesheet\" href=\"/site.css\">");
+        web.ShouldNotContain("ampproject");
+        PageDocument.AmpCssTooLarge(new DocumentOptions(AmpCss: new string('a', 75_001))).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void The_lead_images_alt_is_the_posts_imageAlt_and_never_the_headline()
+    {
+        var catalog = TestData.Catalog();
+        TestData.Field("post.news").Property("imageAlt").ShouldNotBeNull();
+        var withAlt = Page(TestData.News("en"), catalog);
+        SeoFacts.Body(withAlt.Html).QuerySelector("img[fetchpriority=high]")!.GetAttribute("alt").ShouldBe("A train at a Line 4 platform");
+
+        var post = TestData.C("post.news", new { headline = "Headline", image = "img-metro" });
+        var rendered = Page(post, catalog);
+        SeoFacts.Body(rendered.Html).QuerySelector("img[fetchpriority=high]")!.GetAttribute("alt").ShouldBe("");
+        rendered.Head!.Meta("og:image:alt").ShouldBeNull();
+    }
+
     private sealed class FakeSource(RenderCatalog fields) : IRenderCatalogSource
     {
         public int Rounds;

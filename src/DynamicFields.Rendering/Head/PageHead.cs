@@ -117,6 +117,8 @@ public static class PageHead
         var ogDescription = Text("ogDescription") ?? description;
         var leadKey = SeoRoles.LeadImageOf(field)?.Key;
         var ogImageId = AssetId("ogImage") ?? (leadKey is null ? null : AssetId(leadKey));
+        // The lead image's alternative text is the post's (imageAlt); a social set's own image has only the host's.
+        var leadAlt = leadKey is null || AssetId("ogImage") is not null ? null : ImageAlt.Of(field, root.Content, field.Property(leadKey)!);
         var ogImage = SocialImage(ogImageId, sources);
         tags.Add(Meta("property", "og:type", "article"));
         tags.Add(Meta("property", "og:title", ogTitle));
@@ -131,7 +133,7 @@ public static class PageHead
             tags.Add(Meta("property", "og:image", og.Url));
             if (og.Width is { } w) tags.Add(Meta("property", "og:image:width", w.ToString(CultureInfo.InvariantCulture)));
             if (og.Height is { } h) tags.Add(Meta("property", "og:image:height", h.ToString(CultureInfo.InvariantCulture)));
-            if ((ImageAlt(ogImageId, sources) ?? headline) is { Length: > 0 } alt) tags.Add(Meta("property", "og:image:alt", alt));
+            if ((leadAlt ?? HostAlt(ogImageId, sources)) is { Length: > 0 } alt) tags.Add(Meta("property", "og:image:alt", alt));
         }
         if ((Schema("datePublished") ?? Schema("uploadDate")) is { } published) tags.Add(Meta("property", "article:published_time", published));
         if (Schema("dateModified") is { } modified) tags.Add(Meta("property", "article:modified_time", modified));
@@ -148,7 +150,7 @@ public static class PageHead
         if (xImage is { } x)
         {
             tags.Add(Meta("name", "twitter:image", x.Url));
-            if ((ImageAlt(xImageId ?? ogImageId, sources) ?? headline) is { Length: > 0 } xAlt) tags.Add(Meta("name", "twitter:image:alt", xAlt));
+            if ((xImageId is null ? leadAlt ?? HostAlt(ogImageId, sources) : HostAlt(xImageId, sources)) is { Length: > 0 } xAlt) tags.Add(Meta("name", "twitter:image:alt", xAlt));
         }
 
         var jsonLd = PageJsonLd.Build(root, catalog, sources, page, culture);
@@ -176,7 +178,7 @@ public static class PageHead
         return sources.File(id) is { } file ? new(file.Url, file.Width, file.Height) : null;
     }
 
-    private static string? ImageAlt(string? id, RenderSources sources) => sources.Image(id)?.Alt is { Length: > 0 } alt ? alt : null;
+    private static string? HostAlt(string? id, RenderSources sources) => sources.Image(id)?.Alt is { Length: > 0 } alt ? alt : null;
 
     private static IEnumerable<string> Concepts(RenderField field, RenderContent root, RenderSources sources, params string[] schema)
     {

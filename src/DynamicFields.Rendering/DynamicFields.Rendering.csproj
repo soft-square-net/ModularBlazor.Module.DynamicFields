@@ -16,6 +16,8 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>$(AssemblyName)</PackageId>
+    <!-- CI sets the version: from the tag (v1.2.3 → 1.2.3), otherwise 1.0.0-ci.<run>. -->
+    <VersionPrefix>1.0.0</VersionPrefix>
     <Description>Renders DynamicFields displays (web and AMP), with SEO roles, the page's head and JSON-LD.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

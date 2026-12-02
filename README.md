@@ -348,6 +348,8 @@ reads the API's JSON), packed as `soft.square.net.DynamicFields.Rendering` for o
   runs the same component through `HtmlRenderer` and returns the body's HTML, the head (`<title>`, meta, links and the
   JSON-LD script; `PageHeadResult.ToHtml()`), the JSON-LD and a report (display used, device tree, AMP). Load the
   catalog with `RenderCatalogLoader` over an `IRenderCatalogSource`; `RenderNeeds.Collect` lists the ids to look up.
+  `RenderedDisplay.Document(new DocumentOptions(stylesheets, ampCss))` writes the whole page; for AMP that includes the
+  runtime, the extension scripts the body needs, the boilerplate and `<style amp-custom>`.
 - **What the host gives** (`RenderSources`, `PageInfo`): images as Storage's image info (renditions), other files,
   concepts and terms (`{ name, type, description, sameAs, url }`), people and author pages, child pages; the page's
   address, its published translations, the original language, the site name, the `<title>` template per language,
@@ -355,7 +357,7 @@ reads the API's JSON), packed as `soft.square.net.DynamicFields.Rendering` for o
   page's language: the host applies the translation overlay first.
 
 The renderer applies the SEO roles (one `<h1>`, heading levels from the outline, role nodes can't be hidden, the lead
-image eager with `fetchpriority="high"`, `srcset`/`sizes`/`width`/`height` on every image), renders AMP trees only when
+image eager with `fetchpriority="high"` and its alt from the post's `imageAlt`, `srcset`/`sizes`/`width`/`height` on every image), renders AMP trees only when
 the tenant's AMP setting is on, and falls back from a missing display to the starter display of that key
 (`StarterDisplays`: `card`, `teaser`, `list-item`, `full` per post kind, `default` per block), then to the starter
 layout. Custom node kinds register with `[assembly: DisplayNode("kind", typeof(Component), Amp = ..., Accepts = ...)]`.
@@ -363,6 +365,10 @@ layout. Custom node kinds register with `[assembly: DisplayNode("kind", typeof(C
 Golden files: `tests/DynamicFields.Rendering.Tests/Golden/*.json` hold the SEO facts of sample posts × devices ×
 languages (head tags, headings, image attributes, times, JSON-LD). Rewrite them with `UPDATE_GOLDEN=1 dotnet test` and
 review the diff.
+
+Publishing: `.github/workflows/rendering-package.yml` packs the library on every run and pushes it to the
+soft-square-net GitHub Packages feed (and to nuget.org when a `NUGET_API_KEY` secret exists) on a `v*` tag, with the
+tag's version (`v1.2.3` → `1.2.3`), or on a manual run (`1.0.0-ci.<run>`).
 
 ## Building
 

@@ -45,7 +45,7 @@
       "src": "https://api.example.test/api/storage/public/acme/img-metro/1280x720/cairo-metro-line-4.jpg?v=v1abc",
       "width": "1280",
       "height": "720",
-      "alt": "Cairo opens metro Line 4",
+      "alt": "A train at a Line 4 platform",
       "loading": "eager",
       "fetchpriority": "high",
       "sizes": "(min-width: 1280px) 1280px, 100vw",

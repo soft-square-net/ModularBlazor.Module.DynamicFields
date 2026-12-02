@@ -27,8 +27,7 @@
     "meta twitter:site: @examplenews",
     "meta twitter:title: Ride Line 4 with us",
     "meta twitter:description: A filmed ride from end to end, station by station.",
-    "meta twitter:image: https://api.example.test/api/storage/public/acme/img-station/1200x630/station.jpg?v=v1abc",
-    "meta twitter:image:alt: A ride on Line 4"
+    "meta twitter:image: https://api.example.test/api/storage/public/acme/img-station/1200x630/station.jpg?v=v1abc"
   ],
   "headings": [
     "h1: A ride on Line 4"

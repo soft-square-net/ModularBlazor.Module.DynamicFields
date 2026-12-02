@@ -13,7 +13,7 @@ public sealed record StarterField(string Key, FieldDraft Draft);
 /// User value, optional, beside the <c>author</c> byline). Each post has its static URL (<see cref="FieldDraft.UrlPrefix"/>):
 /// <c>articles</c>, <c>news</c>, <c>reviews</c>, <c>blog</c>, <c>videos</c>, <c>reportage</c>, <c>photo-stories</c>,
 /// <c>posts</c>. Every post has the SEO values Module.Seo reads (<c>seoTitle</c>, the Open Graph and X sets, <c>noindex</c>,
-/// <c>canonical</c>, ...) in its <c>seo</c> group. A tenant installs them on demand; they then are ordinary fields it can change and publish
+/// <c>canonical</c>, ...) in its <c>seo</c> group, and <c>imageAlt</c>, the main image's alternative text. A tenant installs them on demand; they then are ordinary fields it can change and publish
 /// again. Listed children first, so installing in this order can publish each field right away.
 /// </summary>
 public static class StarterFields
@@ -88,6 +88,8 @@ public static class StarterFields
         P("description", "description", "Summary", required: true,
           help: "One or two sentences; search results and link previews show it.", maxLength: 300) with { Group = "seo" },
         P("image", "image", "Main image", required: true, help: "Shown in previews and search results; at least 1200 pixels wide."),
+        new FieldProperty("imageAlt", "Main image alternative text", PropertyKind.Text,
+            HelpText: "What the main image shows, for people who cannot see it and for search engines.", MaxLength: 250),
         P("author", required: true),
         StaffAuthors,
         P("datePublished", required: true),

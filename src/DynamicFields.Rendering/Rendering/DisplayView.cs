@@ -508,17 +508,14 @@ public sealed class DisplayView : ComponentBase
         }
 
         /// <summary>
-        /// An image's alternative text: the content's own (an image block's <c>alt</c>, its schema.org <c>description</c>), the
-        /// host's, and for the lead image the title; else empty (decorative).
+        /// An image's alternative text: the content's own for that value (<c>{key}Alt</c>, such as a post's <c>imageAlt</c>;
+        /// an image block's <c>alt</c> or its schema.org <c>description</c>), else the host's; else empty. Never the
+        /// headline: a missing alternative text is Module.Seo's to report, not the renderer's to invent.
         /// </summary>
         private string AltOf(Scope scope, RenderProperty p, Host.RenderImage? image, bool lead)
         {
-            var field = scope.Field;
-            var own = field.Property("alt") ?? (field.SchemaType.EndsWith("ImageObject", StringComparison.Ordinal) ? field.BySchema("description") : null);
-            if (own is not null && own.Key != p.Key && Values.Text(Values.Get(scope.Content.Content, own.Key)) is { Length: > 0 } alt) return alt;
-            if (image?.Alt is { Length: > 0 } hostAlt) return hostAlt;
-            if (lead && SeoRoles.TitleOf(field) is { } t && Values.Text(Values.Get(scope.Content.Content, t.Key)) is { Length: > 0 } title) return title;
-            return "";
+            if (ImageAlt.Of(scope.Field, scope.Content.Content, p) is { } alt) return alt;
+            return image?.Alt is { Length: > 0 } hostAlt ? hostAlt : "";
         }
 
         private static string? StyleToken(JsonElement style, string token) =>

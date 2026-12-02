@@ -300,3 +300,17 @@ public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<strin
         return new(assets, concepts, users);
     }
 }
+
+/// <summary>
+/// The alternative text a content gives an image value: <c>{key}Alt</c> (a post's <c>imageAlt</c> for its <c>image</c>),
+/// or for an image content its <c>alt</c> or schema.org <c>description</c>.
+/// </summary>
+public static class ImageAlt
+{
+    public static string? Of(RenderField field, System.Text.Json.JsonElement content, RenderProperty image)
+    {
+        var own = field.Property(image.Key + "Alt") ?? field.Property("alt")
+            ?? (field.SchemaType.EndsWith("ImageObject", StringComparison.Ordinal) ? field.BySchema("description") : null);
+        return own is not null && own.Key != image.Key && Values.Text(Values.Get(content, own.Key)) is { Length: > 0 } alt ? alt : null;
+    }
+}

@@ -31,12 +31,16 @@ public sealed record DisplayRenderRequest(
 /// A rendered display: the body's HTML, and for a page its head (tags, HTML and JSON-LD); <see cref="Amp"/> whether the
 /// AMP tree and AMP components were used; <see cref="Report"/> what was used and left out.
 /// </summary>
-public sealed record RenderedDisplay(string Html, PageHeadResult? Head, bool Amp, RenderReport Report);
+public sealed record RenderedDisplay(string Html, PageHeadResult? Head, bool Amp, RenderReport Report, string Culture = "en")
+{
+    /// <summary>The whole HTML document (for AMP: the runtime, extension scripts, boilerplate and custom CSS); see <see cref="PageDocument"/>.</summary>
+    public string Document(DocumentOptions? options = null) => PageDocument.Write(this, options);
+}
 
 /// <summary>
 /// Renders displays on the server with .NET's <see cref="HtmlRenderer"/> running <see cref="DisplayView"/>: Content's
-/// <c>GET /api/content/posts/{id}/render</c>, the readers site, Module.Seo's checks. The host assembles the document
-/// (its own stylesheets, and for AMP the boilerplate and runtime scripts).
+/// <c>GET /api/content/posts/{id}/render</c>, the readers site, Module.Seo's checks. <see cref="RenderedDisplay.Document"/>
+/// writes the whole page (for AMP with the runtime, extension scripts and boilerplate); the host gives its stylesheets.
 /// </summary>
 public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactory loggers)
 {
@@ -67,6 +71,6 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
         var head = request.Mode == RenderMode.Page
             ? PageHead.Build(request.Content, request.Catalog, request.Culture, request.Page, request.Sources, report.Amp)
             : null;
-        return new RenderedDisplay(html, head, report.Amp, report);
+        return new RenderedDisplay(html, head, report.Amp, report, request.Culture);
     }
 }
