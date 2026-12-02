@@ -18,11 +18,12 @@ templates and most of its hand-written block renderers.
 7. [Post kinds and their pages](#post-kinds-and-their-pages)
 8. [The body tree](#the-body-tree)
 9. [schema.org and JSON-LD](#schemaorg-and-json-ld)
-10. [Editing](#editing)
-11. [Rendering in other modules](#rendering-in-other-modules)
-12. [ContentDesigner](#contentdesigner)
-13. [Existing posts and templates](#existing-posts-and-templates)
-14. [Open points](#open-points)
+10. [SEO](#seo)
+11. [Editing](#editing)
+12. [Rendering in other modules](#rendering-in-other-modules)
+13. [ContentDesigner](#contentdesigner)
+14. [Existing posts and templates](#existing-posts-and-templates)
+15. [Open points](#open-points)
 
 ## A display
 
@@ -249,6 +250,79 @@ The parent's **child rule** for the body says which schema.org property it fills
 - The post's own `articleBody` value is removed from the starter posts, so the text has one source.
 - The same `schemaProperty` on a child rule serves `relatedLink`, `mentions` and `hasPart` for other children.
 
+### Keywords and terms as entities
+
+A Keywords concept has a type (Person, Place, Organization, Thing, …), a description and `sameAs` links (Wikidata,
+Wikipedia). JSON-LD uses them:
+
+- `about` and `mentions`: a typed object per concept, such as
+  `{ "@type": "Person", "name": …, "description": …, "sameAs": [ … ], "url": <the tenant's tag page> }`.
+- `keywords`: stays a list of names; that is what search engines read for it.
+- A taxonomy term used as the section: `articleSection` (its name), with the term's page as `url` where the type has one.
+- The caller's `names` becomes `concepts`: by id, `{ name, type?, description?, sameAs?, url? }`. Content fills it from
+  Keywords and Taxonomies. An id given only a name still works as today.
+
+## SEO
+
+Search engines expect structured data to match what a page shows, and they read a page's outline. Displays and the
+renderer make a post's page follow both, without relying on each designer to know the rules.
+
+### SEO roles
+
+Some schema.org properties carry a **role**, set in `SchemaOrgCatalog`:
+
+| Role | Properties | What the renderer does in a page (Full) display |
+| --- | --- | --- |
+| *title* | `headline` (`name` for types without one) | Always the page's only `<h1>`, whatever the node says |
+| *lead image* | `image`, `thumbnailUrl` | `alt`, `width` and `height` always set; loaded eagerly with high priority (it is usually the LCP); every other image is lazy |
+| *byline* | `author` (and staff authors) | Shown, with links to the author pages the host gives |
+| *date* | `datePublished`, `dateModified` | A `<time datetime>` with the same values as JSON-LD |
+
+**The renderer applies the roles**; a display can't break them. Any other `heading` in a page display is pushed to h2 or
+lower, so there is never a second `<h1>`. In list displays (`card`, `teaser`) the title is a heading at the level the
+host's place gives (h2 or h3 inside a list), never `<h1>`.
+
+In the starter Full displays these nodes are **locked**: a tenant's copy can style and move them, not remove or demote
+them. Publishing a Full display in which a role is missing, or in which a device tree (AMP too) leaves it out, is an
+**error**.
+
+### Heading levels from the outline
+
+An author or designer chooses "heading"; the **level comes from the outline**: the body's sections are h2, a section
+inside a section h3, and so on (up to h6), and a heading inside a block is one below its section. A display can't set a
+level, so levels never skip. The heading level token stays for the *size* of a heading, apart from its level.
+
+### The page's head
+
+The renderer (server render) writes the head from the same post and its `seo` values:
+
+- `<title>` and `og:title` from the headline (or an SEO title when the kind has one);
+- the meta description and `og:description` from `description`;
+- `og:image` from the lead image, with its size;
+- the canonical URL, `hreflang` for each published language (and `x-default`), and `amphtml` (and, on the AMP page, its
+  canonical);
+- the JSON-LD.
+
+### Checks and the tenant's SEO policy
+
+Content checks run in Content's post editor (an **SEO** panel) and in the ContentDesigner studio, on the post's values
+and its rendered page. A **tenant policy** sets each rule to **off**, **warning** or **blocks publishing**:
+
+| Rule | Starter policy |
+| --- | --- |
+| An image without alternative text | Blocks |
+| No headline, or no description | Blocks |
+| Headline longer than 60 characters (110 for Google News) | Warning |
+| Description shorter than 50 or longer than 160 characters | Warning |
+| None of the post's keywords in the headline or description | Warning |
+| No internal link in the body | Warning |
+| Body text under N words (the tenant sets N) | Warning |
+| A link whose text is empty or only "here" / "more" | Warning |
+| A translation without its own headline and description | Warning |
+
+Blocking rules are checked again on publish (Content's publish step), so a post can't be published around the panel.
+Display checks (roles, locked nodes, AMP components) are not part of the policy: they are always errors.
+
 ## Editing
 
 The same definition is edited in two places.
@@ -323,3 +397,4 @@ To be planned in detail in a later review (rollout and migration):
 - The node limit per tree, and the exact depth limit.
 - Whether a list display may use `children` at all (cost on long lists).
 - How a custom kind's options are described to the editors (a small schema on the attribute).
+- Where the SEO policy lives (Content's settings, as it checks on publish) and its exact limits.
