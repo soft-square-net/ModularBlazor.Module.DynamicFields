@@ -17,7 +17,8 @@ public sealed class ContentEditorState
     public ContentEditorState(FieldSnapshot field, JsonElement? content, JsonElement? style)
     {
         Field = field;
-        Values = field.Properties.Select(p => new ValueState(p, Read(content, p.Key))).ToList();
+        // A value the content leaves out means the property's default, so the editor starts from it.
+        Values = field.Properties.Select(p => new ValueState(p, Read(content, p.Key) ?? p.Default)).ToList();
         Styles = field.Style.Select(s => new StyleState(s, Read(style, s.Key))).ToList();
     }
 

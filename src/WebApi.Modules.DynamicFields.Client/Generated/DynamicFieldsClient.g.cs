@@ -2992,6 +2992,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("unitId")]
         public string? UnitId { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("default")]
+        public System.Text.Json.JsonElement? Default { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

@@ -334,6 +334,10 @@ field may name itself as a child, pinned to its own version), and every starter 
 reads. A child rule may say which schema.org property of the parent its children fill (`schemaProperty`: `articleBody`
 in an Article, `text` in other works, `hasPart`, `mentions`, ...).
 
+A property may have a `default`: one value of its kind within its limits (Text, RichText, Integer, Decimal, Boolean,
+Date, DateTime, Url or Choice; not a list). Content that leaves the value out means the default; the edit dialog starts
+from it, and both JSON Schemas carry it as `default`. The starter posts' `keywordLinks` defaults to `true`.
+
 ## Building
 
 ```bash

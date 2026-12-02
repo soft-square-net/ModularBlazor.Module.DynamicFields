@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
@@ -319,10 +321,62 @@ public static partial class FieldRules
 
         var group = string.IsNullOrWhiteSpace(p.Group) ? null : p.Group.Trim();
         var index = p.Index is null ? null : CheckIndex(key, p.Kind, p.Index);
+        var fallback = CheckDefault(key, p, options);
 
-        return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
+        return p with { Default = fallback, Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
             UnitId = unitId };
+    }
+
+    /// <summary>The kinds a property's default may be given for (references and lists have none).</summary>
+    public static IReadOnlySet<PropertyKind> DefaultableKinds { get; } = new HashSet<PropertyKind>
+    {
+        PropertyKind.Text, PropertyKind.RichText, PropertyKind.Integer, PropertyKind.Decimal, PropertyKind.Boolean,
+        PropertyKind.Date, PropertyKind.DateTime, PropertyKind.Url, PropertyKind.Choice
+    };
+
+    /// <summary>A property's default: one value of its kind, within its limits; null when none is given.</summary>
+    private static JsonElement? CheckDefault(string key, FieldProperty p, IReadOnlyList<string>? options)
+    {
+        if (p.Default is not { } value || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
+        if (p.Multiple) throw new DomainException($"Property '{key}': a list has no default.");
+        if (!DefaultableKinds.Contains(p.Kind)) throw new DomainException($"Property '{key}': a {p.Kind} value has no default.");
+
+        string Bad(string what) => $"Property '{key}': its default is {what}.";
+        switch (p.Kind)
+        {
+            case PropertyKind.Boolean:
+                if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw new DomainException(Bad("true or false"));
+                break;
+            case PropertyKind.Integer or PropertyKind.Decimal:
+                if (value.ValueKind != JsonValueKind.Number || (p.Kind == PropertyKind.Integer && !value.TryGetInt64(out _)))
+                    throw new DomainException(Bad(p.Kind == PropertyKind.Integer ? "a whole number" : "a number"));
+                var number = value.GetDecimal();
+                if (number < p.Minimum || number > p.Maximum) throw new DomainException(Bad($"between {p.Minimum} and {p.Maximum}"));
+                break;
+            default:
+                if (value.ValueKind != JsonValueKind.String) throw new DomainException(Bad("text"));
+                var text = value.GetString()!;
+                var ok = p.Kind switch
+                {
+                    PropertyKind.Date => DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+                    PropertyKind.DateTime => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+                    PropertyKind.Url => Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https",
+                    PropertyKind.Choice => options?.Contains(text) == true,
+                    _ => text.Length >= (p.MinLength ?? 0) && text.Length <= (p.MaxLength ?? int.MaxValue)
+                };
+                if (!ok)
+                    throw new DomainException(Bad(p.Kind switch
+                    {
+                        PropertyKind.Date => "a date, yyyy-MM-dd",
+                        PropertyKind.DateTime => "a date and time with its offset",
+                        PropertyKind.Url => "an http or https address",
+                        PropertyKind.Choice => "one of its options",
+                        _ => $"{p.MinLength ?? 0} to {p.MaxLength} characters"
+                    }));
+                break;
+        }
+        return value.Clone();
     }
 
     /// <summary>One value's index setting, its name trimmed (null when blank: the default).</summary>

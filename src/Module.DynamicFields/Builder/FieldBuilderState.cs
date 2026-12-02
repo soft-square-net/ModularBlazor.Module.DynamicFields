@@ -189,6 +189,15 @@ public sealed partial class FieldBuilderState
         /// <summary>The kind <see cref="Index"/> was set for.</summary>
         public PropertyKind? IndexKind { get; set; }
 
+        /// <summary>
+        /// The value's default, as loaded (the builder has no input for it yet): kept while the kind and the list setting
+        /// stay as they were (<see cref="DefaultKind"/>), dropped when either changes.
+        /// </summary>
+        public System.Text.Json.JsonElement? Default { get; set; }
+
+        /// <summary>The kind <see cref="Default"/> was set for.</summary>
+        public PropertyKind? DefaultKind { get; set; }
+
         /// <summary>Whether the row's details are shown in the builder.</summary>
         public bool Open { get; set; }
 
@@ -216,7 +225,9 @@ public sealed partial class FieldBuilderState
             UnitIdText = p.UnitId ?? "",
             Group = p.Group,
             Index = p.Index,
-            IndexKind = p.Index is null ? null : p.Kind
+            IndexKind = p.Index is null ? null : p.Kind,
+            Default = p.Default,
+            DefaultKind = p.Default is null ? null : p.Kind
         };
 
         /// <summary>
@@ -258,7 +269,8 @@ public sealed partial class FieldBuilderState
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,
-            Index = Kind == IndexKind ? Index : null
+            Index = Kind == IndexKind ? Index : null,
+            Default = Kind == DefaultKind && !Multiple ? Default : null
         };
 
         /// <summary>The accept list as typed, lowercase, without blanks or repeats.</summary>

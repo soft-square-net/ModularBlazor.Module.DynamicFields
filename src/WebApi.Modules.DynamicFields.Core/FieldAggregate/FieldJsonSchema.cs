@@ -23,6 +23,7 @@ public static class FieldJsonSchema
             if (p.Multiple && p.Required) schema["minItems"] = 1;
             schema["title"] = p.Label;
             if (p.HelpText is not null) schema["description"] = p.HelpText;
+            if (p.Default is { } fallback) schema["default"] = JsonNode.Parse(fallback.GetRawText());
             if (p.SchemaProperty is not null) schema["x-schemaOrg"] = p.SchemaProperty;
             if (p.Group is not null) schema["x-group"] = p.Group;
             if (FieldSchemaCompiler.Index(field.Key, p) is { } index) schema["x-index"] = index;

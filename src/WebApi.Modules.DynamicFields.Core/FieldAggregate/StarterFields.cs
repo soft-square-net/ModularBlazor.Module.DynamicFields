@@ -41,7 +41,7 @@ public static class StarterFields
     /// <summary>
     /// A post's SEO values, in its <c>seo</c> group (Module.Seo's design, "A post's SEO values"): an SEO title for
     /// <c>&lt;title&gt;</c>, two optional social sets (Open Graph and X) that fall back to the SEO values, <c>noindex</c>, a
-    /// canonical address, keyword links (on unless turned off, and the concepts not to link), cornerstone, and the related
+    /// canonical address, keyword links (on by default: <see cref="FieldProperty.Default"/>, and the concepts not to link), cornerstone, and the related
     /// posts pinned or hidden. None is a schema.org property, so JSON-LD leaves them out; ids are not translated.
     /// </summary>
     private static IReadOnlyList<FieldProperty> SeoValues { get; } =
@@ -55,7 +55,7 @@ public static class StarterFields
         Seo("xImage", "X image", PropertyKind.Asset, "The image X shows; the Open Graph image when empty.") with { Accept = ["image/*"] },
         Seo("noindex", "Hide from search engines", PropertyKind.Boolean, "Adds robots noindex and leaves the post out of sitemaps."),
         Seo("canonical", "Canonical address", PropertyKind.Url, "Only when the post copies another page: that page's address."),
-        Seo("keywordLinks", "Keyword links", PropertyKind.Boolean, "Links the post's keywords where they appear in the body; on unless turned off."),
+        Seo("keywordLinks", "Keyword links", PropertyKind.Boolean, "Links the post's keywords where they appear in the body.") with { Default = System.Text.Json.JsonSerializer.SerializeToElement(true) },
         Seo("keywordLinkExceptions", "Keywords not to link", PropertyKind.Text, "Concepts (ids) never linked in this post.", maxLength: 128) with { Multiple = true, Translatable = false },
         Seo("cornerstone", "Cornerstone", PropertyKind.Boolean, "The main post about its concepts; other posts about them should link here."),
         Seo("relatedPinned", "Related posts pinned", PropertyKind.Text, "Posts (ids) always shown first among the related posts.", maxLength: 128) with { Multiple = true, Translatable = false },

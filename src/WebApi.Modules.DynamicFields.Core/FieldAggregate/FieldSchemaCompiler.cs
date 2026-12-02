@@ -94,6 +94,7 @@ public static class FieldSchemaCompiler
             if (!p.Required) OrNull(schema);
             schema["title"] = p.Label;
             if (p.HelpText is not null) schema["description"] = p.HelpText;
+            if (p.Default is { } fallback) schema["default"] = JsonNode.Parse(fallback.GetRawText());
             if (p.SchemaProperty is not null) schema["schemaOrgProperty"] = p.SchemaProperty;
             if (p.Group is not null) schema["group"] = p.Group;
             if (p.Kind is PropertyKind.Text or PropertyKind.RichText) schema["translatable"] = p.Translatable ?? true;

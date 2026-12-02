@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
@@ -74,6 +75,10 @@ public enum PropertyKind
 /// field has no groups). <see cref="Index"/>: whether and how Search indexes the value (<see cref="ValueIndex"/>; null: not
 /// indexed), published as the <c>x-index</c> keyword of the dialect's <c>index</c> vocabulary. <see cref="UnitId"/>: the
 /// organization unit a User property's picker starts in (that kind only; null: the picker's own start).
+/// <see cref="Default"/>: the value a property has when content leaves it out (null: none). One value of the property's
+/// kind, within its limits: Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url or Choice, not a list. Content
+/// that leaves the value out means the default; editors start new content with it, and readers of the content (renderers,
+/// Module.Seo) apply it. Published as the standard <c>default</c> keyword.
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -93,7 +98,8 @@ public sealed record FieldProperty(
     IReadOnlyList<string>? Accept = null,
     string? Group = null,
     ValueIndex? Index = null,
-    string? UnitId = null);
+    string? UnitId = null,
+    JsonElement? Default = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]

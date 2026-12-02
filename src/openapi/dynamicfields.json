@@ -1730,7 +1730,8 @@
               "null",
               "string"
             ]
-          }
+          },
+          "default": { }
         }
       },
       "FieldSnapshot": {
