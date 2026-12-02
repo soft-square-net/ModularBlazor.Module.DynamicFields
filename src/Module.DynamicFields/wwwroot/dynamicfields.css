@@ -303,3 +303,19 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-pg__desc { min-height: 54px; max-height: 96px; overflow: auto; padding: 6px 8px; border-block-start: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3));
   background: var(--mud-palette-background-gray, rgba(127,127,127,.06)); }
 .df-pg__desc p { margin: 2px 0 0; color: var(--mud-palette-text-secondary); }
+
+/* "Suggested" chips of a Keyword or Term value (SEO wave 8a): logical properties, so they read right to left too. */
+.df-suggested-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 2px 6px; }
+.df-suggested-label { margin-inline-end: 2px; }
+.df-suggestion { display: inline-flex; align-items: center; gap: 2px; padding-inline: 2px; border-radius: 999px;
+  border: 1px dashed var(--mud-palette-primary, #594ae2); font-size: 0.8125rem; }
+.df-suggestion button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 1px 6px; border-radius: 999px; }
+.df-suggestion button:hover:not(:disabled), .df-suggestion button:focus-visible { background: color-mix(in srgb, var(--mud-palette-primary, #594ae2) 12%, transparent); }
+.df-suggestion button:disabled { cursor: default; opacity: 0.6; }
+.df-suggestion-add { color: var(--mud-palette-primary, #594ae2); }
+.df-suggestion-name { padding-inline: 6px 2px; }
+.df-suggestion-new { border-color: var(--mud-palette-warning, #ff9800); }
+.df-suggestion-badge { font-size: 0.6875rem; padding: 0 6px; border-radius: 999px; color: var(--mud-palette-warning, #ff9800);
+  background: color-mix(in srgb, var(--mud-palette-warning, #ff9800) 14%, transparent); }
+.df-suggestion-act { text-decoration: underline; }
+.df-suggestion-dismiss { opacity: 0.7; }

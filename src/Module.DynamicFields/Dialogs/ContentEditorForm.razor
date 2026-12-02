@@ -1,6 +1,8 @@
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @using soft.square.net.ModularBlazor.Abstractions.Users
+@using soft.square.net.Module.DynamicFields.Suggestions
+@using Microsoft.Extensions.DependencyInjection
 @inject IModuleDialogs ModuleDialogs
 @inject IStringLocalizer<ContentEditorForm> L
 
@@ -101,6 +103,11 @@
       @if (p.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(p.Key) is { Count: > 0 } suggested)
       {
         <p class="mud-typography mud-typography-caption mn-muted df-suggested" dir="auto">@L["Suggested: {0} (Choose… lists them)", string.Join(", ", suggested)]</p>
+      }
+      @if (p.Kind is PropertyKind.Keyword or PropertyKind.Term && ChipsFor(value) is { Count: > 0 } chips)
+      {
+        <SuggestedConceptChips Items="chips" Busy="_chipsBusy" CanCreate="CanCreateConcept" Note="@(_chipNoteKey == p.Key ? _chipNote : null)"
+                               Add="s => AddSuggested(value, s)" Dismiss="s => DismissSuggestedAsync(value, s)" Create="s => CreateSuggestedAsync(value, s)" />
       }
       @if (value.IsChoice && value.Multiple)
       {
@@ -285,6 +292,102 @@
       if (list.Count > 0) clean[key] = list;
     }
     return clean.Count == 0 ? null : clean;
+  }
+
+  // ───────────── "Suggested" chips (SEO wave 8a) ─────────────
+
+  /// <summary>
+  /// The post these values belong to: with one, its suggested concepts (Module.Seo's, through
+  /// <see cref="IConceptSuggestions"/>) show as chips on the Keyword and Term values they go in. Null: no chips.
+  /// </summary>
+  [Parameter] public string? PostId { get; set; }
+
+  /// <summary>The language the post is edited in (null: its original language); the suggestions' reasons follow the reader's.</summary>
+  [Parameter] public string? Culture { get; set; }
+
+  /// <summary>Where the suggestions come from; null: one from the container, else Module.Seo's API (<see cref="SeoConceptSuggestions"/>).</summary>
+  [Parameter] public IConceptSuggestions? SuggestionSource { get; set; }
+
+  [Inject] private IServiceProvider Services { get; set; } = default!;
+
+  private IReadOnlyList<SuggestedConcept> _suggested = [];
+  private string? _suggestedFor;
+  private bool _chipsBusy;
+  private string? _chipNote;
+  private string? _chipNoteKey;
+
+  private IConceptSuggestions? Source => SuggestionSource ?? Services.GetService<IConceptSuggestions>()
+    ?? (Services.GetService<IHttpClientFactory>() is { } factory ? new SeoConceptSuggestions(factory.CreateClient(HttpClientNames.WebApi)) : null);
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var post = string.IsNullOrWhiteSpace(PostId) ? null : PostId.Trim();
+    var at = post is null ? null : $"{post}|{Culture}";
+    if (at == _suggestedFor) return;
+    _suggestedFor = at;
+    _suggested = [];
+    if (post is null || !State.Values.Any(v => v.Property.Kind is PropertyKind.Keyword or PropertyKind.Term) || Source is not { } source) return;
+    var found = await source.GetAsync(post, Culture);
+    if (_suggestedFor == at) _suggested = found;
+  }
+
+  private IReadOnlyList<SuggestedConcept> ChipsFor(ContentEditorState.ValueState value) =>
+    _suggested.Count == 0 ? [] : SuggestedChips.ForValue(_suggested, value.Property.Key, SuggestedChips.Chosen(value));
+
+  /// <summary>The create-concept dialog for new names (wave 7c fills it): a dialog providing the capability, else Keywords' by id.</summary>
+  private string? CreateConceptDialog =>
+    ModuleDialogs.FindProvider(SuggestedChips.CreateConceptCapability)
+    ??(ModuleDialogs.IsAvailable(SuggestedChips.CreateConceptDialog) ? SuggestedChips.CreateConceptDialog : null);
+
+  private bool CanCreateConcept => CreateConceptDialog is not null;
+
+  private void AddSuggested(ContentEditorState.ValueState value, SuggestedConcept suggestion)
+  {
+    if (suggestion.ConceptId is { } id) SuggestedChips.Add(value, id);
+  }
+
+  private async Task DismissSuggestedAsync(ContentEditorState.ValueState value, SuggestedConcept suggestion)
+  {
+    if (PostId is not { Length: > 0 } post || Source is not { } source) return;
+    _chipsBusy = true;
+    _chipNote = null;
+    try
+    {
+      if (await source.DismissAsync(post.Trim(), suggestion))
+        _suggested = [.. _suggested.Where(s => s.Key != suggestion.Key)];
+      else
+      {
+        _chipNote = L["Couldn't dismiss {0}: you may not change this post, or suggestions aren't available.", suggestion.Name];
+        _chipNoteKey = value.Property.Key;
+      }
+    }
+    finally
+    {
+      _chipsBusy = false;
+    }
+  }
+
+  private async Task CreateSuggestedAsync(ContentEditorState.ValueState value, SuggestedConcept suggestion)
+  {
+    if (CreateConceptDialog is not { } dialog) return;
+    _chipsBusy = true;
+    _chipNote = null;
+    try
+    {
+      var result = await ModuleDialogs.ShowAsync(dialog, new { name = suggestion.Name, type = suggestion.Type, language = Culture });
+      if (result.Canceled || SuggestedChips.CreatedId(result.As<System.Text.Json.JsonElement?>()) is not { } id) return;
+      SuggestedChips.Add(value, id);
+      _suggested = [.. _suggested.Where(s => s.Key != suggestion.Key)];
+    }
+    catch (ModuleDialogException)
+    {
+      _chipNote = L["Concepts can't be created here."];
+      _chipNoteKey = value.Property.Key;
+    }
+    finally
+    {
+      _chipsBusy = false;
+    }
   }
 
   private bool ShowStyle => Group is null;
