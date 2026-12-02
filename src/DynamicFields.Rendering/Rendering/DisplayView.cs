@@ -78,10 +78,27 @@ public sealed class DisplayView : ComponentBase
     /// <summary>Filled by the render: what it used.</summary>
     [Parameter] public RenderReport? Report { get; set; }
 
+    /// <summary>
+    /// The rich-text hooks to run (<see cref="IRichTextProcessor"/>); null (the default): those registered in the
+    /// services; empty: none.
+    /// </summary>
+    [Parameter] public IReadOnlyList<IRichTextProcessor>? RichText { get; set; }
+
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         if (Content is null || Catalog is null) return;
-        new Walker(this, builder).Root();
+        var processors = RichText ?? (Services?.GetService(typeof(IEnumerable<IRichTextProcessor>)) as IEnumerable<IRichTextProcessor>)?.ToList() ?? [];
+        var hooks = new RichTextHooks([.. processors.Select((p, i) => (p, i)).OrderBy(x => x.p.Order).ThenBy(x => x.i).Select(x => x.p)]);
+        new Walker(this, builder, hooks).Root();
+    }
+
+    /// <summary>One render's rich-text hooks and the state they share (in document order).</summary>
+    private sealed class RichTextHooks(IReadOnlyList<IRichTextProcessor> processors)
+    {
+        public IReadOnlyList<IRichTextProcessor> Processors { get; } = processors;
+        public Dictionary<string, object?> State { get; } = new(StringComparer.Ordinal);
     }
 
     /// <summary>The display keys tried for a child: the node's choice for its field, its default, then <c>default</c> and <c>card</c>.</summary>
@@ -107,9 +124,10 @@ public sealed class DisplayView : ComponentBase
     }
 
     /// <summary>One render: the settings, the page's role state (one h1, one lead image) and the builder.</summary>
-    private sealed class Walker(DisplayView view, RenderTreeBuilder b)
+    private sealed class Walker(DisplayView view, RenderTreeBuilder b, RichTextHooks hooks)
     {
         private int _seq;
+        private int _inLink;
         private readonly string _culture = view.Culture ?? CultureInfo.CurrentUICulture.Name;
         private readonly RenderSources _sources = view.Sources ?? RenderSources.Empty;
         private readonly PageInfo _page = view.Page ?? new PageInfo();
@@ -209,7 +227,9 @@ public sealed class DisplayView : ComponentBase
                     b.OpenElement(_seq++, href is null ? "span" : "a");
                     if (href is not null) b.AddAttribute(_seq++, "href", href);
                     Common(node, node.Kind);
+                    if (href is not null) _inLink++;
                     Nested(node, scope);
+                    if (href is not null) _inLink--;
                     b.CloseElement();
                     break;
                 case NodeKinds.Value:
@@ -320,8 +340,10 @@ public sealed class DisplayView : ComponentBase
                 case "rich":
                     b.OpenElement(_seq++, "div");
                     Common(node, NodeKinds.Value, attributes);
+                    var index = 0;
                     foreach (var item in Values.Items(value))
-                        if (item.ValueKind == JsonValueKind.String) b.AddMarkupContent(_seq++, Rich.Sanitize(item.GetString()!, OtherLevel(scope)));
+                        if (item.ValueKind == JsonValueKind.String)
+                            b.AddMarkupContent(_seq++, Hooked(Rich.Sanitize(item.GetString()!, OtherLevel(scope)), node, scope, p, index++));
                     b.CloseElement();
                     break;
                 case "excerpt":
@@ -375,6 +397,27 @@ public sealed class DisplayView : ComponentBase
                     Byline(node, value, attributes, fromText: false);
                     break;
             }
+        }
+
+        /// <summary>A rich-text value through the render's hooks (<see cref="IRichTextProcessor"/>), each on the last one's output.</summary>
+        private string Hooked(string html, DisplayNode node, Scope scope, RenderProperty property, int index)
+        {
+            if (hooks.Processors.Count == 0) return html;
+            var context = new RichTextContext(_culture, _inLink > 0 ? RichTextPlace.Link : RichTextHtml.PlaceOf(scope.Field, property),
+                scope.Content, scope.Field, property, node, view.Content, view.Mode, view.Device, _amp, view.Preview, scope.Depth, index,
+                _sources, _page, hooks.State);
+            foreach (var processor in hooks.Processors)
+            {
+                try
+                {
+                    if (processor.Accepts(context)) html = processor.Process(html, context) ?? html;
+                }
+                catch (Exception e)
+                {
+                    _report.Notes.Add($"Rich-text hook {processor.GetType().Name} failed on '{property.Key}' of '{scope.Field.Key}': {e.Message}");
+                }
+            }
+            return html;
         }
 
         /// <summary>The level of a heading that is not the content's title: on the page's root, below the h1; elsewhere the content's level.</summary>
@@ -669,7 +712,7 @@ public sealed class DisplayView : ComponentBase
             RenderFragment nested = inner =>
             {
                 // Nested nodes render into the component's own builder, with this walk's state.
-                var walker = new Walker(view, inner) { _h1 = _h1, _lead = _lead };
+                var walker = new Walker(view, inner, hooks) { _h1 = _h1, _lead = _lead, _inLink = _inLink };
                 foreach (var n in node.Nodes ?? []) walker.Node(n, scope);
                 _h1 |= walker._h1;
                 _lead |= walker._lead;

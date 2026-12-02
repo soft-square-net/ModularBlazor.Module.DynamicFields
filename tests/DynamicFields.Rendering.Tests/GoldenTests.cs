@@ -134,7 +134,7 @@ public sealed class GoldenTests
         return new ResolvedDisplay("full", 3, null, "^1", new DisplayTrees(starter, Mobile: mobile, Amp: amp));
     }
 
-    private static void Golden(string name, JsonObject facts, [CallerFilePath] string here = "")
+    internal static void Golden(string name, JsonObject facts, [CallerFilePath] string here = "")
     {
         var path = Path.Combine(Path.GetDirectoryName(here)!, "Golden", name + ".json");
         var actual = SeoFacts.Pretty(facts).ReplaceLineEndings("\n") + "\n";

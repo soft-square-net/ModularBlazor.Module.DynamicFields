@@ -2,11 +2,14 @@
 @* <FieldDisplay Content="node" Display="card" Device="Device.Mobile" />: a content shown with one of its field's displays,
    for client modules (Content's lists, the NewsRoom board, search). Fields and displays are loaded once through the
    registered IRenderCatalogSource (the DynamicFields API: POST /displays/resolve, cached per tenant) unless Catalog is
-   given. Sources (files, concepts, people) come from the parameter or a cascading RenderSources. *@
+   given. Sources (files, concepts, people) come from the parameter or a cascading RenderSources.
+   Drafts="true": the display drafts (previews and the studio; needs dynamicfields.displays; never cached).
+   RichText: the rich-text hooks (null: those registered in the services, e.g. Seo.Linking; empty: none). *@
 @if (_catalog is not null)
 {
     <DisplayView Content="Content" Catalog="_catalog" Display="@Display" Device="Device" Culture="@Culture" Mode="Mode"
-                 HeadingLevel="HeadingLevel" Sources="Sources ?? CascadedSources" Page="Page" Registry="Registry" Preview="Preview" />
+                 HeadingLevel="HeadingLevel" Sources="Sources ?? CascadedSources" Page="Page" Registry="Registry" Preview="Preview"
+                 RichText="RichText" />
 }
 else if (_failed && Preview)
 {
@@ -26,13 +29,19 @@ else if (_failed && Preview)
     [Parameter] public IRenderCatalog? Catalog { get; set; }
     [Parameter] public DisplayNodeRegistry? Registry { get; set; }
 
+    /// <summary>Load the display drafts instead of the published revisions (where a draft fits); never cached.</summary>
+    [Parameter] public bool Drafts { get; set; }
+
+    /// <summary>The rich-text hooks (null: those registered in the services; empty: none).</summary>
+    [Parameter] public IReadOnlyList<IRichTextProcessor>? RichText { get; set; }
+
     [CascadingParameter] public RenderSources? CascadedSources { get; set; }
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
     private IRenderCatalog? _catalog;
     private bool _failed;
-    private (RenderContent?, string?, Device) _loaded;
+    private (RenderContent?, string?, Device, bool) _loaded;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -41,8 +50,8 @@ else if (_failed && Preview)
             _catalog = Catalog;
             return;
         }
-        if (_loaded == (Content, Display, Device) && _catalog is not null) return;
-        _loaded = (Content, Display, Device);
+        if (_loaded == (Content, Display, Device, Drafts) && _catalog is not null) return;
+        _loaded = (Content, Display, Device, Drafts);
         if (Services.GetService(typeof(IRenderCatalogSource)) is not IRenderCatalogSource source)
         {
             _failed = true;
@@ -50,7 +59,7 @@ else if (_failed && Preview)
         }
         try
         {
-            _catalog = await new RenderCatalogLoader(source).LoadAsync(Content, Display, Device);
+            _catalog = await new RenderCatalogLoader(source) { Drafts = Drafts }.LoadAsync(Content, Display, Device);
         }
         catch (HttpRequestException)
         {

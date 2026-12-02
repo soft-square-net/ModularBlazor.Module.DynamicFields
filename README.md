@@ -71,7 +71,7 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `PUT /fields/{key}/displays/{display}/draft` `{ version, draft }` | `dynamicfields.displays` | `SaveDisplayDraftCommand`: version 0 creates the display; 400 with every error (JSON Pointers); warnings come back with the draft |
 | `POST /fields/{key}/displays/{display}/publish` `{ version }` | `dynamicfields.displays` | `PublishDisplayCommand`: the next revision, checked against each field version it fits; raises `dynamicfields.display-published.v1` |
 | `DELETE /fields/{key}/displays/{display}?version=` | `dynamicfields.displays` | `DeleteDisplayCommand`: 204; a published display raises the event with `removed: true` |
-| `POST /displays/resolve` `{ items: [{ field, version, display?, draft? }] }` | `dynamicfields.read` | `ResolveDisplaysQuery`: per request, the displays serving that field version (none: the starter layout); cached per tenant |
+| `POST /displays/resolve?displays=draft` `{ items: [{ field, version, display?, draft? }], displays? }` | `dynamicfields.read`; drafts: `dynamicfields.displays` | `ResolveDisplaysQuery`: per request, the displays serving that field version (none: the starter layout); cached per tenant. `displays=draft` (or an item's `draft`): each display's draft where it fits the version, else its published revision, marked `isDraft`; read from the database every time, never cached, answered with `Cache-Control: no-store`; 403 without `dynamicfields.displays` |
 
 A broken rule in a draft (a bad key, an unknown schema.org type, a choice without options, ...) is a 409 with the rule
 as its detail. Content validation checks, at every node: the field version is published; the root can be a post; the
@@ -108,7 +108,10 @@ It has no schema.org property, so JSON-LD leaves it out. The posts group their v
 (Search and sharing: the summary and keywords). `post.video` is a schema.org VideoObject with the same value keys as the
 other posts, published under a video's names: `headline` as `name`, `image` as `thumbnailUrl` and `datePublished` as
 `uploadDate` (the three Google requires), and `section` as `genre`. It adds the video file (`video`, `video/*`),
-`embedUrl`, `duration` and `transcript`, all optional. The starter panel shows these titles and descriptions in the
+`embedUrl`, `duration` and `transcript`, all optional. `post.news` leaves the image and headline limits to the tenant's
+SEO policy (Module.Seo): its main image is optional and its headline has no length limit (the policy's rules decide
+whether a missing lead image or a long headline warns or blocks publishing); its author and publishing date stay
+required. Fields a tenant installed before keep their own values. The starter panel shows these titles and descriptions in the
 user's language (English or Arabic, `i18n/ar.json`); an installed field stores the English ones. A tenant installs them on demand; installed fields are
 ordinary fields it can change and publish again. Installing never overwrites a key the tenant has; a parent whose child
 exists unpublished is created as a draft, and so is a post whose URL prefix another published post field of the tenant
@@ -339,6 +342,7 @@ carry (title, lead image, byline, date) in every tree: a warning in a draft, an 
 `POST /displays/resolve` answers from a per-tenant cache (`DynamicFields:DisplayCacheSize`, default 2000 fields;
 `DynamicFields:DisplayCacheSeconds`, default 300); publishing or deleting drops the field at once on that instance. A
 revision serves a field version above the ones it was checked against only while its trees still fit that version.
+Draft resolves (`displays=draft`) never touch that cache.
 
 The starter library has the body's containers, `block.body` and `block.section` (both hold the blocks and sections; a
 field may name itself as a child, pinned to its own version), and every starter post has the `seo` values Module.Seo
@@ -352,11 +356,13 @@ reads the API's JSON), packed as `soft.square.net.DynamicFields.Rendering` for o
 
 - **Blazor**: `<FieldDisplay Content="node" Display="card" Device="Device.Mobile" />`, after
   `services.AddDynamicFieldsRendering("<named HttpClient>")`: fields and displays come through the API
-  (`GET /fields/{key}/versions/{n}`, `POST /displays/resolve`), cached per tenant.
+  (`GET /fields/{key}/versions/{n}`, `POST /displays/resolve`), cached per tenant. `Drafts="true"` shows the display
+  drafts instead (previews, the studio; the caller needs `dynamicfields.displays`; never cached).
 - **Server**: `DisplayPageRenderer.RenderAsync(new DisplayRenderRequest(content, catalog, "full", device, culture, RenderMode.Page, sources, page))`
   runs the same component through `HtmlRenderer` and returns the body's HTML, the head (`<title>`, meta, links and the
   JSON-LD script; `PageHeadResult.ToHtml()`), the JSON-LD and a report (display used, device tree, AMP). Load the
-  catalog with `RenderCatalogLoader` over an `IRenderCatalogSource`; `RenderNeeds.Collect` lists the ids to look up.
+  catalog with `RenderCatalogLoader` over an `IRenderCatalogSource` (`new RenderCatalogLoader(source) { Drafts = true }`
+  for the display drafts: a studio's checks); `RenderNeeds.Collect` lists the ids to look up.
   `RenderedDisplay.Document(new DocumentOptions(stylesheets, ampCss))` writes the whole page; for AMP that includes the
   runtime, the extension scripts the body needs, the boilerplate and `<style amp-custom>`.
 - **What the host gives** (`RenderSources`, `PageInfo`): images as Storage's image info (renditions), other files,
@@ -370,6 +376,16 @@ image eager with `fetchpriority="high"` and its alt from the post's `imageAlt`, 
 the tenant's AMP setting is on, and falls back from a missing display to the starter display of that key
 (`StarterDisplays`: `card`, `teaser`, `list-item`, `full` per post kind, `default` per block), then to the starter
 layout. Custom node kinds register with `[assembly: DisplayNode("kind", typeof(Component), Amp = ..., Accepts = ...)]`.
+
+**The rich-text hook** (`IRichTextProcessor`, for Module.Seo's `Seo.Linking`): register one with
+`services.AddRichTextProcessor<T>()` and every render (`DisplayPageRenderer`, `<FieldDisplay>`) passes it each rich-text
+value's sanitized HTML (shown `as: rich`, in document order) with a `RichTextContext`: the culture, the value's place
+(`Body`, `Heading`, `Link`, `Quotation`, `Caption`, `Code`), its content, field, property and display node, the post,
+the sources and page, and a `State` shared by the whole render. By default it is called for `Body` only; inside a value,
+`RichTextHtml.MapText` calls back only for text outside headings, links, quotations and code. Its output is written as
+is; a hook that throws leaves the value unchanged and adds a note to the report. `DisplayRenderRequest.RichText` (and
+`<FieldDisplay RichText>`) overrides the registered hooks for one render; an empty list turns them off. The contract is
+in [docs/displays.md](docs/displays.md#the-rich-text-hook).
 
 Golden files: `tests/DynamicFields.Rendering.Tests/Golden/*.json` hold the SEO facts of sample posts × devices ×
 languages (head tags, headings, image attributes, times, JSON-LD). Rewrite them with `UPDATE_GOLDEN=1 dotnet test` and

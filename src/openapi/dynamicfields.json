@@ -508,8 +508,17 @@
         "tags": [
           "Displays"
         ],
-        "summary": "The displays serving each (field, version, display); none: the renderer uses the field's starter layout.",
+        "summary": "The displays serving each (field, version, display); none: the renderer uses the field's starter layout. displays=draft: the drafts where they fit (needs dynamicfields.displays; never cached).",
         "operationId": "DynamicFields_ResolveDisplays",
+        "parameters": [
+          {
+            "name": "displays",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2394,6 +2403,12 @@
             "items": {
               "$ref": "#/components/schemas/DisplayRequest"
             }
+          },
+          "displays": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

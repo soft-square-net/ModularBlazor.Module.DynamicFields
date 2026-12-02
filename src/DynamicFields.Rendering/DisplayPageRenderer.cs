@@ -12,6 +12,9 @@ namespace soft.square.net.DynamicFields.Rendering;
 /// <summary>
 /// What to render: a content (its values in <see cref="Culture"/>: the host applies the translation first), the display
 /// key, the device, where it is shown, and what the host knows (<see cref="Sources"/>, <see cref="Page"/>).
+/// <see cref="RichText"/>: the rich-text hooks for this render (null: those registered in the services; empty: none).
+/// To render with display drafts (a studio check), load <see cref="Catalog"/> with
+/// <see cref="RenderCatalogLoader.Drafts"/> set.
 /// </summary>
 public sealed record DisplayRenderRequest(
     RenderContent Content,
@@ -25,7 +28,8 @@ public sealed record DisplayRenderRequest(
     int HeadingLevel = 2,
     bool Preview = false,
     bool UseStarterDisplays = true,
-    DisplayNodeRegistry? Registry = null);
+    DisplayNodeRegistry? Registry = null,
+    IReadOnlyList<IRichTextProcessor>? RichText = null);
 
 /// <summary>
 /// A rendered display: the body's HTML, and for a page its head (tags, HTML and JSON-LD); <see cref="Amp"/> whether the
@@ -64,6 +68,7 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
                 [nameof(DisplayView.Registry)] = request.Registry,
                 [nameof(DisplayView.Preview)] = request.Preview,
                 [nameof(DisplayView.UseStarterDisplays)] = request.UseStarterDisplays,
+                [nameof(DisplayView.RichText)] = request.RichText,
                 [nameof(DisplayView.Report)] = report
             }));
             return output.ToHtmlString();

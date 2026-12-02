@@ -102,6 +102,24 @@ public static class StarterFields
     ];
 
     /// <summary>
+    /// A news post's values: every post's, but the main image is optional and the headline has no length limit. The
+    /// tenant's SEO policy (Module.Seo) owns those limits (a lead image, the headline's width, 110 characters for Google
+    /// News) and decides whether each warns or blocks publishing; the SEO panel explains it. Author and the publishing
+    /// date stay required: no SEO rule covers them.
+    /// </summary>
+    private static IReadOnlyList<FieldProperty> NewsValues(params FieldProperty[] extra) =>
+    [
+        .. PostValues(extra).Select(p => p.Key switch
+        {
+            "headline" => p with { MaxLength = null,
+                HelpText = "The title as shown to readers. Its length is checked by the SEO policy." },
+            "image" => p with { Required = false,
+                HelpText = "Shown in previews and search results; at least 1200 pixels wide. The SEO policy says whether a post needs one." },
+            _ => p
+        })
+    ];
+
+    /// <summary>
     /// A video post's values. They keep the keys every post has, published as what a VideoObject calls them: the headline
     /// is its name, the main image its thumbnail, the publishing date its upload date (Google requires all three) and the
     /// section its genre. The video is a file or a player address; neither is required, as authors have one or the other.
@@ -200,7 +218,7 @@ public static class StarterFields
             "A general article, made of blocks.", Groups: PostGroups, UrlPrefix: "articles")),
 
         new("post.news", new FieldDraft("News", "NewsArticle", true,
-            PostValues(P("dateline"), P("isAccessibleForFree", "isAccessibleForFree", "Free to read")),
+            NewsValues(P("dateline"), P("isAccessibleForFree", "isAccessibleForFree", "Free to read")),
             [StylePresets.Layout, StylePresets.Tone], AnyBlock,
             "A news story, with its dateline.", Groups: PostGroups, UrlPrefix: "news")),
 

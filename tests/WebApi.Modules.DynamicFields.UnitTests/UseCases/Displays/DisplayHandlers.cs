@@ -3,6 +3,7 @@ using soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate.Specifications;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
 using static soft.square.net.WebApi.Modules.DynamicFields.UnitTests.Core.DisplayAggregate.DisplaySamples;
 using static soft.square.net.WebApi.Modules.DynamicFields.UnitTests.Samples;
@@ -34,7 +35,7 @@ public class DisplayHandlers
 
     private SaveDisplayDraftHandler Save => new(_fields, _displays, _access, _clock);
     private PublishDisplayHandler PublishHandler => new(_fields, _displays, _access, _clock, new DisplayEvents(_outbox), _cache, _tenant);
-    private ResolveDisplaysHandler Resolve => new(_fields, _readDisplays, _cache, _tenant);
+    private ResolveDisplaysHandler Resolve => new(_fields, _readDisplays, _cache, _tenant, _access);
 
     private FieldDisplay Published(DisplayDraft draft)
     {
@@ -156,5 +157,99 @@ public class DisplayHandlers
         (await Resolve.Handle(new ResolveDisplaysQuery([.. Enumerable.Repeat(new DisplayRequest("block.image", 1), ResolveDisplaysHandler.MaxItems + 1)]), Ct))
             .Status.ShouldBe(ResultStatus.Invalid);
         (await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, Draft: true)]), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, "card")], "drafts"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    /// <summary>A published card (revision 1) whose draft has since changed: the credit is gone from the draft.</summary>
+    private FieldDisplay EditedCard()
+    {
+        var display = Published(ImageCard());
+        display.SaveDraft(DisplayRules.Check("block.image", "card", WithTree(
+            """{ "kind": "stack", "id": "edited", "children": [ { "kind": "value", "property": "asset", "as": "image" } ] }"""),
+            [_image.GetVersion(1)!.Snapshot]), Now);
+        return display;
+    }
+
+    private FieldDisplay DraftOnly(string key)
+    {
+        var draft = WithTree("""{ "kind": "value", "property": "asset", "as": "image" }""");
+        return FieldDisplay.Create(DisplayRules.Check("block.image", key, draft, [_image.GetVersion(1)!.Snapshot]), "designer-1", Now);
+    }
+
+    [Fact]
+    public async Task DraftResolveServesTheDraftsToDisplayEditors()
+    {
+        _access.HasPermissionAsync(DynamicFieldsPermissions.Displays, Ct).Returns(true);
+        var card = EditedCard();
+        _readDisplays.ListAsync(Arg.Any<PublishedDisplaysOfFieldsSpec>(), Ct).Returns([card]);
+        _readDisplays.ListAsync(Arg.Any<DisplaysOfFieldsSpec>(), Ct).Returns([card, DraftOnly("teaser")]);
+
+        var result = await Resolve.Handle(new ResolveDisplaysQuery(
+        [
+            new DisplayRequest("block.image", 1, "card"),
+            new DisplayRequest("block.image", 1),
+            new DisplayRequest("block.image", 1, "list-item")
+        ], ResolveDisplaysQuery.Draft), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        var draft = result.Value[0].Displays.Single();
+        draft.IsDraft.ShouldBeTrue();
+        draft.Revision.ShouldBe(0);
+        draft.Trees.Default.Id.ShouldBe("edited");
+        result.Value[1].Displays.Select(d => (d.Key, d.IsDraft)).ShouldBe([("card", true), ("teaser", true)], "every display, drafts included");
+        result.Value[2].Displays.ShouldBeEmpty("no display of that key: the starter layout");
+    }
+
+    [Fact]
+    public async Task DraftsAreNeverCachedNorServedToPublishedAsks()
+    {
+        _access.HasPermissionAsync(DynamicFieldsPermissions.Displays, Ct).Returns(true);
+        var card = EditedCard();
+        _readDisplays.ListAsync(Arg.Any<PublishedDisplaysOfFieldsSpec>(), Ct).Returns([card]);
+        _readDisplays.ListAsync(Arg.Any<DisplaysOfFieldsSpec>(), Ct).Returns([card]);
+
+        await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, "card")], ResolveDisplaysQuery.Draft), Ct);
+        await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, "card", Draft: true)]), Ct);
+        var published = await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, "card")]), Ct);
+
+        await _readDisplays.Received(2).ListAsync(Arg.Any<DisplaysOfFieldsSpec>(), Ct); // each draft ask reads the database
+        await _readDisplays.Received(1).ListAsync(Arg.Any<PublishedDisplaysOfFieldsSpec>(), Ct); // the published ones, once (cached)
+        published.Value[0].Displays.Single().ShouldSatisfyAllConditions(d => d.IsDraft.ShouldBeFalse(), d => d.Revision.ShouldBe(1));
+        _cache.Find("acme", "block.image", 1)!.Displays["card"].ShouldAllBe(r => r.Revision > 0);
+    }
+
+    [Theory]
+    [InlineData(ResolveDisplaysQuery.Draft, false)]
+    [InlineData(null, true)]
+    public async Task DraftsNeedTheDisplaysPermission(string? displays, bool itemFlag)
+    {
+        _access.HasPermissionAsync(DynamicFieldsPermissions.Displays, Ct).Returns(false);
+        _readDisplays.ListAsync(Arg.Any<PublishedDisplaysOfFieldsSpec>(), Ct).Returns([EditedCard()]);
+
+        var result = await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, "card", itemFlag)], displays), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Forbidden);
+        await _readDisplays.DidNotReceive().ListAsync(Arg.Any<DisplaysOfFieldsSpec>(), Ct);
+        (await Resolve.Handle(new ResolveDisplaysQuery([new DisplayRequest("block.image", 1, "card")], ResolveDisplaysQuery.Published), Ct))
+            .IsSuccess.ShouldBeTrue("published displays need only dynamicfields.read");
+    }
+
+    [Fact]
+    public async Task ADraftThatDoesNotFitTheVersionLeavesThePublishedRevision()
+    {
+        _access.HasPermissionAsync(DynamicFieldsPermissions.Displays, Ct).Returns(true);
+        var card = Published(ImageCard());
+        _image.EditDraft(Image() with { Properties = [.. Image().Properties.Where(p => p.Key != "credit")] }, Now);
+        _image.Publish(new Dictionary<string, int>(), "author-1", Now);
+        card.SaveDraft(DisplayRules.Check("block.image", "card", WithTree(
+            """{ "kind": "value", "id": "v2", "property": "asset", "as": "image" }""", "2"),
+            [.. _image.Versions.OrderBy(v => v.Number).Select(v => v.Snapshot)]), Now);
+        _readDisplays.ListAsync(Arg.Any<PublishedDisplaysOfFieldsSpec>(), Ct).Returns([card]);
+        _readDisplays.ListAsync(Arg.Any<DisplaysOfFieldsSpec>(), Ct).Returns([card]);
+
+        var result = await Resolve.Handle(new ResolveDisplaysQuery([new("block.image", 1, "card"), new("block.image", 2, "card")], "DRAFT"), Ct);
+
+        result.Value[0].Displays.Single().IsDraft.ShouldBeFalse("version 1 content keeps the published revision");
+        result.Value[1].Displays.Single().ShouldSatisfyAllConditions(d => d.IsDraft.ShouldBeTrue(), d => d.Trees.Default.Id.ShouldBe("v2"));
     }
 }

@@ -121,11 +121,11 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The displays serving each (field, version, display); none: the renderer uses the field's starter layout.
+        /// The displays serving each (field, version, display); none: the renderer uses the field's starter layout. displays=draft: the drafts where they fit (needs dynamicfields.displays; never cached).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ResolvedRequest>> ResolveDisplaysAsync(ResolveRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ResolvedRequest>> ResolveDisplaysAsync(ResolveRequest body, string? displays = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -1255,11 +1255,11 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The displays serving each (field, version, display); none: the renderer uses the field's starter layout.
+        /// The displays serving each (field, version, display); none: the renderer uses the field's starter layout. displays=draft: the drafts where they fit (needs dynamicfields.displays; never cached).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ResolvedRequest>> ResolveDisplaysAsync(ResolveRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ResolvedRequest>> ResolveDisplaysAsync(ResolveRequest body, string? displays = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (body == null)
                 throw new System.ArgumentNullException("body");
@@ -1281,6 +1281,12 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
                 
                     // Operation Path: "api/dynamicfields/displays/resolve"
                     urlBuilder_.Append("api/dynamicfields/displays/resolve");
+                    urlBuilder_.Append('?');
+                    if (displays != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("displays")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(displays, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
 
                     PrepareRequest(client_, request_, urlBuilder_);
 
@@ -3662,6 +3668,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("items")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<DisplayRequest> Items { get; set; } = new System.Collections.Generic.List<DisplayRequest>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("displays")]
+        public string? Displays { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
