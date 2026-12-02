@@ -1,0 +1,33 @@
+@*
+  A row of a PropertyGrid: the name, then the value (the input fills its column). Wide: the value goes under the name,
+  across the grid. Focusing or clicking it shows its name and description at the bottom. An issue from the API about
+  this row shows under the value.
+*@
+
+<div class="df-pg__row @(Wide ? "df-pg__row--wide" : "") @(Issue is not null ? "is-invalid" : "")" @onfocusin="Describe" @onclick="Describe">
+  <label class="df-pg__name" for="@For" title="@Name">@Name@(Required ? " *" : "")</label>
+  <div class="df-pg__value">
+    @ChildContent
+    @if (Issue is not null) { <span class="df-pg__issue" role="alert">@Issue</span> }
+  </div>
+</div>
+
+@code {
+  [CascadingParameter] public PropertyGrid? Grid { get; set; }
+
+  [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+  /// <summary>The id of the value's input (the name is its label).</summary>
+  [Parameter] public string? For { get; set; }
+
+  [Parameter] public string? Description { get; set; }
+  [Parameter] public bool Required { get; set; }
+  [Parameter] public bool Wide { get; set; }
+
+  /// <summary>What the API said is wrong with it.</summary>
+  [Parameter] public string? Issue { get; set; }
+
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  private void Describe() => Grid?.Describe(Name, Description);
+}

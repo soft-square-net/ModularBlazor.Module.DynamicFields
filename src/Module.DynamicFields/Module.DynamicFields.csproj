@@ -17,6 +17,9 @@
     <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
     <ProjectReference Include="..\WebApi.Modules.DynamicFields.Client\WebApi.Modules.DynamicFields.Client.csproj" Private="false" />
+    <!-- The Displays tab's live preview renders with <FieldDisplay>: a private assembly of this client module, shipped
+         beside it (bin/<Configuration>/net10.0/client-module/, a folder or .zip the platform installs as one module). -->
+    <ProjectReference Include="..\DynamicFields.Rendering\DynamicFields.Rendering.csproj" />
   </ItemGroup>
 
   <!-- Translations: i18n/{culture}.json as the resources "i18n/{culture}.json" (Module SDK 1.0.0-preview.4 and later
@@ -26,5 +29,18 @@
     <None Remove="i18n/**" />
     <EmbeddedResource Include="i18n/*.json" LogicalName="i18n/%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!--
+    The client module as the platform installs it: this assembly and its private ones (DynamicFields.Rendering), in
+    client-module/ next to the build output. ClientModules:Local (the playground) points at the folder; zip it to upload
+    it on the Client Modules page. The API client stays its own (hidden) module.
+  -->
+  <Target Name="CollectClientModule" AfterTargets="Build">
+    <ItemGroup>
+      <_ClientModuleFile Include="$(TargetPath)" />
+      <_ClientModuleFile Include="$(TargetDir)soft.square.net.DynamicFields.Rendering.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ClientModuleFile)" DestinationFolder="$(TargetDir)client-module" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

@@ -1,0 +1,713 @@
+@inherits DynamicFieldsPageBase
+@using System.Text.Json
+@using System.Net.Http.Json
+@using soft.square.net.DynamicFields.Rendering
+@using RenderMode = soft.square.net.DynamicFields.Rendering.RenderMode
+@using soft.square.net.DynamicFields.Rendering.Starters
+@using RM = soft.square.net.DynamicFields.Rendering.Model
+@*
+  The field builder's Displays tab (docs/displays.md, "Editing"): the field's displays (add one, copy a starter display,
+  rename, delete), and for the one selected a device switcher, the outline of that device's tree, the property grid of
+  the selected node and a live preview with <FieldDisplay>, from sample values or a post's, in each device and language.
+  Changes stay in the browser until "Save draft" (checked by the API; its errors show on the nodes); "Publish" makes the
+  draft the next revision (permission dynamicfields.displays). Earlier revisions can be looked at and copied back.
+*@
+
+<div class="df-displays">
+  <aside class="df-displays-list mud-paper mud-elevation-1 mn-card" aria-label="@L["Displays of this field"]">
+    <h2 class="mud-typography mud-typography-subtitle1">@L["Displays"] <span class="mn-muted df-count">@_list.Count</span></h2>
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Templates that show this field's content: a card in a list, a teaser, the full page."]</p>
+    @if (_list.Count == 0 && !_loading)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["None yet: pages use the starter display of a key when there is one, else the starter layout."]</p>
+    }
+    <ul class="df-display-items">
+      @foreach (var item in _list)
+      {
+        var d = item;
+        var on = _editor?.Key == d.Key;
+        <li @key="d.Key">
+          <button type="button" class="df-display-item @(on ? "is-selected" : "")" aria-current="@(on ? "true" : null)" @onclick="() => OpenAsync(d.Key)">
+            <strong>@TitleOf(d.Title, d.Key)</strong>
+            <code>@d.Key</code>
+            <span class="df-display-meta">
+              @if (d.LatestRevision == 0) { <span class="mn-chip">@L["draft only"]</span> }
+              else { <span class="mn-chip">@L["revision {0}", d.LatestRevision]</span> }
+              @if (d.HasDraftChanges && d.LatestRevision > 0) { <span class="mn-chip">@L["draft to publish"]</span> }
+              @if (d.FitsLatestVersion == false) { <span class="mn-chip df-warn" title="@L["The newest field version has values this display doesn't fit: new content falls back to the starter layout until a revision fits it."]">@L["to fix"]</span> }
+            </span>
+          </button>
+        </li>
+      }
+      @if (_editor is { } open && _list.All(d => d.Key != open.Key))
+      {
+        <li><span class="df-display-item is-selected"><strong>@TitleOf(open.Title, open.Key)</strong> <code>@open.Key</code> <span class="mn-chip df-warn">@L["not saved"]</span></span></li>
+      }
+    </ul>
+
+    <details class="df-new-display" open="@_newOpen">
+      <summary @onclick="() => _newOpen = !_newOpen" @onclick:preventDefault>@L["＋ New display"]</summary>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="nd-key">@L["Key *"]</label>
+        <div class="mud-input-wrapper"><input id="nd-key" class="mud-input-slot" dir="ltr" maxlength="64" placeholder="card" list="nd-keys" @bind="_newKey" @bind:event="oninput" /></div>
+        <datalist id="nd-keys">@foreach (var k in (string[])["card", "teaser", "list-item", "full", "default"]) { <option value="@k"></option> }</datalist>
+        <div class="mud-input-helper-text">@L["Lowercase words joined by \"-\": card, list-item, full. Places and post kinds name it; it never changes."]</div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="nd-from">@L["Start from"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--select">
+          <select id="nd-from" class="mud-input-slot" @bind="_newFrom">
+            <option value="">@L["The field's starter layout"]</option>
+            @foreach (var s in Starters)
+            {
+              <option value="@($"{s.Field}|{s.Key}")">@L["Copy of the starter display {0}", $"{s.Key} ({s.Field})"]</option>
+            }
+          </select>
+        </div>
+        <div class="mud-input-helper-text">@L["A starter display is copied: the copy is this tenant's to change, and the starter never changes."]</div>
+      </div>
+      <div class="mn-row-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(_field is null || !IsKey(_newKey))" @onclick="NewDisplay">@L["Add"]</button>
+      </div>
+      @if (_newKey.Length > 0 && !IsKey(_newKey))
+      {
+        <p class="mud-input-helper-text mn-error" role="alert">@L["A display key is lowercase letters and digits, words joined by \"-\", not used by another display of this field."]</p>
+      }
+    </details>
+  </aside>
+
+  <div class="df-displays-main">
+    @if (_loading)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
+    }
+    else if (_field is null)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card">
+        <p class="mud-typography mud-typography-body2">@L["Publish the field first: displays are checked against its published versions."]</p>
+      </section>
+    }
+    else if (_editor is not { } ed)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card">
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["Choose a display, or add one: from the field's starter layout or as a copy of a starter display."]</p>
+      </section>
+    }
+    else
+    {
+      var readOnly = _revision > 0;
+      <section class="mud-paper mud-elevation-1 mn-card df-display-head">
+        <div class="df-display-title">
+          @foreach (var lang in Languages)
+          {
+            var l = lang;
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dt-{l}")">@(l == "ar" ? L["Title (Arabic)"] : L["Title (English)"])</label>
+              <div class="mud-input-wrapper"><input id="@($"dt-{l}")" class="mud-input-slot" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="120" disabled="@readOnly"
+                     value="@ed.Title.GetValueOrDefault(l)" @onchange="e => SetTitle(l, e.Value)" /></div>
+            </div>
+          }
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="dt-fits">@L["Fits field versions"]</label>
+            <div class="mud-input-wrapper"><input id="dt-fits" class="mud-input-slot" dir="ltr" maxlength="20" disabled="@readOnly" placeholder="@($"^{_field.Version}")"
+                   value="@ed.Fits" @onchange="e => SetFits(e.Value)" /></div>
+            <div class="mud-input-helper-text">@FitsText(ed.Fits)</div>
+          </div>
+        </div>
+        <div class="df-display-status">
+          <code>@ed.Key</code>
+          @if (_detail is { } det)
+          {
+            <span>· @(det.LatestRevision == 0 ? L["never published"] : L["published: revision {0}, fits {1}", det.LatestRevision, det.Revisions.LastOrDefault()?.Fits ?? "?"])</span>
+          }
+          else { <span>· @L["not saved yet"]</span> }
+          @if (Dirty) { <span class="mn-chip df-warn">@L["unsaved changes"]</span> }
+          else if (_detail is { HasDraftChanges: true, LatestRevision: > 0 }) { <span class="mn-chip">@L["draft to publish"]</span> }
+          @if (Summary?.FitsLatestVersion == false)
+          {
+            <span class="mn-chip df-warn">@L["doesn't fit field version {0}", _latestVersion]</span>
+          }
+        </div>
+        <div class="mn-actions df-display-actions">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || readOnly || (_detail is not null && !Dirty))" @onclick="SaveAsync">@L["Save draft"]</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || readOnly || (_detail is not null && !Dirty && !_detail.HasDraftChanges))"
+                  title="@L["Needs the dynamicfields.displays permission. A published revision applies everywhere at once."]" @onclick="PublishAsync">@(Dirty || _detail is null ? L["Save and publish"] : L["Publish revision {0}", (_detail?.LatestRevision ?? 0) + 1])</button>
+          @if (_detail is { Revisions.Count: > 0 } withRevisions)
+          {
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-revision-pick">
+              <select class="mud-input-slot" aria-label="@L["Revision"]" value="@_revision" @onchange="e => ShowRevisionAsync(int.TryParse(e.Value?.ToString(), out var n) ? n : 0)">
+                <option value="0">@L["Draft"]</option>
+                @foreach (var r in withRevisions.Revisions.OrderByDescending(r => r.Number))
+                {
+                  <option value="@r.Number">@L["Revision {0} · {1} · fits {2}", r.Number, When(r.PublishedAt), r.Fits]</option>
+                }
+              </select>
+            </div>
+          }
+          @if (readOnly)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="RestoreRevision">@L["Copy into the draft"]</button>
+          }
+          @if (_detail is not null && !readOnly)
+          {
+            @if (_confirmDelete)
+            {
+              <span class="df-confirm" role="alert">@L["Delete display {0} and its revisions?", ed.Key]
+                <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" disabled="@Busy" @onclick="DeleteAsync">@L["Delete"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirmDelete = false">@L["Cancel"]</button>
+              </span>
+            }
+            else
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _confirmDelete = true">@L["Delete"]</button>
+            }
+          }
+          else if (_detail is null)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="Discard">@L["Discard"]</button>
+          }
+        </div>
+        @if (readOnly)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["Revision {0}, as published. Copy it into the draft to change it.", _revision]</p>
+        }
+        @if (GeneralIssues.Count > 0)
+        {
+          <ul class="df-issues" role="alert" aria-label="@L["What the API found"]">
+            @foreach (var issue in GeneralIssues)
+            {
+              var i = issue;
+              <li class="@(i.Warning == true ? "df-issue--warning" : "df-issue--error")">
+                @if (DisplayEditor.DeviceOf(i.Path) is { } at && ed.NodeOf(at, i.Path) is { } target)
+                {
+                  <button type="button" class="df-link-button" @onclick="() => GoTo(at, target)">@DeviceLabel(at)</button>
+                }
+                @i.Message
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <div class="df-tabs df-devices" role="tablist" aria-label="@L["Device"]">
+        @foreach (var device in VisibleDevices)
+        {
+          var dv = device;
+          var own = ed.HasTree(dv);
+          var count = IssueCount(dv);
+          <button type="button" role="tab" aria-selected="@(_device == dv ? "true" : "false")" class="df-tab @(_device == dv ? "df-tab-on" : "")"
+                  title="@(own ? L["Has its own tree"] : L["Uses the {0} tree", DeviceLabel(ed.SourceOf(dv))])" @onclick="() => SwitchDevice(dv)">
+            @DeviceLabel(dv)
+            @if (dv != RM.Device.Default) { <span class="df-device-mark" aria-hidden="true">@(own ? "●" : "○")</span> }
+            @if (count > 0) { <span class="df-tree__badge df-tree__badge--error">@count</span> }
+          </button>
+        }
+      </div>
+      <div class="df-device-bar">
+        @if (_device == RM.Device.Default)
+        {
+          <span class="mn-muted">@L["Every device uses this tree unless it has its own."]</span>
+        }
+        else if (!ed.HasTree(_device))
+        {
+          <span class="mn-muted">@L["{0} has no tree of its own: it uses the {1} tree.", DeviceLabel(_device), DeviceLabel(ed.SourceOf(_device))]</span>
+          @if (!readOnly)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CopyDefault">@L["Copy the Default tree into this device"]</button>
+          }
+        }
+        else
+        {
+          <span class="mn-muted">@(_device == RM.Device.Amp ? L["AMP's own tree: only nodes that have an AMP component."] : L["{0} has its own tree; it replaces the fallback completely.", DeviceLabel(_device)])</span>
+          @if (!readOnly)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="RemoveDeviceTree">@L["Remove this device's tree"]</button>
+          }
+        }
+      </div>
+
+      <div class="df-display-dock">
+        <section class="df-dock-panel df-dock-outline" aria-label="@L["Outline"]">
+          <h3 class="df-dock-title">@L["Outline"]</h3>
+          @if (ed.HasTree(_device))
+          {
+            <DisplayOutline Editor="ed" Field="_field" Device="_device" ReadOnly="readOnly" Issues="NodeIssues(_device)"
+                            Selected="_selected" SelectedChanged="Select" Changed="Touched" />
+          }
+          else if (ed.Tree(ed.SourceOf(_device)) is not null)
+          {
+            <DisplayOutline Editor="ed" Field="_field" Device="ed.SourceOf(_device)" ReadOnly="true" Issues="NodeIssues(ed.SourceOf(_device))" Selected="_selected" SelectedChanged="Select" />
+          }
+        </section>
+
+        <section class="df-dock-panel df-dock-preview" aria-label="@L["Preview"]">
+          <div class="df-dock-title df-preview-bar">
+            <span>@L["Preview"] <span class="df-live" aria-hidden="true">@L["Live"]</span></span>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["Preview language"]" @bind="_language">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+            </div>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["Shown as"]" @bind="_mode">
+                <option value="@RenderMode.List">@L["In a list"]</option>
+                <option value="@RenderMode.Page">@L["As the page"]</option>
+              </select>
+            </div>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["Preview content"]" value="@(_post is null ? "sample" : "post")" @onchange="e => PreviewSource(e.Value)">
+                <option value="sample">@L["Sample content"]</option>
+                <option value="post">@(_post is null ? L["A post…"] : L["Post {0}", _postId])</option>
+              </select>
+            </div>
+          </div>
+          @if (_choosePost)
+          {
+            <div class="df-post-pick">
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input class="mud-input-slot" type="number" min="1" aria-label="@L["Post id"]" placeholder="@L["Post id"]" @bind="_postId" />
+              </div>
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(_postId is null || Busy)" @onclick="LoadPostAsync">@L["Show"]</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _choosePost = false">@L["Cancel"]</button>
+              <span class="mn-muted">@L["A post from the Content module (its own values, in its original language)."]</span>
+            </div>
+          }
+          @if (_postNote is not null) { <p class="mud-typography mud-typography-body2 mn-muted">@_postNote</p> }
+          <div class="df-preview-stage">
+            <div class="df-preview-frame df-preview-@(_device.ToString().ToLowerInvariant())" lang="@_language" dir="@(_language == "ar" ? "rtl" : "ltr")">
+              <FieldDisplay @key="PreviewKey" Content="PreviewRoot" Display="@ed.Key" Device="_device" Culture="@_language" Mode="_mode"
+                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" />
+            </div>
+          </div>
+        </section>
+
+        <section class="df-dock-panel df-dock-properties" aria-label="@L["Properties"]">
+          @{ var tree = ed.Tree(ed.SourceOf(_device)); }
+          <NodeProperties Node="_selected" Field="_field" ReadOnly="@(readOnly || !ed.HasTree(_device))" Changed="Touched"
+                          Path="@(_selected is null ? null : ed.PathOf(ed.SourceOf(_device), _selected))" Issues="_issues"
+                          IsRoot="@(tree is not null && ReferenceEquals(tree, _selected))" />
+        </section>
+      </div>
+    }
+  </div>
+</div>
+
+@code {
+  /// <summary>The field whose displays these are.</summary>
+  [Parameter, EditorRequired] public string FieldKey { get; set; } = "";
+
+  /// <summary>Its newest published version (0: never published: displays can't be saved yet).</summary>
+  [Parameter] public int LatestVersion { get; set; }
+
+  /// <summary>
+  /// The tenant's AMP setting (docs/displays.md, "SEO": AMP is optional per tenant, off for new tenants). When off, the
+  /// AMP tree is hidden, unless the display already has one (so it can be looked at and removed).
+  /// </summary>
+  [Parameter] public bool AmpEnabled { get; set; }
+
+  private static readonly string[] Languages = ["en", "ar"];
+
+  private bool _loading = true;
+  private string? _loadedFor;
+  private int _latestVersion;
+  private RM.RenderField? _field;
+  private IReadOnlyList<DisplaySummaryDto> _list = [];
+
+  private DisplayEditor? _editor;
+  private DisplayDetailDto? _detail;
+  private string? _savedSignature;
+  private int _revision; // 0: the draft; else a published revision shown read-only
+  private DisplayEditor? _draftWhileViewing;
+  private RM.Device _device = RM.Device.Default;
+  private DisplayNode? _selected;
+  private IReadOnlyList<DisplayIssue> _issues = [];
+  private bool _confirmDelete;
+
+  private bool _newOpen;
+  private string _newKey = "";
+  private string _newFrom = "";
+
+  private string _language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "ar" : "en";
+  private RenderMode _mode = RenderMode.List;
+  private int? _postId;
+  private bool _choosePost;
+  private RM.RenderContent? _post;
+  private string? _postNote;
+  private int _edits; // bumps the preview's key, so it renders the changed tree
+
+  private bool Dirty => _editor is not null && _revision == 0 && _editor.Signature() != _savedSignature;
+
+  private DisplaySummaryDto? Summary => _list.FirstOrDefault(d => d.Key == _editor?.Key);
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var key = $"{FieldKey}|{LatestVersion}";
+    if (_loadedFor == key) return;
+    _loadedFor = key;
+    _loading = true;
+    _latestVersion = LatestVersion;
+    await RunAsync(async () =>
+    {
+      _field = LatestVersion > 0 ? PreviewContent.Field((await Api.GetFieldVersionAsync(FieldKey, LatestVersion)).Field) : null;
+      _list = LatestVersion > 0 ? await Api.ListDisplaysAsync(FieldKey) : [];
+    }, toast: false);
+    _loading = false;
+    if (_editor is null && _list.Count > 0) await OpenAsync(_list[0].Key);
+  }
+
+  // ───────────── the list ─────────────
+
+  /// <summary>The starter displays to copy: this field's own first, then any other that fits the field.</summary>
+  private IEnumerable<StarterDisplay> Starters =>
+    _field is null ? [] : StarterDisplays.All
+      .Where(s => s.Field == _field.Key || Fits(s.Trees.Default, _field))
+      .OrderBy(s => s.Field == _field.Key ? 0 : 1).ThenBy(s => s.Field).ThenBy(s => s.Key);
+
+  /// <summary>Whether every value a tree binds is the field's, with an *as* its kind allows (the renderer's own rule).</summary>
+  public static bool Fits(RM.DisplayNode node, RM.RenderField field)
+  {
+    if (node.Property is { } key && node.Kind != "link")
+    {
+      if (field.Property(key) is not { } p) return false;
+      if (node.Kind == "value" && node.As is { } a && !NodeKindCatalog.AsFor(p.Kind).Contains(a)) return false;
+    }
+    return (node.Nodes ?? []).All(n => Fits(n, field));
+  }
+
+  private bool IsKey(string key) =>
+    System.Text.RegularExpressions.Regex.IsMatch(key.Trim(), "^[a-z0-9]+(-[a-z0-9]+)*$") && key.Trim().Length <= 64
+    && _list.All(d => d.Key != key.Trim()) && _editor?.Key != key.Trim();
+
+  private async Task NewDisplay()
+  {
+    if (_field is null || !IsKey(_newKey) || !await LeaveAsync()) return;
+    var key = _newKey.Trim();
+    var starter = Starters.FirstOrDefault(s => $"{s.Field}|{s.Key}" == _newFrom);
+    var title = starter?.Title ?? new Dictionary<string, string> { ["en"] = Humanize(key), ["ar"] = ArabicTitle(key) };
+    var trees = starter?.Trees ?? new RM.DisplayTrees(StarterDisplays.Layout(_field));
+    Open(DisplayEditor.From(key, title, trees), null);
+    _newKey = "";
+    _newOpen = false;
+  }
+
+  private async Task OpenAsync(string key)
+  {
+    if (_editor?.Key == key && _revision == 0) return;
+    if (!await LeaveAsync()) return;
+    await RunAsync(async () =>
+    {
+      var detail = await Api.GetDisplayAsync(FieldKey, key, null, true);
+      Open(DisplayEditor.From(detail), detail);
+    }, toast: false);
+  }
+
+  private void Open(DisplayEditor editor, DisplayDetailDto? detail)
+  {
+    _editor = editor;
+    _detail = detail;
+    _savedSignature = detail is null ? null : editor.Signature();
+    _revision = 0;
+    _draftWhileViewing = null;
+    _issues = detail?.Warnings ?? [];
+    _confirmDelete = false;
+    if (!VisibleDevices.Contains(_device)) _device = RM.Device.Default;
+    _selected = editor.Tree(editor.SourceOf(_device));
+    _mode = editor.Key == "full" ? RenderMode.Page : RenderMode.List;
+    _edits++;
+  }
+
+  /// <summary>Leaving a display with unsaved changes asks first (the browser's own confirm).</summary>
+  private async Task<bool> LeaveAsync()
+  {
+    if (!Dirty && (_detail is not null || _editor is null)) return true;
+    return await Js.InvokeAsync<bool>("confirm", new object?[] { L["Leave {0} without saving its changes?", _editor!.Key].Value });
+  }
+
+  [Inject] private Microsoft.JSInterop.IJSRuntime Js { get; set; } = default!;
+
+  private void Discard()
+  {
+    _editor = null;
+    _detail = null;
+    _selected = null;
+    _issues = [];
+  }
+
+  // ───────────── devices ─────────────
+
+  private IEnumerable<RM.Device> VisibleDevices =>
+    DisplayEditor.Devices.Where(d => d != RM.Device.Amp || AmpEnabled || _editor?.HasTree(RM.Device.Amp) == true);
+
+  private void SwitchDevice(RM.Device device)
+  {
+    _device = device;
+    var tree = _editor!.Tree(_editor.SourceOf(device));
+    _selected = _selected?.Id is { } id && _editor.Find(_editor.SourceOf(device), id) is { } same ? same : tree;
+  }
+
+  private void CopyDefault()
+  {
+    _selected = _editor!.CopyDefaultInto(_device);
+    Touched();
+  }
+
+  private void RemoveDeviceTree()
+  {
+    _editor!.RemoveTree(_device);
+    _selected = _editor.Tree(_editor.SourceOf(_device));
+    Touched();
+  }
+
+  private string DeviceLabel(RM.Device device) => L[device switch
+  {
+    RM.Device.Mobile => "Mobile",
+    RM.Device.Tablet => "Tablet",
+    RM.Device.Desktop => "Desktop",
+    RM.Device.Amp => "AMP",
+    _ => "Default"
+  }];
+
+  // ───────────── editing ─────────────
+
+  private void Select(DisplayNode? node) => _selected = node;
+
+  private void SetTitle(string language, object? value)
+  {
+    _editor!.Title[language] = value?.ToString() ?? "";
+    Touched();
+  }
+
+  private void SetFits(object? value)
+  {
+    _editor!.Fits = value?.ToString();
+    Touched();
+  }
+
+  private void PreviewSource(object? value)
+  {
+    if (value?.ToString() == "sample")
+    {
+      _post = null;
+      _postNote = null;
+      _choosePost = false;
+      _edits++;
+    }
+    else _choosePost = true;
+  }
+
+  private void Touched()
+  {
+    _edits++;
+    StateHasChanged();
+  }
+
+  private void GoTo(RM.Device device, DisplayNode node)
+  {
+    _device = device;
+    _selected = node;
+  }
+
+  /// <summary>The issues of one device's tree, by the node they are about.</summary>
+  private IReadOnlyDictionary<DisplayNode, IReadOnlyList<DisplayIssue>> NodeIssues(RM.Device device)
+  {
+    var result = new Dictionary<DisplayNode, IReadOnlyList<DisplayIssue>>(ReferenceEqualityComparer.Instance);
+    foreach (var issue in _issues)
+      if (DisplayEditor.DeviceOf(issue.Path) == device && _editor!.NodeOf(device, issue.Path) is { } node)
+        result[node] = [.. result.GetValueOrDefault(node) ?? [], issue];
+    return result;
+  }
+
+  private int IssueCount(RM.Device device) => _issues.Count(i => i.Warning != true && DisplayEditor.DeviceOf(i.Path) == device);
+
+  /// <summary>Every issue, listed above the editor (each leads to its node).</summary>
+  private IReadOnlyList<DisplayIssue> GeneralIssues => _issues;
+
+  // ───────────── saving and publishing ─────────────
+
+  private async Task<bool> SaveAsync()
+  {
+    if (_editor is not { } ed || _revision > 0) return false;
+    var draft = ed.ToDraft();
+    var version = _detail?.Version ?? 0;
+    var ok = await RunAsync(async () =>
+    {
+      var saved = await Api.SaveDisplayDraftAsync(FieldKey, ed.Key, new DraftSave { Version = version, Draft = draft });
+      AfterSave(saved);
+      await MudTail.ToastAsync(saved.Warnings.Count > 0 ? L["Draft of {0} saved, with {1} warnings.", ed.Key, saved.Warnings.Count] : L["Draft of {0} saved.", ed.Key],
+        saved.Warnings.Count > 0 ? "warning" : "success");
+    });
+    if (!ok) TakeIssues();
+    return ok;
+  }
+
+  private async Task PublishAsync()
+  {
+    if (_editor is not { } ed) return;
+    if ((Dirty || _detail is null) && !await SaveAsync()) return;
+    var detail = _detail!;
+    var ok = await RunAsync(async () =>
+    {
+      var published = await Api.PublishDisplayAsync(FieldKey, ed.Key, new PublishRequest { Version = detail.Version });
+      await MudTail.ToastAsync(L["{0} revision {1} published.", ed.Key, published.Revision], "success");
+      AfterSave(await Api.GetDisplayAsync(FieldKey, ed.Key, null, true));
+    });
+    if (!ok) TakeIssues();
+  }
+
+  /// <summary>After a save or publish: the API's draft (its ids and trimming) replaces the editor's, the selection kept by id.</summary>
+  private void AfterSave(DisplayDetailDto saved)
+  {
+    var selectedId = _selected?.Id;
+    _detail = saved;
+    _editor = DisplayEditor.From(saved);
+    _savedSignature = _editor.Signature();
+    _issues = saved.Warnings;
+    var source = _editor.SourceOf(_device);
+    _selected = _editor.Find(source, selectedId) ?? _editor.Tree(source);
+    _edits++;
+    _ = RefreshListAsync();
+  }
+
+  private async Task RefreshListAsync()
+  {
+    try { _list = await Api.ListDisplaysAsync(FieldKey); }
+    catch (Exception) { return; }
+    StateHasChanged();
+  }
+
+  /// <summary>A refused draft: the check's errors, each "{path}: {message}", go onto the nodes they name.</summary>
+  private void TakeIssues()
+  {
+    var issues = DisplayEditor.ParseIssues(Error?.Split(": ", 2) is [var status, var rest] && status.Length == 3 && status.All(char.IsDigit) ? rest : Error);
+    if (issues.Any(i => i.Path.StartsWith("/trees/", StringComparison.Ordinal)))
+    {
+      _issues = issues;
+      Error = null;
+    }
+  }
+
+  private async Task DeleteAsync()
+  {
+    if (_detail is not { } detail) return;
+    _confirmDelete = false;
+    await RunAsync(async () =>
+    {
+      await Api.DeleteDisplayAsync(FieldKey, detail.Key, detail.Version);
+      await MudTail.ToastAsync(L["Display {0} deleted.", detail.Key], "success");
+      Discard();
+      _list = await Api.ListDisplaysAsync(FieldKey);
+    });
+  }
+
+  // ───────────── revisions ─────────────
+
+  private async Task ShowRevisionAsync(int revision)
+  {
+    if (_editor is null || revision == _revision) return;
+    if (revision == 0)
+    {
+      _editor = _draftWhileViewing ?? _editor;
+      _draftWhileViewing = null;
+      _revision = 0;
+      _issues = _detail?.Warnings ?? [];
+      _selected = _editor.Tree(_editor.SourceOf(_device));
+      _edits++;
+      return;
+    }
+    var key = _editor.Key;
+    await RunAsync(async () =>
+    {
+      var shown = await Api.GetDisplayAsync(FieldKey, key, revision, null);
+      _draftWhileViewing ??= _editor;
+      _editor = DisplayEditor.From(shown);
+      _revision = revision;
+      _issues = [];
+      _selected = _editor.Tree(_editor.SourceOf(_device));
+      _edits++;
+    }, toast: false);
+  }
+
+  /// <summary>Copies the revision being looked at into the draft (saved with "Save draft").</summary>
+  private void RestoreRevision()
+  {
+    if (_editor is null || _revision == 0) return;
+    var revision = _editor;
+    _editor = new DisplayEditor(revision.Key, revision.Title, _draftWhileViewing?.Fits, revision.ToTrees());
+    _draftWhileViewing = null;
+    _revision = 0;
+    _selected = _editor.Tree(_editor.SourceOf(_device));
+    _edits++;
+  }
+
+  // ───────────── the preview ─────────────
+
+  private string PreviewKey => $"{_editor?.Key}|{_edits}|{_device}|{_language}|{_mode}|{_post?.NodeId}";
+
+  private RM.RenderContent PreviewRoot => _post ?? PreviewContent.Sample(_field!, _language);
+
+  private soft.square.net.DynamicFields.Rendering.Host.RenderSources PreviewSources => PreviewContent.SampleSources(_language);
+
+  private soft.square.net.DynamicFields.Rendering.Host.PageInfo PreviewPage => new()
+  {
+    AmpEnabled = true, // the AMP tab shows the AMP tree whatever the setting: that is what it edits
+    Now = DateTimeOffset.UtcNow,
+    Indexable = false,
+    SiteName = L["Preview"]
+  };
+
+  /// <summary>Loads a post from Content (GET /api/content/posts/{id}) and shows its content of this field.</summary>
+  private async Task LoadPostAsync()
+  {
+    if (_postId is not { } id || _field is null) return;
+    _postNote = null;
+    await RunAsync(async () =>
+    {
+      var http = HttpClients.CreateClient(soft.square.net.ModularBlazor.Abstractions.HttpClientNames.WebApi);
+      using var response = await http.GetAsync($"api/content/posts/{id}");
+      if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+      {
+        _postNote = L["Post {0} was not found (or the Content module isn't installed).", id];
+        return;
+      }
+      response.EnsureSuccessStatusCode();
+      var post = await response.Content.ReadFromJsonAsync<JsonElement>();
+      if (PreviewContent.FromPost(post, _field.Key) is not { } content)
+      {
+        _postNote = L["Post {0} has no content of {1}.", id, _field.Key];
+        return;
+      }
+      if (content.FieldVersion != _field.Version)
+        _postNote = L["Its content is of field version {0}; the preview shows it with version {1}.", content.FieldVersion, _field.Version];
+      _post = content with { FieldVersion = _field.Version };
+      _choosePost = false;
+      _edits++;
+    }, toast: false);
+  }
+
+  // ───────────── texts ─────────────
+
+  private string TitleOf(IDictionary<string, string>? title, string key) =>
+    DisplayEditor.TextIn(title, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) is { Length: > 0 } own ? own
+    : title?.Values.FirstOrDefault(v => v.Length > 0) ?? key;
+
+  private string FitsText(string? fits)
+  {
+    var text = string.IsNullOrWhiteSpace(fits) ? $"^{_latestVersion}" : fits.Trim();
+    return text.StartsWith('^') ? L["Version {0} and later, until a version changes a value it shows. Empty: from the newest version.", text[1..]]
+      : text.Contains('-') ? L["Versions {0}.", text]
+      : L["Version {0} only.", text];
+  }
+
+  private static string Humanize(string key) => key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..].Replace('-', ' ');
+
+  private static string ArabicTitle(string key) => key switch
+  {
+    "card" => "بطاقة",
+    "teaser" => "تشويقة",
+    "list-item" => "عنصر قائمة",
+    "full" => "كامل",
+    "default" => "افتراضي",
+    _ => key
+  };
+}

@@ -12,5 +12,6 @@
     <Project Path="tests/WebApi.Modules.DynamicFields.UnitTests/WebApi.Modules.DynamicFields.UnitTests.csproj" />
     <Project Path="tests/WebApi.Modules.DynamicFields.IntegrationTests/WebApi.Modules.DynamicFields.IntegrationTests.csproj" />
     <Project Path="tests/DynamicFields.Rendering.Tests/DynamicFields.Rendering.Tests.csproj" />
+    <Project Path="tests/Module.DynamicFields.Tests/Module.DynamicFields.Tests.csproj" />
   </Folder>
 </Solution>

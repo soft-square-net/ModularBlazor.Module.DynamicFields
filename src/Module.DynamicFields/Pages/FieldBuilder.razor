@@ -5,6 +5,7 @@
 @using System.Text.Json.Serialization
 @using soft.square.net.Module.DynamicFields.Builder
 @using soft.square.net.Module.DynamicFields.Dialogs
+@using soft.square.net.Module.DynamicFields.Displays
 @inherits DynamicFieldsPageBase
 @inject IModuleDialogs ModuleDialogs
 
@@ -12,7 +13,8 @@
   The field builder: a field's draft as a form. Pick a schema.org type and its suggested values are added; add more from
   the type's properties, style choices from the presets, and the fields it may contain. The preview beside it is the
   edit-content form exactly as authors will see it, with the schema.org data the values become. The draft's JSON stays
-  available as the "JSON" tab. Saving and publishing go through the same API as everything else.
+  available as the "JSON" tab. Saving and publishing go through the same API as everything else. The "Displays" tab
+  edits the field's displays: the templates that show its content (DisplaysTab).
 *@
 
 <PageHeader Title="@(IsNew ? L["New field"] : _detail?.Draft.Title ?? FieldKey)" />
@@ -67,14 +69,25 @@
   else
   {
     var type = TypeOf(_s.SchemaType);
+    <div class="df-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="@(_tab == Tab.Builder)" class="df-tab @(_tab == Tab.Builder ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Builder">@L["Builder"]</button>
+      <button type="button" role="tab" aria-selected="@JsonTab" class="df-tab @(JsonTab ? "df-tab-on" : "")" @onclick="OpenJson">@L["JSON"]</button>
+      @if (_detail is { } withDisplays)
+      {
+        <button type="button" role="tab" aria-selected="@(_tab == Tab.Displays)" class="df-tab @(_tab == Tab.Displays ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Displays"
+                title="@L["How the field's content is shown: cards, teasers, the full page"]">@L["Displays"]</button>
+      }
+    </div>
+    @if (_tab == Tab.Displays && _detail is { } fieldForDisplays)
+    {
+      <DisplaysTab FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" AmpEnabled="AmpEnabled" />
+    }
+    else
+    {
     <div class="df-builder">
       <div class="df-builder-main">
-        <div class="df-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected="@(!_jsonTab)" class="df-tab @(!_jsonTab ? "df-tab-on" : "")" @onclick="() => _jsonTab = false">@L["Builder"]</button>
-          <button type="button" role="tab" aria-selected="@_jsonTab" class="df-tab @(_jsonTab ? "df-tab-on" : "")" @onclick="OpenJson">@L["JSON"]</button>
-        </div>
 
-        @if (!_jsonTab)
+        @if (!JsonTab)
         {
           @* The sections at a glance: a count each, and a mark where something still needs attention; a click goes there. *@
           <nav class="df-rail" aria-label="@L["Sections"]">
@@ -91,7 +104,7 @@
           </nav>
         }
 
-        @if (_jsonTab)
+        @if (JsonTab)
         {
           <section class="mud-paper mud-elevation-1 mn-card">
             <p class="mud-typography mud-typography-body2 mn-muted">@L["The draft as the API stores it. Change it here and apply, or go back to the builder."]</p>
@@ -589,6 +602,7 @@
         </section>
       </aside>
     </div>
+    }
   }
 </div>
 
@@ -655,7 +669,19 @@
   private IReadOnlyList<FieldSummaryDto> _fields = [];
   private string? _savedSignature;
   private string _propertyFilter = "";
-  private bool _jsonTab;
+  private enum Tab { Builder, Json, Displays }
+
+  private Tab _tab;
+  private bool JsonTab => _tab == Tab.Json;
+
+  /// <summary>
+  /// The tenant's AMP setting, for the Displays tab's AMP tree (docs/displays.md: optional per tenant, off for new
+  /// tenants). Nothing serves it yet (Module.Seo / Site, SEO phase 3): off, so the AMP tab shows only for a display that
+  /// already has an AMP tree. ?amp=on turns it on for this page, to try AMP trees until the setting exists.
+  /// </summary>
+  [SupplyParameterFromQuery(Name = "amp")] public string? AmpQuery { get; set; }
+
+  private bool AmpEnabled => AmpQuery is "on" or "true" or "1";
   private string _jsonText = "";
   private string? _tried;
   private string? _translated;
@@ -670,7 +696,7 @@
   protected override async Task OnParametersSetAsync()
   {
     if (_s is not null && FieldKey is not null && FieldKey == _detail?.Key) return; // we just created it and moved here
-    _jsonTab = false;
+    if (_tab == Tab.Json) _tab = Tab.Builder;
     _tried = null;
     _translated = null;
     await RunAsync(async () =>
@@ -907,7 +933,7 @@
   private void OpenJson()
   {
     _jsonText = JsonSerializer.Serialize(_s!.ToDraft(), Json);
-    _jsonTab = true;
+    _tab = Tab.Json;
   }
 
   private void ApplyJson()
@@ -917,7 +943,7 @@
       var draft = JsonSerializer.Deserialize<FieldDraft>(_jsonText, Json);
       if (draft is null) return;
       _s = FieldBuilderState.From(_s!.Key, draft);
-      _jsonTab = false;
+      _tab = Tab.Builder;
       Error = null;
     }
     catch (JsonException ex)
