@@ -480,6 +480,9 @@ public sealed class DisplayView : ComponentBase
                     : at.ToString(dateOnly ? "D" : "f", culture);
             }
             else text = raw;
+            // ICU versions differ in the space before AM/PM (U+202F on newer ones): one plain space everywhere, so the same
+            // post renders the same on every server (cached HTML, golden files).
+            text = text.Replace(' ', ' ').Replace(' ', ' ');
             b.OpenElement(_seq++, "time");
             b.AddAttribute(_seq++, "datetime", raw);
             Common(node, NodeKinds.Value, attributes);
