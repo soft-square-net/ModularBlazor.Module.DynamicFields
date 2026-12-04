@@ -124,6 +124,37 @@ public sealed class RendererTests
         }
     }
 
+    /// <summary>Every starter format is a page: one h1, the lead image, the byline and the date, for every post kind.</summary>
+    [Fact]
+    public void Every_starter_format_renders_as_a_page_with_its_roles()
+    {
+        var catalog = TestData.Catalog();
+        foreach (var post in StarterDisplays.Posts)
+        {
+            var content = TestData.News("en") with { Field = post };
+            foreach (var format in StarterFormats.All)
+            {
+                var page = Page(content, catalog, format.Key);
+                page.Report.Display.ShouldBe(format.Key, $"{post} {format.Key}");
+                page.Report.StarterDisplay.ShouldBeTrue($"{post} {format.Key}");
+                SeoFacts.HeadingLevels(page.Html).Count(l => l == 1).ShouldBe(1, $"{post} {format.Key}");
+                page.Html.ShouldContain("fetchpriority=\"high\"", Case.Sensitive, $"{post} {format.Key}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Format_keys_are_full_and_full_dash()
+    {
+        StarterFormats.All.Select(f => f.Key).ShouldBe(["full", "full-visual", "full-skim", "full-long-read", "full-listen"]);
+        StarterFormats.All.ShouldAllBe(f => f.Title.ContainsKey("ar") && f.Description.ContainsKey("ar"));
+        StarterFormats.IsFormat("full").ShouldBeTrue();
+        StarterFormats.IsFormat("full-visual").ShouldBeTrue();
+        StarterFormats.IsFormat("full-").ShouldBeFalse();
+        StarterFormats.IsFormat("card").ShouldBeFalse();
+        StarterFormats.IsFormat("fully").ShouldBeFalse();
+    }
+
     [Fact]
     public void Without_a_display_the_starter_layout_shows_the_values_in_order()
     {
@@ -324,7 +355,7 @@ public sealed class RendererTests
                 new Core.DisplayAggregate.DisplayDraft(display.Title, trees), [snapshot], publishing: true);
             check.Issues.ShouldBeEmpty($"{display.Field} {display.Key}: {string.Join("; ", check.Issues)}");
         }
-        StarterDisplays.All.Count.ShouldBe(8 * 4 + 8 + 4);
+        StarterDisplays.All.Count.ShouldBe(8 * (4 + 4) + 8 + 4 + 2);
     }
 
     [Fact]

@@ -130,6 +130,8 @@ public static class StarterDisplays
         var full = L(Rendering.NodeKinds.Stack, "page", new { spacing = "md" }, [.. head, .. main]);
         yield return new(post, "full", T("Full", "كاملة"), new DisplayTrees(full));
 
+        foreach (var format in FormatDisplays(post, head, main)) yield return format;
+
         var card = L(Rendering.NodeKinds.Link, "card", null,
             L(Rendering.NodeKinds.Stack, "card-body", new { spacing = "sm" },
                 V("image", "image", "image", new { aspect = "16:9" }),
@@ -152,6 +154,61 @@ public static class StarterDisplays
                 V("title", "headline", "heading", tokens: new { size = "sm" }),
                 V("published", "datePublished", "date", new { format = "relative" }, new { size = "sm", tone = "muted" })));
         yield return new(post, "list-item", T("List item", "عنصر قائمة"), new DisplayTrees(item));
+    }
+
+    /// <summary>
+    /// The starter formats of a post kind (<see cref="StarterFormats"/>): the same values as <c>full</c>, arranged for a
+    /// way of reading. Text keeps the post's order; only emphasis, the place of the head and media, and the body's
+    /// media order change, so every format is the same page for search engines.
+    /// </summary>
+    private static IEnumerable<StarterDisplay> FormatDisplays(string post, IReadOnlyList<DisplayNode> head, IReadOnlyList<DisplayNode> main)
+    {
+        DisplayNode Body(string bodyDisplay) => Children("body", new Dictionary<string, string> { ["block.body"] = bodyDisplay }, "default");
+        IEnumerable<DisplayNode> Main(Func<DisplayNode, DisplayNode?> map) => main.Select(map).OfType<DisplayNode>();
+
+        // Visual: the lead image first and edge to edge, then the head; inside the body, galleries, videos and images first.
+        var visualLead = V("lead", "image", "image", new { aspect = "16:9" }, new { width = "full" });
+        var visual = L(Rendering.NodeKinds.Stack, "page", new { spacing = "md" },
+        [
+            visualLead, .. head,
+            .. Main(n => n.Id switch { "lead" => null, "body" => Body(StarterFormats.VisualBody), _ => n })
+        ]);
+        yield return new(post, StarterFormats.Visual, StarterFormats.Find(StarterFormats.Visual)!.Title, new DisplayTrees(visual));
+
+        // Skim: the summary large and the keywords next to it, a smaller lead image, then the body.
+        var skimHead = head.Select(n => n.Id == "summary"
+            ? V("summary", "description", "text", tokens: new { size = "xl" })
+            : n).ToList();
+        skimHead.Add(V("keywords", "keywords", "chips", ifHas: "keywords"));
+        var skim = L(Rendering.NodeKinds.Stack, "page", new { spacing = "sm" },
+        [
+            .. skimHead,
+            .. Main(n => n.Id switch
+            {
+                "lead" => V("lead", "image", "image", new { aspect = "4:3" }, new { width = "content" }),
+                "keywords" => null,
+                _ => n
+            })
+        ]);
+        yield return new(post, StarterFormats.Skim, StarterFormats.Find(StarterFormats.Skim)!.Title, new DisplayTrees(skim));
+
+        // Long read: one reading column, a large title, the lead image wide, more air between the body's parts.
+        var longHead = head.Select(n => n.Id == "title" ? V("title", "headline", "heading", tokens: new { size = "xl" }) : n);
+        var longRead = L(Rendering.NodeKinds.Stack, "page", new { spacing = "lg", width = "content" },
+        [
+            .. longHead,
+            .. Main(n => n.Id == "lead" ? V("lead", "image", "image", new { aspect = "16:9" }, new { width = "wide" }) : n)
+        ]);
+        yield return new(post, StarterFormats.LongRead, StarterFormats.Find(StarterFormats.LongRead)!.Title, new DisplayTrees(longRead));
+
+        // Listen: the head, the body with its audio first, then a square lead image.
+        var listen = L(Rendering.NodeKinds.Stack, "page", new { spacing = "md" },
+        [
+            .. head,
+            .. Main(n => n.Id switch { "lead" => null, "body" => Body(StarterFormats.ListenBody), _ => n }),
+            V("lead", "image", "image", new { aspect = "1:1" }, new { width = "half" })
+        ]);
+        yield return new(post, StarterFormats.Listen, StarterFormats.Find(StarterFormats.Listen)!.Title, new DisplayTrees(listen));
     }
 
     private static IEnumerable<StarterDisplay> BlockDisplays()
@@ -191,5 +248,17 @@ public static class StarterDisplays
             yield return new("block.body", key, title, new(L(Rendering.NodeKinds.Stack, "body", new { spacing = "md" },
                 Children("contents", @default: "default"))));
         }
+
+        // The bodies of the Visual and Listen formats: the same contents, media (or audio) first.
+        yield return new("block.body", StarterFormats.VisualBody, T("Media first", "الوسائط أولًا"), new(L(Rendering.NodeKinds.Stack, "body", new { spacing = "md" },
+            First("contents", "block.gallery", "block.video", "block.image"))));
+        yield return new("block.body", StarterFormats.ListenBody, T("Audio first", "الصوت أولًا"), new(L(Rendering.NodeKinds.Stack, "body", new { spacing = "md" },
+            First("contents", "block.audio"))));
     }
+
+    private static DisplayNode First(string id, params string[] fields) => new()
+    {
+        Kind = Rendering.NodeKinds.Children, Id = id, Default = "default", First = fields
+    };
+
 }
