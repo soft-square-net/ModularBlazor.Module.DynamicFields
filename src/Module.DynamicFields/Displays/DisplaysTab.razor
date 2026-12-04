@@ -314,8 +314,8 @@
   /// <summary>
   /// The tenant's AMP setting (docs/displays.md, "SEO": AMP is optional per tenant, off for new tenants). Null (the
   /// default): asked of Module.Seo (its site settings) as the tab opens, offered when Module.Seo can't say. Off: the
-  /// device switcher has no AMP tree and the AMP tree blocks neither saving nor publishing; a display's AMP tree stays
-  /// stored as it is (<see cref="AmpTrees"/>).
+  /// device switcher has no AMP tree and its issues are not shown; the API reads the same setting and lets the AMP tree
+  /// block neither saving nor publishing. A display's AMP tree stays stored as it is (<see cref="AmpTrees"/>).
   /// </summary>
   [Parameter] public bool? AmpEnabled { get; set; }
 
@@ -612,8 +612,8 @@
     var version = _detail?.Version ?? 0;
     var ok = await RunAsync(async () =>
     {
-      // The AMP tree is in the draft whatever the setting (kept as it is); with AMP off it blocks nothing.
-      var saved = await Api.SaveDisplayDraftAsync(FieldKey, ed.Key, new DraftSave { Version = version, Draft = draft }, AmpTrees.Request(_ampOffered));
+      // The AMP tree is in the draft whatever the setting (kept as it is); with AMP off the API lets it block nothing.
+      var saved = await Api.SaveDisplayDraftAsync(FieldKey, ed.Key, new DraftSave { Version = version, Draft = draft });
       AfterSave(saved);
       var warnings = ShownIssues.Count;
       await MudTail.ToastAsync(warnings > 0 ? L["Draft of {0} saved, with {1} warnings.", ed.Key, warnings] : L["Draft of {0} saved.", ed.Key],
@@ -630,7 +630,7 @@
     var detail = _detail!;
     var ok = await RunAsync(async () =>
     {
-      var published = await Api.PublishDisplayAsync(FieldKey, ed.Key, new PublishRequest { Version = detail.Version }, AmpTrees.Request(_ampOffered));
+      var published = await Api.PublishDisplayAsync(FieldKey, ed.Key, new PublishRequest { Version = detail.Version });
       await MudTail.ToastAsync(L["{0} revision {1} published.", ed.Key, published.Revision], "success");
       AfterSave(await Api.GetDisplayAsync(FieldKey, ed.Key, null, true));
     });

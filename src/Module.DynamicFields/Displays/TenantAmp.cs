@@ -48,9 +48,9 @@ public sealed class HttpTenantAmp(HttpClient http, string? tenant = null) : ITen
 
 /// <summary>
 /// What the Displays tab does with the tenant's AMP setting. Offered (on, or Module.Seo can't say): every device tree, as
-/// before. Off: the device switcher has no AMP, the AMP tree's problems are not shown, and saving and publishing tell the
-/// API (<c>?amp=false</c>) so they don't block on the AMP tree. The AMP tree itself stays in the draft, sent and stored as
-/// it is.
+/// before. Off: the device switcher has no AMP and the AMP tree's problems are not shown (the API reads the same setting
+/// and reports them as warnings, so they block neither saving nor publishing). The AMP tree itself stays in the draft,
+/// sent and stored as it is.
 /// </summary>
 public static class AmpTrees
 {
@@ -68,7 +68,4 @@ public static class AmpTrees
     /// <summary>The issues to show: without the AMP tree's while it is not offered.</summary>
     public static IReadOnlyList<DisplayIssue> Shown(IReadOnlyList<DisplayIssue> issues, bool offered) =>
         offered ? issues : [.. issues.Where(i => DisplayEditor.DeviceOf(i.Path) != RM.Device.Amp)];
-
-    /// <summary>The <c>amp</c> to send with a save or publish: false while not offered, else nothing (the API's default).</summary>
-    public static bool? Request(bool offered) => offered ? null : false;
 }

@@ -526,13 +526,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "amp",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -581,13 +574,6 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "amp",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
             }
           }
         ],

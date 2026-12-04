@@ -20,12 +20,14 @@ public class DisplayHandlers
     private readonly IIntegrationEvents _outbox = Substitute.For<IIntegrationEvents>();
     private readonly TestClock _clock = new();
     private readonly TestTenant _tenant = new("acme");
+    private readonly ISeoAmpSource _seo = Substitute.For<ISeoAmpSource>();
     private readonly DisplayCache _cache;
     private readonly FieldDefinition _image;
 
     public DisplayHandlers()
     {
         _access.UserId.Returns("designer-1");
+        _seo.ReadAsync(Arg.Any<CancellationToken>()).Returns(SeoAmp.Absent); // without Module.Seo every tree is checked
         _cache = new DisplayCache(100, TimeSpan.FromMinutes(5), _clock);
         _image = FieldDefinition.Create("block.image", Image(), "author-1", Now);
         _image.Publish(new Dictionary<string, int>(), "author-1", Now);
@@ -33,8 +35,10 @@ public class DisplayHandlers
         _fields.ListAsync(Arg.Any<FieldsByKeysSpec>(), Ct).Returns([_image]);
     }
 
-    private SaveDisplayDraftHandler Save => new(_fields, _displays, _access, _clock);
-    private PublishDisplayHandler PublishHandler => new(_fields, _displays, _access, _clock, new DisplayEvents(_outbox), _cache, _tenant);
+    /// <summary>The tenant's AMP setting, read afresh for each handler (no answer kept between them).</summary>
+    private TenantAmp Amp => new(_seo, new TenantAmpCache(), _clock, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+    private SaveDisplayDraftHandler Save => new(_fields, _displays, _access, _clock, Amp, _tenant);
+    private PublishDisplayHandler PublishHandler => new(_fields, _displays, _access, _clock, new DisplayEvents(_outbox), _cache, _tenant, Amp);
     private ResolveDisplaysHandler Resolve => new(_fields, _readDisplays, _cache, _tenant, _access);
 
     private FieldDisplay Published(DisplayDraft draft)
@@ -96,26 +100,57 @@ public class DisplayHandlers
         await _displays.Received(1).UpdateAsync(display, Ct);
     }
 
+    /// <summary>An image card whose AMP tree names a value the field doesn't have.</summary>
+    private static DisplayDraft BrokenAmp() => ImageCard() with
+    {
+        Trees = ImageCard().Trees with { Amp = NodeOf("""{ "kind": "value", "id": "image", "property": "nope", "as": "image" }""") }
+    };
+
+    private FieldDisplay SavedWithBrokenAmp()
+    {
+        var display = FieldDisplay.Create(DisplayRules.Check("block.image", "card", BrokenAmp(), [_image.GetVersion(1)!.Snapshot], amp: false), "designer-1", Now);
+        _displays.FirstOrDefaultAsync(Arg.Any<DisplayByKeySpec>(), Ct).Returns(display);
+        return display;
+    }
+
+    [Fact]
+    public async Task WithTheTenantsAmpOnTheAmpTreeBlocksSavingAndPublishing()
+    {
+        _seo.ReadAsync(Arg.Any<CancellationToken>()).Returns(SeoAmp.Of(true));
+
+        var saved = await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, BrokenAmp()), Ct);
+        saved.Status.ShouldBe(ResultStatus.Invalid);
+        saved.ValidationErrors.Select(e => e.Identifier).ShouldBe(["/trees/amp/property"]);
+
+        var display = SavedWithBrokenAmp();
+        (await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
     [Fact]
     public async Task WithTheTenantsAmpOffTheAmpTreeBlocksNeitherSavingNorPublishing()
     {
-        var draft = ImageCard() with
-        {
-            Trees = ImageCard().Trees with { Amp = NodeOf("""{ "kind": "value", "id": "image", "property": "nope", "as": "image" }""") }
-        };
+        _seo.ReadAsync(Arg.Any<CancellationToken>()).Returns(SeoAmp.Of(false));
 
-        (await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, draft), Ct)).Status.ShouldBe(ResultStatus.Invalid);
-        var saved = await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, draft, Amp: false), Ct);
-        saved.IsSuccess.ShouldBeTrue();
-        saved.Value.Warnings.ShouldContain(w => w.Path == "/trees/amp/property");
+        var saved = await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, BrokenAmp()), Ct);
+        saved.IsSuccess.ShouldBeTrue(string.Join("; ", saved.ValidationErrors.Select(e => e.ErrorMessage)));
+        saved.Value.Warnings.ShouldContain(w => w.Path == "/trees/amp/property" && w.Message.EndsWith(DisplayRules.AmpOffNote));
 
-        var display = FieldDisplay.Create(DisplayRules.Check("block.image", "card", draft, [_image.GetVersion(1)!.Snapshot], amp: false), "designer-1", Now);
-        _displays.FirstOrDefaultAsync(Arg.Any<DisplayByKeySpec>(), Ct).Returns(display);
-        (await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version), Ct)).Status.ShouldBe(ResultStatus.Invalid);
-
-        var published = await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version, Amp: false), Ct);
+        var display = SavedWithBrokenAmp();
+        var published = await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version), Ct);
         published.IsSuccess.ShouldBeTrue(string.Join("; ", published.ValidationErrors.Select(e => e.ErrorMessage)));
         display.GetRevision(1)!.Snapshot.Trees.Amp!.Property.ShouldBe("nope"); // stored as it was
+    }
+
+    [Theory]
+    [InlineData(SeoAmpState.Absent)] // Module.Seo not installed for the tenant
+    [InlineData(SeoAmpState.Failed)] // installed but not answering, and never answered before
+    public async Task WithoutAnAnswerFromModuleSeoTheAmpTreeIsCheckedAsBefore(SeoAmpState state)
+    {
+        _seo.ReadAsync(Arg.Any<CancellationToken>()).Returns(new SeoAmp(state, Amp: false));
+
+        (await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, BrokenAmp()), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        var display = SavedWithBrokenAmp();
+        (await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version), Ct)).Status.ShouldBe(ResultStatus.Invalid);
     }
 
     [Fact]

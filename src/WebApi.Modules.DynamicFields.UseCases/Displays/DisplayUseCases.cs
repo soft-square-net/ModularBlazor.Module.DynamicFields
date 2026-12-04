@@ -64,13 +64,13 @@ public sealed class GetDisplayHandler(IReadRepository<FieldDisplay> displays) : 
 /// <summary>
 /// Save a display's draft, creating the display when the field has none by that key (<paramref name="Version"/> 0). The
 /// draft is checked against the field versions it fits: errors refuse it; warnings come back with the saved draft.
-/// <paramref name="Version"/> is the version the caller read. <paramref name="Amp"/> false: the tenant's AMP is off, so the
-/// AMP tree's problems are warnings (<see cref="DisplayRules.Check"/>).
+/// <paramref name="Version"/> is the version the caller read. While the tenant's AMP is off (Module.Seo's setting,
+/// <see cref="TenantAmp"/>), the AMP tree's problems are warnings.
 /// </summary>
-public sealed record SaveDisplayDraftCommand(string Field, string Key, int Version, DisplayDraft Draft, bool Amp = true) : ICommand<Result<DisplayDetailDto>>;
+public sealed record SaveDisplayDraftCommand(string Field, string Key, int Version, DisplayDraft Draft) : ICommand<Result<DisplayDetailDto>>;
 
 public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fields, IRepository<FieldDisplay> displays, IAccessScopes access,
-    TimeProvider clock) : ICommandHandler<SaveDisplayDraftCommand, Result<DisplayDetailDto>>
+    TimeProvider clock, TenantAmp amp, ITenantContext tenant) : ICommandHandler<SaveDisplayDraftCommand, Result<DisplayDetailDto>>
 {
     public async ValueTask<Result<DisplayDetailDto>> Handle(SaveDisplayDraftCommand command, CancellationToken ct)
     {
@@ -88,7 +88,8 @@ public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fie
         if (display is null && await displays.CountAsync(new DisplayCountSpec(command.Field), ct) >= DisplayRules.MaxDisplaysPerField)
             return Result<DisplayDetailDto>.Conflict($"Field '{command.Field}' has {DisplayRules.MaxDisplaysPerField} displays, the most it can have.");
 
-        var check = DisplayRules.Check(command.Field, command.Key, command.Draft, versions, amp: command.Amp);
+        var check = DisplayRules.Check(command.Field, command.Key, command.Draft, versions,
+            amp: await amp.OnAsync(tenant.TenantId, ct));
         if (check.HasErrors) return DisplayResults.Invalid<DisplayDetailDto>(check);
 
         var now = clock.GetUtcNow();
@@ -111,12 +112,12 @@ public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fie
 /// <summary>
 /// Publish a display's draft as its next revision, after checking every tree against each field version in its range.
 /// Raises <c>dynamicfields.display-published.v1</c>. <paramref name="Version"/> is the version the caller read.
-/// <paramref name="Amp"/> false: the tenant's AMP is off, so the AMP tree's problems don't block publishing.
+/// While the tenant's AMP is off (Module.Seo's setting, <see cref="TenantAmp"/>), the AMP tree's problems don't block it.
 /// </summary>
-public sealed record PublishDisplayCommand(string Field, string Key, int Version, bool Amp = true) : ICommand<Result<DisplayDetailDto>>;
+public sealed record PublishDisplayCommand(string Field, string Key, int Version) : ICommand<Result<DisplayDetailDto>>;
 
 public sealed class PublishDisplayHandler(IReadRepository<FieldDefinition> fields, IRepository<FieldDisplay> displays, IAccessScopes access,
-    TimeProvider clock, DisplayEvents events, DisplayCache cache, ITenantContext tenant) : ICommandHandler<PublishDisplayCommand, Result<DisplayDetailDto>>
+    TimeProvider clock, DisplayEvents events, DisplayCache cache, ITenantContext tenant, TenantAmp amp) : ICommandHandler<PublishDisplayCommand, Result<DisplayDetailDto>>
 {
     public async ValueTask<Result<DisplayDetailDto>> Handle(PublishDisplayCommand command, CancellationToken ct)
     {
@@ -129,7 +130,8 @@ public sealed class PublishDisplayHandler(IReadRepository<FieldDefinition> field
             return Result<DisplayDetailDto>.Conflict($"Display '{command.Key}' of '{command.Field}' has no changes since revision {display.LatestRevision}.");
 
         var versions = await FieldVersions.OfAsync(fields, command.Field, ct) ?? [];
-        var check = DisplayRules.Check(command.Field, command.Key, display.Draft, versions, publishing: true, amp: command.Amp);
+        var check = DisplayRules.Check(command.Field, command.Key, display.Draft, versions, publishing: true,
+            amp: await amp.OnAsync(tenant.TenantId, ct));
         if (check.HasErrors) return DisplayResults.Invalid<DisplayDetailDto>(check);
 
         var now = clock.GetUtcNow();

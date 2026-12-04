@@ -58,7 +58,6 @@ public class AmpTreesTests
         call.Headers.GetValues("X-Tenant").ShouldBe(["acme"]);
         AmpTrees.Devices(offered).ShouldBe(DisplayEditor.Devices);
         AmpTrees.Shown(Issues, offered).ShouldBe(Issues);
-        AmpTrees.Request(offered).ShouldBeNull(); // the API checks every tree, as before
     }
 
     [Fact]
@@ -71,7 +70,6 @@ public class AmpTreesTests
         offered.ShouldBeFalse();
         AmpTrees.Devices(offered).ShouldBe([RM.Device.Default, RM.Device.Mobile, RM.Device.Tablet, RM.Device.Desktop]);
         AmpTrees.Shown(Issues, offered).Select(i => i.Message).ShouldBe(["default", "title"]);
-        AmpTrees.Request(offered).ShouldBe(false); // ?amp=false: the AMP tree's problems are warnings
     }
 
     [Fact]
