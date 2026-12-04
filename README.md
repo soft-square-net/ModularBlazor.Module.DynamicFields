@@ -211,9 +211,9 @@ a **property grid** for the selected node (*as*, options, tokens, condition) and
 in each device and language. "Save draft" sends it to the API, whose check errors show on the nodes they name;
 "Publish" needs `dynamicfields.displays`. Earlier revisions can be looked at and copied back into the draft.
 "When the tenant has it" is Module.Seo's AMP setting (`GET /api/seo/site/settings.json`, read in the browser as
-ContentDesigner's studio reads it). With AMP off, the switcher has no AMP tree, and "Save draft" and "Publish" send
-`?amp=false`, so problems in the AMP tree become warnings instead of blocking. A display's AMP tree stays stored as it
-is. When Module.Seo isn't installed or can't be reached, the AMP tree is offered as before.
+ContentDesigner's studio reads it). With AMP off, the switcher has no AMP tree. The API reads the same setting when it
+saves or publishes, and problems in the AMP tree become warnings instead of blocking. A display's AMP tree stays stored
+as it is. When Module.Seo isn't installed or can't be reached, the AMP tree is offered and checked as before.
 
 ### The edit dialog
 
@@ -382,6 +382,11 @@ carry (title, lead image, byline, date) in every tree: a warning in a draft, an 
 `DynamicFields:DisplayCacheSeconds`, default 300); publishing or deleting drops the field at once on that instance. A
 revision serves a field version above the ones it was checked against only while its trees still fit that version.
 Draft resolves (`displays=draft`) never touch that cache.
+
+Saving and publishing a display ask Module.Seo for the tenant's AMP setting (`{DynamicFields:ApiBaseUrl}/api/seo/site/settings.json`
+through the gateway, default `http://localhost:5080`; empty: not asked). The answer is kept for 60 seconds per tenant.
+With AMP off, the AMP tree's problems are warnings. A 404 (Module.Seo not installed) or no answer yet counts as on. When
+Module.Seo stops answering, its last answer holds.
 
 The starter library has the body's containers, `block.body` and `block.section` (both hold the blocks and sections; a
 field may name itself as a child, pinned to its own version), and every starter post has the `seo` values Module.Seo

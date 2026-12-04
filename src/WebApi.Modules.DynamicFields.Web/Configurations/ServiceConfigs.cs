@@ -29,6 +29,11 @@ public static class ServiceConfigs
                 sp.GetService<TimeProvider>() ?? TimeProvider.System);
         });
         services.AddScoped<DisplayEvents>(); // dynamicfields.display-published.v1, into the outbox
+        // The tenant's AMP setting (Module.Seo's site settings, through the gateway), kept per tenant for every request.
+        services.AddHttpClient(GatewaySeoAmp.ClientName, client => client.Timeout = TimeSpan.FromSeconds(5));
+        services.AddScoped<ISeoAmpSource, GatewaySeoAmp>();
+        services.AddSingleton<TenantAmpCache>();
+        services.AddScoped<TenantAmp>();
 
         services.AddMediatorSourceGen();
         return services;

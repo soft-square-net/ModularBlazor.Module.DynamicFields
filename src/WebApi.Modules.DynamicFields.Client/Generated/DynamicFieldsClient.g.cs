@@ -109,7 +109,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<DisplayDetailDto> SaveDisplayDraftAsync(string key, string display, DraftSave body, bool? amp = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<DisplayDetailDto> SaveDisplayDraftAsync(string key, string display, DraftSave body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -117,7 +117,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<DisplayDetailDto> PublishDisplayAsync(string key, string display, PublishRequest body, bool? amp = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<DisplayDetailDto> PublishDisplayAsync(string key, string display, PublishRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -1085,7 +1085,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<DisplayDetailDto> SaveDisplayDraftAsync(string key, string display, DraftSave body, bool? amp = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<DisplayDetailDto> SaveDisplayDraftAsync(string key, string display, DraftSave body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (key == null)
                 throw new System.ArgumentNullException("key");
@@ -1117,12 +1117,6 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
                     urlBuilder_.Append("/displays/");
                     urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(display, System.Globalization.CultureInfo.InvariantCulture)));
                     urlBuilder_.Append("/draft");
-                    urlBuilder_.Append('?');
-                    if (amp != null)
-                    {
-                        urlBuilder_.Append(System.Uri.EscapeDataString("amp")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(amp, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
-                    }
-                    urlBuilder_.Length--;
 
                     PrepareRequest(client_, request_, urlBuilder_);
 
@@ -1182,7 +1176,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<DisplayDetailDto> PublishDisplayAsync(string key, string display, PublishRequest body, bool? amp = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<DisplayDetailDto> PublishDisplayAsync(string key, string display, PublishRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (key == null)
                 throw new System.ArgumentNullException("key");
@@ -1214,12 +1208,6 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
                     urlBuilder_.Append("/displays/");
                     urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(display, System.Globalization.CultureInfo.InvariantCulture)));
                     urlBuilder_.Append("/publish");
-                    urlBuilder_.Append('?');
-                    if (amp != null)
-                    {
-                        urlBuilder_.Append(System.Uri.EscapeDataString("amp")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(amp, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
-                    }
-                    urlBuilder_.Length--;
 
                     PrepareRequest(client_, request_, urlBuilder_);
 

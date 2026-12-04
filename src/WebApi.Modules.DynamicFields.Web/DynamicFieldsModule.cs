@@ -27,7 +27,9 @@ public sealed class DynamicFieldsModule : IRuntimeModule
             ["DynamicFields:MaxIndexedNames"] = "200",
             // Fields whose resolved displays POST /displays/resolve keeps (all tenants; 0: none), and for how long.
             ["DynamicFields:DisplayCacheSize"] = "2000",
-            ["DynamicFields:DisplayCacheSeconds"] = "300"
+            ["DynamicFields:DisplayCacheSeconds"] = "300",
+            // The gateway, where Module.Seo's AMP setting is read (AMP off: display AMP trees block nothing; empty: not asked).
+            ["DynamicFields:ApiBaseUrl"] = "http://localhost:5080"
         },
         Permissions = DynamicFieldsPermissions.All
     };
