@@ -105,6 +105,42 @@ public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fie
     }
 }
 
+// ---- POST /fields/{key}/displays/{display}/check ----
+
+/// <summary>
+/// What a dry-run check found: whether the draft would be accepted (<see cref="Valid"/>: no errors), whether it was
+/// checked as for publishing (then the page roles of a <c>full</c> or <c>full-…</c> display are errors), the field
+/// versions it fits, the newest version it was checked against, the errors and warnings (each with its JSON Pointer),
+/// and the draft as it would be saved (trimmed, every node with an id).
+/// </summary>
+public sealed record DisplayCheckDto(bool Valid, bool Publishing, string Fits, int CheckedThrough,
+    IReadOnlyList<DisplayIssue> Errors, IReadOnlyList<DisplayIssue> Warnings, DisplayDraft Draft);
+
+/// <summary>
+/// Checks a display draft against the field's versions without saving anything (a dry run of the draft save, or of
+/// publishing with <paramref name="Publishing"/>): for tools that write displays, such as the AI's format creation, to
+/// repair a draft before a person saves it. The answer is 200 with the issues whether or not the draft is valid.
+/// </summary>
+public sealed record CheckDisplayDraftQuery(string Field, string Key, DisplayDraft? Draft, bool Publishing = false) : IQuery<Result<DisplayCheckDto>>;
+
+public sealed class CheckDisplayDraftHandler(IReadRepository<FieldDefinition> fields) : IQueryHandler<CheckDisplayDraftQuery, Result<DisplayCheckDto>>
+{
+    public async ValueTask<Result<DisplayCheckDto>> Handle(CheckDisplayDraftQuery query, CancellationToken ct)
+    {
+        if (!DisplayRules.IsKey(query.Key))
+            return Result<DisplayCheckDto>.Invalid(new ValidationError("key", $"A display key is lowercase words joined by '-' (e.g. card, list-item): '{query.Key}'."));
+        if (query.Draft is null) return Result<DisplayCheckDto>.Invalid(new ValidationError("draft", "The draft is missing."));
+        if (await FieldVersions.OfAsync(fields, query.Field, ct) is not { } versions)
+            return Result<DisplayCheckDto>.NotFound(FieldResults.NotFoundMessage(query.Field));
+
+        DisplayCheck check;
+        try { check = DisplayRules.Check(query.Field, query.Key, query.Draft, versions, query.Publishing); }
+        catch (DomainException e) { return Result<DisplayCheckDto>.Invalid(new ValidationError("draft", e.Message)); }
+        return new DisplayCheckDto(!check.HasErrors, check.Publishing, check.Fits.ToString(), check.CheckedThrough,
+            [.. check.Errors], [.. check.Warnings], check.Draft);
+    }
+}
+
 // ---- POST /fields/{key}/displays/{display}/publish ----
 
 /// <summary>

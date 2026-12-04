@@ -169,6 +169,7 @@ API, under `/api/dynamicfields`:
 | `DELETE /fields/{key}/displays/{display}` | Remove (refused while a placement or post kind names it) |
 | `POST /displays/resolve` | Many displays at once, by `(field, version, display)`, for renderers and caches |
 | `POST /displays/resolve?displays=draft` | The same with the **drafts**: each display's draft where it fits the field version, else its published revision |
+| `POST /fields/{key}/displays/{display}/check?publishing=` | Check a draft (the body) without saving it: 200 with `valid`, `errors`, `warnings`, `fits` and the draft as it would be saved. `publishing=true` checks as publishing does (a page display's missing roles are errors). Needs only `dynamicfields.read`; tools that write displays (the AI's format creation) repair with it before a person saves |
 
 **Draft resolve.** A studio's checks render with the design being edited, while publishing checks (and readers get)
 the published displays. `displays=draft` on the query (or `"displays": "draft"` in the body, or `draft: true` on one

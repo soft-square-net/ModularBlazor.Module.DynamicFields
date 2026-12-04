@@ -454,6 +454,69 @@
         }
       }
     },
+    "/api/dynamicfields/fields/{key}/displays/{display}/check": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Check a display draft without saving it (a dry run of the draft save, or of publishing with publishing=true).",
+        "operationId": "DynamicFields_CheckDisplayDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "publishing",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DisplayDraft"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayCheckDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/fields/{key}/displays/{display}/publish": {
       "post": {
         "tags": [
@@ -869,6 +932,36 @@
   },
   "components": {
     "schemas": {
+      "BodyUpgradedKind": {
+        "required": [
+          "key",
+          "fromVersion",
+          "version",
+          "bodyVersion",
+          "schemaProperty"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bodyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemaProperty": {
+            "type": "string"
+          }
+        }
+      },
       "BodyUpgradeReport": {
         "required": [
           "dryRun",
@@ -919,36 +1012,6 @@
             "type": "string"
           },
           "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "BodyUpgradedKind": {
-        "required": [
-          "key",
-          "fromVersion",
-          "version",
-          "bodyVersion",
-          "schemaProperty"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "fromVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "bodyVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "schemaProperty": {
             "type": "string"
           }
         }
@@ -1090,6 +1153,48 @@
         "properties": {
           "root": {
             "$ref": "#/components/schemas/ContentNode"
+          }
+        }
+      },
+      "DisplayCheckDto": {
+        "required": [
+          "valid",
+          "publishing",
+          "fits",
+          "checkedThrough",
+          "errors",
+          "warnings",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "publishing": {
+            "type": "boolean"
+          },
+          "fits": {
+            "type": "string"
+          },
+          "checkedThrough": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIssue"
+            }
+          },
+          "draft": {
+            "$ref": "#/components/schemas/DisplayDraft"
           }
         }
       },

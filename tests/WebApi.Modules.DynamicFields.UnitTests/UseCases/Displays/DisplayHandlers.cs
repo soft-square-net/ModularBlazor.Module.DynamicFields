@@ -44,6 +44,69 @@ public class DisplayHandlers
         return display;
     }
 
+    // ---- dry-run check ----
+
+    private CheckDisplayDraftHandler CheckHandler => new(_fields);
+
+    private void NewsField()
+    {
+        var news = FieldDefinition.Create("post.news", NewsPost(), "author-1", Now);
+        news.Publish(new Dictionary<string, int> { ["block.paragraph"] = 1, ["block.image"] = 1 }, "author-1", Now);
+        _fields.FirstOrDefaultAsync(Arg.Any<FieldDetailSpec>(), Ct).Returns(news);
+    }
+
+    [Fact]
+    public async Task ACheckSavesNothingAndAnswersTheIssuesOfAValidDraft()
+    {
+        var result = await CheckHandler.Handle(new CheckDisplayDraftQuery("block.image", "card", WithTree(
+            """{ "kind": "stack", "children": [ { "kind": "value", "property": "asset", "as": "image" }, { "kind": "embed" } ] }""")), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Valid.ShouldBeTrue();
+        result.Value.Publishing.ShouldBeFalse();
+        result.Value.Fits.ShouldBe("^1");
+        result.Value.Warnings.ShouldContain(w => w.Message.Contains("'embed'"));
+        result.Value.Draft.Trees.Default.Id.ShouldNotBeNullOrEmpty();
+        await _displays.DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
+        await _displays.DidNotReceiveWithAnyArgs().UpdateAsync(default!, Ct);
+    }
+
+    [Fact]
+    public async Task ACheckAnswersTheErrorsOfAnInvalidDraftAsData()
+    {
+        var result = await CheckHandler.Handle(new CheckDisplayDraftQuery("block.image", "card", WithTree(
+            """{ "kind": "value", "property": "nope", "as": "image" }""")), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Valid.ShouldBeFalse();
+        result.Value.Errors.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task AFormatMissingItsPageRolesIsAWarningInADraftAndAnErrorForPublishing()
+    {
+        NewsField();
+        var draft = WithTree("""{ "kind": "stack", "children": [ { "kind": "value", "property": "summary", "as": "text" } ] }""");
+
+        var asDraft = (await CheckHandler.Handle(new CheckDisplayDraftQuery("post.news", "full-skim", draft), Ct)).Value;
+        asDraft.Valid.ShouldBeTrue();
+        asDraft.Warnings.ShouldContain(w => w.Message.Contains("full-skim"));
+
+        var asPublishing = (await CheckHandler.Handle(new CheckDisplayDraftQuery("post.news", "full-skim", draft, Publishing: true), Ct)).Value;
+        asPublishing.Valid.ShouldBeFalse();
+        asPublishing.Publishing.ShouldBeTrue();
+        asPublishing.Errors.ShouldContain(e => e.Message.Contains("full-skim"));
+    }
+
+    [Fact]
+    public async Task ACheckRefusesABadKeyAMissingDraftAndAnUnknownField()
+    {
+        (await CheckHandler.Handle(new CheckDisplayDraftQuery("block.image", "Card!", ImageCard()), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await CheckHandler.Handle(new CheckDisplayDraftQuery("block.image", "card", null), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        _fields.FirstOrDefaultAsync(Arg.Any<FieldDetailSpec>(), Ct).Returns((FieldDefinition?)null);
+        (await CheckHandler.Handle(new CheckDisplayDraftQuery("block.nope", "card", ImageCard()), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
     [Fact]
     public async Task SavingANewDraftCreatesTheDisplay()
     {

@@ -47,6 +47,24 @@ public sealed class SaveDraft : IEndpoint
         (await sender.Send(new SaveDisplayDraftCommand(key, display, save.Version, save.Draft), ct)).ToOkResult();
 }
 
+/// <summary>
+/// POST /fields/{key}/displays/{display}/check?publishing=: check a draft (the body) against the field's versions
+/// without saving it. 200 with the errors and warnings either way; publishing=true checks as publishing does (the page
+/// roles of <c>full</c> and <c>full-…</c> displays are errors). Saves nothing, so reading the field is enough.
+/// </summary>
+public sealed class CheckDraft : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapPost("/{key}/displays/{display}/check", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_CheckDisplayDraft")
+            .WithSummary("Check a display draft without saving it (a dry run of the draft save, or of publishing with publishing=true).");
+
+    private static async Task<Results<Ok<DisplayCheckDto>, ProblemHttpResult>> HandleAsync(string key, string display, DisplayDraft? draft,
+        ISender sender, CancellationToken ct, bool publishing = false) =>
+        (await sender.Send(new CheckDisplayDraftQuery(key, display, draft, publishing), ct)).ToOkResult();
+}
+
 /// <summary>POST /fields/{key}/displays/{display}/publish: publish the draft as a new revision (no review).</summary>
 public sealed class Publish : IEndpoint
 {
