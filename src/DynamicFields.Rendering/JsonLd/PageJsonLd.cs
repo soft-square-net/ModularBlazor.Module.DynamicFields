@@ -279,11 +279,7 @@ public static class PageJsonLd
                     if (sources.Concept(key) is not { Name.Length: > 0 } concept)
                         return placeholders ? JsonValue.Create($"‹{p.Label}: {key}›") : null;
                     if (!ThingProperties.Contains(name)) return JsonValue.Create(concept.Name);
-                    var thing = new JsonObject { ["@type"] = concept.Type ?? "Thing", ["name"] = concept.Name };
-                    if (concept.Description is { Length: > 0 } description) thing["description"] = description;
-                    if (concept.SameAs is { Count: > 0 } sameAs) thing["sameAs"] = new JsonArray([.. sameAs.Select(s => (JsonNode)JsonValue.Create(s)!)]);
-                    if (concept.Url is { Length: > 0 } url) thing["url"] = url;
-                    return thing;
+                    return Thing(concept);
 
                 case PropertyKind.Lookup:
                     return Named(name, Rendering.Values.Text(value));
@@ -320,6 +316,16 @@ public static class PageJsonLd
             if (ThingProperties.Contains(name)) return new JsonObject { ["@type"] = "Thing", ["name"] = text };
             return JsonValue.Create(text);
         }
+    }
+
+    /// <summary>A concept or term as a typed object: <c>{ @type, name, description, sameAs, url }</c> (<c>Thing</c> when untyped).</summary>
+    public static JsonObject Thing(RenderConcept concept)
+    {
+        var thing = new JsonObject { ["@type"] = concept.Type ?? "Thing", ["name"] = concept.Name };
+        if (concept.Description is { Length: > 0 } description) thing["description"] = description;
+        if (concept.SameAs is { Count: > 0 } sameAs) thing["sameAs"] = new JsonArray([.. sameAs.Select(s => (JsonNode)JsonValue.Create(s)!)]);
+        if (concept.Url is { Length: > 0 } url) thing["url"] = url;
+        return thing;
     }
 
     private static void Add(JsonObject target, string name, JsonNode value)

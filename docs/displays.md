@@ -22,6 +22,7 @@ templates and most of its hand-written block renderers.
 5. [Starter displays](#starter-displays)
 6. [Custom node kinds](#custom-node-kinds)
 7. [Post kinds and their pages](#post-kinds-and-their-pages)
+   - [Lists](#lists)
    - [Formats](#formats-the-personalized-formatter)
 8. [The body tree](#the-body-tree)
 9. [schema.org and JSON-LD](#schemaorg-and-json-ld)
@@ -221,6 +222,30 @@ order:
 
 ContentDesigner gets "Start from the Full display": a new design whose regions and placements come from the Full
 display's tree.
+
+## Lists
+
+A **list display** shows a post in a list: the site's home, section and tag pages, Content's lists, related posts. The
+starter library gives every starter post kind three (`StarterListDisplays`, trees in `StarterDisplays`):
+
+| Key | Title (en / ar) | Arrangement |
+| --- | --- | --- |
+| `card` | Card / بطاقة | The image on top (16:9), the section, the title, two lines of the summary, the date: for grids |
+| `teaser` | Teaser / تشويقة | A square image beside the title, three lines of the summary, the date: for a column of stories |
+| `list-item` | List item / عنصر قائمة | A small square image, the title, one line of the summary, the date: for long lists and sidebars |
+
+- Each is a link to the post's page. The title is a heading at the **level the list gives** (h2 under the page's h1,
+  h3 under a section's h2), never `<h1>`. Images are lazy, with `srcset` and `sizes` from Storage's renditions. Dates
+  are never relative in a list (lists are cached).
+- **Rendering a list** (`DisplayPageRenderer.RenderListAsync`): many posts with one display key and one heading level.
+  Each item is a `DisplayListItem` (the content in the list's language, its page's address, optionally its own
+  `RenderSources`). A kind without that display uses its starter display of the key, then its **starter layout** —
+  in a list its values only (no body), in a link to its page. The result has the whole list's HTML (`<ul>`, `<ol>` or
+  unwrapped) and each item's own HTML and report. `RenderCatalogLoader.LoadListAsync` loads what every item needs in
+  one resolve call per depth.
+- **JSON-LD for site pages** (`SiteJsonLd`): `BreadcrumbList` (Home › Section › Post), `ItemList` (positions run on
+  across pages: `RenderedList.ItemList(startPosition)`), `CollectionPage` (address, name, description, language,
+  `about` the concept or term with its `sameAs`, `isPartOf` the site, its breadcrumb and list), `Graph` and `Script`.
 
 ## Formats (the Personalized Formatter)
 

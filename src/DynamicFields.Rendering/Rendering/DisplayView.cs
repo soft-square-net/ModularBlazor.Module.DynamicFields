@@ -156,7 +156,7 @@ public sealed class DisplayView : ComponentBase
             }
 
             var display = Choose(view.Catalog, field, content.FieldVersion, [view.Display], view.UseStarterDisplays);
-            var tree = display?.Trees.For(TreeDevice) ?? StarterDisplays.Layout(field);
+            var tree = display?.Trees.For(TreeDevice) ?? (Page ? StarterDisplays.Layout(field) : StarterDisplays.ListLayout(field));
             _report.Display = display?.Key;
             _report.Revision = display?.Revision ?? 0;
             _report.StarterDisplay = display?.Starter ?? false;
@@ -480,6 +480,9 @@ public sealed class DisplayView : ComponentBase
                     : at.ToString(dateOnly ? "D" : "f", culture);
             }
             else text = raw;
+            // ICU versions differ in the space before AM/PM (U+202F on newer ones): one plain space everywhere, so the same
+            // post renders the same on every server (cached HTML, golden files).
+            text = text.Replace(' ', ' ').Replace(' ', ' ');
             b.OpenElement(_seq++, "time");
             b.AddAttribute(_seq++, "datetime", raw);
             Common(node, NodeKinds.Value, attributes);

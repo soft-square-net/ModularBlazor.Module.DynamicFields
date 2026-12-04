@@ -7,8 +7,9 @@ namespace soft.square.net.DynamicFields.Rendering.Starters;
 public sealed record StarterDisplay(string Field, string Key, IReadOnlyDictionary<string, string> Title, DisplayTrees Trees);
 
 /// <summary>
-/// The starter displays of the starter library (DynamicFields' <c>StarterFields</c>): <c>card</c>, <c>teaser</c>,
-/// <c>list-item</c> and <c>full</c> for each post kind; <c>default</c> for each block; <c>default</c> and <c>full</c> for
+/// The starter displays of the starter library (DynamicFields' <c>StarterFields</c>): the list displays <c>card</c>,
+/// <c>teaser</c> and <c>list-item</c> (<see cref="StarterListDisplays"/>), <c>full</c> and the formats
+/// (<see cref="StarterFormats"/>) for each post kind; <c>default</c> for each block; <c>default</c> and <c>full</c> for
 /// <c>block.body</c> and <c>block.section</c>. The renderer uses one when the tenant has no display of that key and it
 /// fits the field (every value it binds is there, with a kind its <c>as</c> fits); a tenant copies one to change it.
 /// When nothing fits, the field's <see cref="Layout"/>.
@@ -31,8 +32,9 @@ public static class StarterDisplays
     /// <summary>
     /// The starter layout of a field: a stack of its values in order, each as its kind's first <c>as</c> (the title as a
     /// heading), then its children. Values only for search and sharing (the <c>seo</c> group's own) and members are left out.
+    /// In a list (<paramref name="children"/> false) the children are left out too: an item shows its own values only.
     /// </summary>
-    public static DisplayNode Layout(RenderField field)
+    public static DisplayNode Layout(RenderField field, bool children = true)
     {
         var title = Rendering.SeoRoles.TitleOf(field)?.Key;
         var nodes = field.Properties
@@ -43,9 +45,18 @@ public static class StarterDisplays
                 As = p.Key == title ? "heading" : Rendering.NodeKinds.AsFor[p.Kind][0]
             })
             .ToList();
-        if (field.IsContainer) nodes.Add(new DisplayNode { Kind = Rendering.NodeKinds.Children, Id = "children" });
+        if (children && field.IsContainer) nodes.Add(new DisplayNode { Kind = Rendering.NodeKinds.Children, Id = "children" });
         return new DisplayNode { Kind = Rendering.NodeKinds.Stack, Id = "starter", Nodes = nodes };
     }
+
+    /// <summary>
+    /// The starter layout of a field in a list: its values only (no children), in a link to the post's page, so an item
+    /// of a kind without the list's display still leads to its post.
+    /// </summary>
+    public static DisplayNode ListLayout(RenderField field) => new()
+    {
+        Kind = Rendering.NodeKinds.Link, Id = "starter-link", Nodes = [Layout(field, children: false)]
+    };
 
     /// <summary>Whether every value a tree binds is the field's, with a fitting <c>as</c>.</summary>
     internal static bool Fits(DisplayNode node, RenderField field)
@@ -132,28 +143,39 @@ public static class StarterDisplays
 
         foreach (var format in FormatDisplays(post, head, main)) yield return format;
 
-        var card = L(Rendering.NodeKinds.Link, "card", null,
+        foreach (var list in ListDisplays(section)) yield return new(post, list.Key, StarterListDisplays.Find(list.Key)!.Title, new DisplayTrees(list.Tree));
+    }
+
+    /// <summary>
+    /// The list displays of a post kind (<see cref="StarterListDisplays"/>): a link to the post holding the lead image in a
+    /// ratio crop, the title (a heading at the list's level), the summary cut to a few lines and the date. Dates are never
+    /// relative here: lists are cached.
+    /// </summary>
+    private static IEnumerable<(string Key, DisplayNode Tree)> ListDisplays(string section)
+    {
+        yield return (StarterListDisplays.Card, L(Rendering.NodeKinds.Link, "card", null,
             L(Rendering.NodeKinds.Stack, "card-body", new { spacing = "sm" },
                 V("image", "image", "image", new { aspect = "16:9" }),
                 V("section", section, "chips", tokens: new { size = "sm", tone = "accent" }, ifHas: section),
                 V("title", "headline", "heading", tokens: new { size = "md" }),
-                V("summary", "description", "text", new { lines = 2 }, new { tone = "muted" }),
-                V("published", "datePublished", "date", new { format = "short" }, new { size = "sm", tone = "muted" })));
-        yield return new(post, "card", T("Card", "بطاقة"), new DisplayTrees(card));
+                V("summary", "description", "text", new { lines = 2 }, new { tone = "muted" }, ifHas: "description"),
+                V("published", "datePublished", "date", new { format = "short" }, new { size = "sm", tone = "muted" }))));
 
-        var teaser = L(Rendering.NodeKinds.Link, "teaser", null,
+        yield return (StarterListDisplays.Teaser, L(Rendering.NodeKinds.Link, "teaser", null,
             L(Rendering.NodeKinds.Media, "teaser-body", new { spacing = "md" },
                 V("image", "image", "image", new { aspect = "1:1", sizes = "(min-width: 640px) 240px, 33vw" }),
                 L(Rendering.NodeKinds.Stack, "teaser-text", new { spacing = "sm" },
                     V("title", "headline", "heading", tokens: new { size = "md" }),
-                    V("summary", "description", "text", new { lines = 3 }))));
-        yield return new(post, "teaser", T("Teaser", "تشويقة"), new DisplayTrees(teaser));
+                    V("summary", "description", "text", new { lines = 3 }, ifHas: "description"),
+                    V("published", "datePublished", "date", new { format = "short" }, new { size = "sm", tone = "muted" })))));
 
-        var item = L(Rendering.NodeKinds.Link, "list-item", null,
-            L(Rendering.NodeKinds.Row, "list-item-body", new { spacing = "sm" },
-                V("title", "headline", "heading", tokens: new { size = "sm" }),
-                V("published", "datePublished", "date", new { format = "relative" }, new { size = "sm", tone = "muted" })));
-        yield return new(post, "list-item", T("List item", "عنصر قائمة"), new DisplayTrees(item));
+        yield return (StarterListDisplays.ListItem, L(Rendering.NodeKinds.Link, "list-item", null,
+            L(Rendering.NodeKinds.Media, "list-item-body", new { spacing = "sm" },
+                V("image", "image", "image", new { aspect = "1:1", sizes = "96px" }),
+                L(Rendering.NodeKinds.Stack, "list-item-text", new { spacing = "none" },
+                    V("title", "headline", "heading", tokens: new { size = "sm" }),
+                    V("summary", "description", "text", new { lines = 1 }, new { size = "sm", tone = "muted" }, ifHas: "description"),
+                    V("published", "datePublished", "date", new { format = "short" }, new { size = "sm", tone = "muted" })))));
     }
 
     /// <summary>
