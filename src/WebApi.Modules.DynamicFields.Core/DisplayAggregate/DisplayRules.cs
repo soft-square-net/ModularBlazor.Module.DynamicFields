@@ -148,9 +148,31 @@ public static partial class DisplayRules
     /// <paramref name="versions"/> (all of them; the check uses those the draft fits). Returns the draft as it is saved:
     /// trimmed, and every node without an id given one by <paramref name="newId"/> (default: a short random id).
     /// <paramref name="publishing"/>: a missing SEO role is an error (a warning otherwise).
+    /// <paramref name="amp"/> false: the tenant doesn't use AMP (Module.Seo's setting, as the editor read it), so the AMP
+    /// tree, which stays stored as it is, blocks nothing: its problems come back as warnings.
     /// </summary>
     public static DisplayCheck Check(string fieldKey, string key, DisplayDraft draft, IReadOnlyList<FieldSnapshot> versions,
-        bool publishing = false, Func<string>? newId = null)
+        bool publishing = false, Func<string>? newId = null, bool amp = true)
+    {
+        var check = CheckTrees(fieldKey, key, draft, versions, publishing, newId);
+        if (amp || !check.Issues.Any(i => !i.Warning && IsAmpPath(i.Path))) return check;
+        return new DisplayCheck(check.Field, check.Key, check.Draft, check.Fits, check.CheckedThrough,
+            [.. check.Issues.Select(i => i.Warning || !IsAmpPath(i.Path) ? i : i with { Message = $"{i.Message} {AmpOffNote}", Warning = true })],
+            check.Publishing);
+    }
+
+    /// <summary>Added to an AMP-tree error that became a warning because the tenant's AMP is off.</summary>
+    public const string AmpOffNote = "(AMP is off for this site, so this doesn't block saving or publishing; fix it before turning AMP on.)";
+
+    /// <summary>Whether an issue is about the AMP tree.</summary>
+    public static bool IsAmpPath(string path)
+    {
+        var amp = TreePath(Device.Amp);
+        return path == amp || path.StartsWith(amp + "/", StringComparison.Ordinal);
+    }
+
+    private static DisplayCheck CheckTrees(string fieldKey, string key, DisplayDraft draft, IReadOnlyList<FieldSnapshot> versions,
+        bool publishing, Func<string>? newId)
     {
         ArgumentNullException.ThrowIfNull(draft);
         newId ??= () => "n" + Guid.NewGuid().ToString("N")[..10];

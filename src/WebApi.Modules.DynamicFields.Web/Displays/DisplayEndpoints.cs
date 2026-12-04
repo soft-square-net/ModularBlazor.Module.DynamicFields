@@ -42,9 +42,10 @@ public sealed class SaveDraft : IEndpoint
             .WithName("DynamicFields_SaveDisplayDraft")
             .WithSummary("Save a display's draft, checked against the field versions it fits; unknown custom kinds come back as warnings.");
 
+    /// <param name="amp">false when the tenant's AMP is off (Module.Seo's setting): the AMP tree's problems are warnings.</param>
     private static async Task<Results<Ok<DisplayDetailDto>, ProblemHttpResult>> HandleAsync(string key, string display, DraftSave save,
-        ISender sender, CancellationToken ct) =>
-        (await sender.Send(new SaveDisplayDraftCommand(key, display, save.Version, save.Draft), ct)).ToOkResult();
+        ISender sender, CancellationToken ct, bool? amp = null) =>
+        (await sender.Send(new SaveDisplayDraftCommand(key, display, save.Version, save.Draft, amp != false), ct)).ToOkResult();
 }
 
 /// <summary>POST /fields/{key}/displays/{display}/publish: publish the draft as a new revision (no review).</summary>
@@ -59,9 +60,10 @@ public sealed class Publish : IEndpoint
             .WithName("DynamicFields_PublishDisplay")
             .WithSummary("Publish a display's draft as its next revision; it applies everywhere at once.");
 
+    /// <param name="amp">false when the tenant's AMP is off (Module.Seo's setting): the AMP tree's problems don't block publishing.</param>
     private static async Task<Results<Ok<DisplayDetailDto>, ProblemHttpResult>> HandleAsync(string key, string display, PublishRequest request,
-        ISender sender, CancellationToken ct) =>
-        (await sender.Send(new PublishDisplayCommand(key, display, request.Version), ct)).ToOkResult();
+        ISender sender, CancellationToken ct, bool? amp = null) =>
+        (await sender.Send(new PublishDisplayCommand(key, display, request.Version, amp != false), ct)).ToOkResult();
 }
 
 /// <summary>DELETE /fields/{key}/displays/{display}?version=: remove a display, its draft and its revisions.</summary>

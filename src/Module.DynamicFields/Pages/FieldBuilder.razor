@@ -80,7 +80,7 @@
     </div>
     @if (_tab == Tab.Displays && _detail is { } fieldForDisplays)
     {
-      <DisplaysTab FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" AmpEnabled="AmpEnabled" />
+      <DisplaysTab FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" />
     }
     else
     {
@@ -674,14 +674,6 @@
   private Tab _tab;
   private bool JsonTab => _tab == Tab.Json;
 
-  /// <summary>
-  /// The tenant's AMP setting, for the Displays tab's AMP tree (docs/displays.md: optional per tenant, off for new
-  /// tenants). Nothing serves it yet (Module.Seo / Site, SEO phase 3): off, so the AMP tab shows only for a display that
-  /// already has an AMP tree. ?amp=on turns it on for this page, to try AMP trees until the setting exists.
-  /// </summary>
-  [SupplyParameterFromQuery(Name = "amp")] public string? AmpQuery { get; set; }
-
-  private bool AmpEnabled => AmpQuery is "on" or "true" or "1";
   private string _jsonText = "";
   private string? _tried;
   private string? _translated;

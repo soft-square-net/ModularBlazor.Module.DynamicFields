@@ -306,10 +306,17 @@
   [Parameter] public int LatestVersion { get; set; }
 
   /// <summary>
-  /// The tenant's AMP setting (docs/displays.md, "SEO": AMP is optional per tenant, off for new tenants). When off, the
-  /// AMP tree is hidden, unless the display already has one (so it can be looked at and removed).
+  /// The tenant's AMP setting (docs/displays.md, "SEO": AMP is optional per tenant, off for new tenants). Null (the
+  /// default): asked of Module.Seo (its site settings) as the tab opens, offered when Module.Seo can't say. Off: the
+  /// device switcher has no AMP tree and the AMP tree blocks neither saving nor publishing; a display's AMP tree stays
+  /// stored as it is (<see cref="AmpTrees"/>).
   /// </summary>
-  [Parameter] public bool AmpEnabled { get; set; }
+  [Parameter] public bool? AmpEnabled { get; set; }
+
+  [CascadingParameter] private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? Authentication { get; set; }
+
+  private bool _ampOffered = true;
+  private bool _ampAsked;
 
   private static readonly string[] Languages = ["en", "ar"];
 
@@ -347,8 +354,9 @@
 
   protected override async Task OnParametersSetAsync()
   {
+    var amp = ReadAmpAsync(); // asked while the field and its displays load
     var key = $"{FieldKey}|{LatestVersion}";
-    if (_loadedFor == key) return;
+    if (_loadedFor == key) { await amp; return; }
     _loadedFor = key;
     _loading = true;
     _latestVersion = LatestVersion;
@@ -357,6 +365,7 @@
       _field = LatestVersion > 0 ? PreviewContent.Field((await Api.GetFieldVersionAsync(FieldKey, LatestVersion)).Field) : null;
       _list = LatestVersion > 0 ? await Api.ListDisplaysAsync(FieldKey) : [];
     }, toast: false);
+    await amp;
     _loading = false;
     if (_editor is null && _list.Count > 0) await OpenAsync(_list[0].Key);
   }
@@ -450,8 +459,33 @@
 
   // ───────────── devices ─────────────
 
-  private IEnumerable<RM.Device> VisibleDevices =>
-    DisplayEditor.Devices.Where(d => d != RM.Device.Amp || AmpEnabled || _editor?.HasTree(RM.Device.Amp) == true);
+  private IEnumerable<RM.Device> VisibleDevices => AmpTrees.Devices(_ampOffered);
+
+  /// <summary>The tenant's AMP setting: the parameter, else Module.Seo's (asked once; offered when it can't say).</summary>
+  private async Task ReadAmpAsync()
+  {
+    bool offered;
+    if (AmpEnabled is { } given) offered = given;
+    else if (_ampAsked) return;
+    else
+    {
+      _ampAsked = true;
+      offered = await AmpTrees.OfferedAsync(await TenantAmpAsync());
+    }
+    if (offered == _ampOffered) return;
+    _ampOffered = offered;
+    if (VisibleDevices.Contains(_device)) return;
+    _device = RM.Device.Default; // the AMP tree went away from the switcher
+    _selected = _editor?.Tree(_editor.SourceOf(_device));
+  }
+
+  /// <summary>Module.Seo's AMP setting through the gateway, for the signed-in user's tenant; null without an HTTP client.</summary>
+  private async Task<ITenantAmp?> TenantAmpAsync()
+  {
+    if (HttpClients is null) return null;
+    var tenant = Authentication is null ? null : (await Authentication).User.FindFirst("tenant")?.Value;
+    return new HttpTenantAmp(HttpClients.CreateClient(soft.square.net.ModularBlazor.Abstractions.HttpClientNames.WebApi), tenant);
+  }
 
   private void SwitchDevice(RM.Device device)
   {
@@ -526,16 +560,19 @@
   private IReadOnlyDictionary<DisplayNode, IReadOnlyList<DisplayIssue>> NodeIssues(RM.Device device)
   {
     var result = new Dictionary<DisplayNode, IReadOnlyList<DisplayIssue>>(ReferenceEqualityComparer.Instance);
-    foreach (var issue in _issues)
+    foreach (var issue in ShownIssues)
       if (DisplayEditor.DeviceOf(issue.Path) == device && _editor!.NodeOf(device, issue.Path) is { } node)
         result[node] = [.. result.GetValueOrDefault(node) ?? [], issue];
     return result;
   }
 
-  private int IssueCount(RM.Device device) => _issues.Count(i => i.Warning != true && DisplayEditor.DeviceOf(i.Path) == device);
+  private int IssueCount(RM.Device device) => ShownIssues.Count(i => i.Warning != true && DisplayEditor.DeviceOf(i.Path) == device);
 
   /// <summary>Every issue, listed above the editor (each leads to its node).</summary>
-  private IReadOnlyList<DisplayIssue> GeneralIssues => _issues;
+  private IReadOnlyList<DisplayIssue> GeneralIssues => ShownIssues;
+
+  /// <summary>The issues shown: without the AMP tree's while the tenant's AMP is off (they block nothing then).</summary>
+  private IReadOnlyList<DisplayIssue> ShownIssues => AmpTrees.Shown(_issues, _ampOffered);
 
   // ───────────── saving and publishing ─────────────
 
@@ -546,10 +583,12 @@
     var version = _detail?.Version ?? 0;
     var ok = await RunAsync(async () =>
     {
-      var saved = await Api.SaveDisplayDraftAsync(FieldKey, ed.Key, new DraftSave { Version = version, Draft = draft });
+      // The AMP tree is in the draft whatever the setting (kept as it is); with AMP off it blocks nothing.
+      var saved = await Api.SaveDisplayDraftAsync(FieldKey, ed.Key, new DraftSave { Version = version, Draft = draft }, AmpTrees.Request(_ampOffered));
       AfterSave(saved);
-      await MudTail.ToastAsync(saved.Warnings.Count > 0 ? L["Draft of {0} saved, with {1} warnings.", ed.Key, saved.Warnings.Count] : L["Draft of {0} saved.", ed.Key],
-        saved.Warnings.Count > 0 ? "warning" : "success");
+      var warnings = ShownIssues.Count;
+      await MudTail.ToastAsync(warnings > 0 ? L["Draft of {0} saved, with {1} warnings.", ed.Key, warnings] : L["Draft of {0} saved.", ed.Key],
+        warnings > 0 ? "warning" : "success");
     });
     if (!ok) TakeIssues();
     return ok;
@@ -562,7 +601,7 @@
     var detail = _detail!;
     var ok = await RunAsync(async () =>
     {
-      var published = await Api.PublishDisplayAsync(FieldKey, ed.Key, new PublishRequest { Version = detail.Version });
+      var published = await Api.PublishDisplayAsync(FieldKey, ed.Key, new PublishRequest { Version = detail.Version }, AmpTrees.Request(_ampOffered));
       await MudTail.ToastAsync(L["{0} revision {1} published.", ed.Key, published.Revision], "success");
       AfterSave(await Api.GetDisplayAsync(FieldKey, ed.Key, null, true));
     });

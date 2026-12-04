@@ -450,7 +450,9 @@ renderer:
 - **JSON-LD**: image credit and license, video key moments (`Clip`), `workTranslation`, datelines as `Place`,
   `citation`, `correction`, and the new kinds' types.
 - **AMP is optional per tenant** (off for new tenants): when off, display AMP trees and the studio's AMP view are
-  hidden. Web Stories stay AMP pages either way.
+  hidden. Web Stories stay AMP pages either way. The editors read Module.Seo's setting (its site settings, `amp`); when
+  Module.Seo can't say, they offer AMP. While AMP is off, a display's AMP tree is kept as it is but blocks nothing: the
+  field builder saves and publishes with `?amp=false`, and the API reports the AMP tree's problems as warnings.
 
 ## Editing
 
