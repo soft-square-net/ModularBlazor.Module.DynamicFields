@@ -156,7 +156,7 @@ public sealed class DisplayView : ComponentBase
             }
 
             var display = Choose(view.Catalog, field, content.FieldVersion, [view.Display], view.UseStarterDisplays);
-            var tree = display?.Trees.For(TreeDevice) ?? StarterDisplays.Layout(field);
+            var tree = display?.Trees.For(TreeDevice) ?? (Page ? StarterDisplays.Layout(field) : StarterDisplays.ListLayout(field));
             _report.Display = display?.Key;
             _report.Revision = display?.Revision ?? 0;
             _report.StarterDisplay = display?.Starter ?? false;

@@ -74,13 +74,21 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
     /// </summary>
     public bool Drafts { get; init; }
 
-    public async Task<RenderCatalog> LoadAsync(RenderContent root, string display, Device device, CancellationToken ct = default,
+    public Task<RenderCatalog> LoadAsync(RenderContent root, string display, Device device, CancellationToken ct = default,
+        RenderCatalog? into = null) => LoadListAsync([root], display, device, ct, into);
+
+    /// <summary>
+    /// What rendering many posts with one display needs (<see cref="DisplayPageRenderer.RenderListAsync"/>): the fields
+    /// of every post and the display of each kind, in as few resolve calls as for one post.
+    /// </summary>
+    public async Task<RenderCatalog> LoadListAsync(IEnumerable<RenderContent> roots, string display, Device device, CancellationToken ct = default,
         RenderCatalog? into = null)
     {
         var catalog = into ?? new RenderCatalog();
-        await FieldsAsync(root, catalog, ct);
+        var all = roots.Where(r => r is not null).ToList();
+        await FieldsAsync(all, catalog, ct);
 
-        var wanted = new List<(RenderContent Content, IReadOnlyList<string> Keys)> { (root, [display]) };
+        var wanted = all.Select(r => (Content: r, Keys: (IReadOnlyList<string>)[display])).ToList();
         for (var round = 0; round < DisplayView.MaxDepth && wanted.Count > 0; round++)
         {
             var asks = wanted.SelectMany(w => w.Keys.Select(k => (w.Content.Field, w.Content.FieldVersion, Key: k)))
@@ -95,7 +103,7 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
                 }
             }
 
-            var next = new List<(RenderContent, IReadOnlyList<string>)>();
+            var next = new List<(RenderContent Content, IReadOnlyList<string> Keys)>();
             foreach (var (content, keys) in wanted)
             {
                 var field = catalog.Field(content.Field, content.FieldVersion);
@@ -114,7 +122,7 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
         return catalog;
     }
 
-    private async Task FieldsAsync(RenderContent root, RenderCatalog catalog, CancellationToken ct)
+    private async Task FieldsAsync(IReadOnlyList<RenderContent> roots, RenderCatalog catalog, CancellationToken ct)
     {
         var all = new HashSet<(string, int)>();
         void Walk(RenderContent c, int depth)
@@ -123,7 +131,7 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
             all.Add((c.Field, c.FieldVersion));
             foreach (var child in c.Children ?? []) Walk(child, depth + 1);
         }
-        Walk(root, 1);
+        foreach (var root in roots) Walk(root, 1);
         foreach (var (key, version) in all)
             if (catalog.Field(key, version) is null && await source.FieldAsync(key, version, ct) is { } field)
                 catalog.Add(field);

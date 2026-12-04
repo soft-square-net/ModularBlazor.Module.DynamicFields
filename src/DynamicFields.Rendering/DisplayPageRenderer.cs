@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Head;
 using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.DynamicFields.Rendering.Lists;
 using soft.square.net.DynamicFields.Rendering.Model;
 using soft.square.net.DynamicFields.Rendering.Nodes;
 
@@ -77,5 +78,63 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
             ? PageHead.Build(request.Content, request.Catalog, request.Culture, request.Page, request.Sources, report.Amp)
             : null;
         return new RenderedDisplay(html, head, report.Amp, report, request.Culture);
+    }
+
+    /// <summary>
+    /// Renders many posts with one display (a home, section or tag page; Content's <c>?display=card</c>): each item in
+    /// <see cref="RenderMode.List"/>, its title a heading at <see cref="DisplayListRequest.HeadingLevel"/>, its link to
+    /// its own <see cref="DisplayListItem.Url"/>. A kind without the display uses its starter display of that key, then
+    /// its starter layout. Load the catalog for all items at once with <see cref="RenderCatalogLoader.LoadListAsync"/>.
+    /// </summary>
+    public async Task<RenderedList> RenderListAsync(DisplayListRequest request)
+    {
+        var level = Math.Clamp(request.HeadingLevel, 2, 6);
+        var page = request.Page ?? new PageInfo();
+        await using var renderer = new HtmlRenderer(services, loggers);
+        var items = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var rendered = new List<RenderedListItem>(request.Items.Count);
+            foreach (var item in request.Items)
+            {
+                if (item?.Content is null) continue;
+                var report = new RenderReport();
+                var output = await renderer.RenderComponentAsync<DisplayView>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    [nameof(DisplayView.Content)] = item.Content,
+                    [nameof(DisplayView.Catalog)] = request.Catalog,
+                    [nameof(DisplayView.Display)] = request.Display,
+                    [nameof(DisplayView.Device)] = request.Device,
+                    [nameof(DisplayView.Culture)] = request.Culture,
+                    [nameof(DisplayView.Mode)] = RenderMode.List,
+                    [nameof(DisplayView.HeadingLevel)] = level,
+                    [nameof(DisplayView.Sources)] = item.Sources ?? request.Sources,
+                    [nameof(DisplayView.Page)] = page with { Url = item.Url },
+                    [nameof(DisplayView.Registry)] = request.Registry,
+                    [nameof(DisplayView.Preview)] = request.Preview,
+                    [nameof(DisplayView.UseStarterDisplays)] = request.UseStarterDisplays,
+                    [nameof(DisplayView.RichText)] = request.RichText,
+                    [nameof(DisplayView.Report)] = report
+                }));
+                rendered.Add(new RenderedListItem(output.ToHtmlString(), item.Url, report));
+            }
+            return rendered;
+        });
+
+        var html = new System.Text.StringBuilder();
+        var (open, close) = request.Markup switch
+        {
+            ListMarkup.Ol => ("ol", "li"),
+            ListMarkup.Ul => ("ul", "li"),
+            _ => ((string?)null, (string?)null)
+        };
+        if (open is not null) html.Append('<').Append(open).Append(" data-df-list=\"").Append(System.Net.WebUtility.HtmlEncode(request.Display)).Append("\">");
+        foreach (var item in items)
+        {
+            if (close is not null) html.Append('<').Append(close).Append('>');
+            html.Append(item.Html);
+            if (close is not null) html.Append("</").Append(close).Append('>');
+        }
+        if (open is not null) html.Append("</").Append(open).Append('>');
+        return new RenderedList(html.ToString(), items, request.Display, level, request.Culture);
     }
 }
