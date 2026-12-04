@@ -22,6 +22,7 @@ templates and most of its hand-written block renderers.
 5. [Starter displays](#starter-displays)
 6. [Custom node kinds](#custom-node-kinds)
 7. [Post kinds and their pages](#post-kinds-and-their-pages)
+   - [Formats](#formats-the-personalized-formatter)
 8. [The body tree](#the-body-tree)
 9. [schema.org and JSON-LD](#schemaorg-and-json-ld)
 10. [SEO](#seo)
@@ -220,6 +221,25 @@ order:
 
 ContentDesigner gets "Start from the Full display": a new design whose regions and placements come from the Full
 display's tree.
+
+## Formats (the Personalized Formatter)
+
+A **format** is a page display of a post kind: `full` is the **Standard** format, and every display keyed `full-…` is
+another one. The starter library adds four to every starter post kind (`StarterFormats`, trees in `StarterDisplays`):
+
+| Key | Title (en / ar) | Arrangement |
+| --- | --- | --- |
+| `full` | Standard / قياسي | The head, the lead image, the body |
+| `full-visual` | Visual / مرئي | The lead image first and edge to edge; the body through `block.body`'s `visual` display (galleries, videos, images first) |
+| `full-skim` | Skim / تصفّح سريع | The summary large with the keywords beside it, a smaller lead image |
+| `full-long-read` | Long read / قراءة مطوّلة | One reading column, a large title, more space between parts |
+| `full-listen` | Listen / استماع | The body through `block.body`'s `listen` display (audio first), the lead image after it |
+
+- A format is a page: **every** page key (`full` and `full-…`) must show the SEO roles in every tree (`DisplayRules.IsPageKey`).
+- Formats change emphasis and the place of the head and media, never the text's order, so every format is the same
+  page for search engines. Readers may be served any of them; the canonical page is the editor's choice.
+- Rendering a post in a format needs nothing new: Content's `GET /posts/{id}/render?display=full-visual` and
+  `GET /public/{publicId}/render?display=…`. ContentDesigner suggests and applies formats; Module.Ai creates new ones as drafts.
 
 ## The body tree
 

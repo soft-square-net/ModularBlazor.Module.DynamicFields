@@ -107,6 +107,16 @@ public static partial class DisplayRules
     /// <summary>The key of a page display, which must show the SEO roles.</summary>
     public const string FullKey = "full";
 
+    /// <summary>
+    /// The start of a <b>format</b>'s key: another page display of a post kind, such as <c>full-visual</c> or
+    /// <c>full-skim</c> (the Personalized Formatter). A format is a page like <see cref="FullKey"/> and shows the same roles.
+    /// </summary>
+    public const string FormatPrefix = FullKey + "-";
+
+    /// <summary>Whether a key is a page display: <c>full</c> (the Standard format) or a format <c>full-…</c>.</summary>
+    public static bool IsPageKey(string? key) =>
+        key == FullKey || (key is not null && key.StartsWith(FormatPrefix, StringComparison.Ordinal) && key.Length > FormatPrefix.Length);
+
     /// <summary>A display key: lowercase words joined by '-': <c>card</c>, <c>list-item</c>, <c>full</c>.</summary>
     [GeneratedRegex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")]
     private static partial Regex KeyPattern();
@@ -482,7 +492,7 @@ public static partial class DisplayRules
         foreach (var (device, tree) in trees.Present())
             Bind(tree, TreePath(device), field, properties, children, issues);
 
-        if (displayKey == FullKey)
+        if (IsPageKey(displayKey))
             foreach (var role in SchemaOrgCatalog.SeoRoles)
             {
                 var carriers = field.Properties.Where(p => p.SchemaProperty is { } s && role.Properties.Contains(s)).Select(p => p.Key)
@@ -491,7 +501,7 @@ public static partial class DisplayRules
                 foreach (var (device, tree) in trees.Present())
                     if (!Shows(tree, carriers))
                         issues.Add(new(TreePath(device),
-                            $"A page (full) display shows the {role.Name} ({string.Join(" or ", carriers)}) in every tree; the {device} tree leaves it out.",
+                            $"A page ({displayKey}) display shows the {role.Name} ({string.Join(" or ", carriers)}) in every tree; the {device} tree leaves it out.",
                             Warning: !publishing));
             }
         return issues;

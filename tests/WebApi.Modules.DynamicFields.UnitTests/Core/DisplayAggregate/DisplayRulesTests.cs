@@ -222,6 +222,21 @@ public class DisplayRulesTests
     }
 
     [Fact]
+    public void AFormatIsAPageDisplayAndShowsTheSameRoles()
+    {
+        DisplayRules.IsPageKey("full").ShouldBeTrue();
+        DisplayRules.IsPageKey("full-visual").ShouldBeTrue();
+        DisplayRules.IsPageKey("full-").ShouldBeFalse();
+        DisplayRules.IsPageKey("fullscreen").ShouldBeFalse();
+        DisplayRules.IsPageKey("card").ShouldBeFalse();
+
+        var draft = WithTree("""{ "kind": "stack", "children": [ { "kind": "value", "property": "summary", "as": "text" } ] }""");
+        var publishing = DisplayRules.Check("post.news", "full-skim", draft, [NewsV1], publishing: true);
+        publishing.HasErrors.ShouldBeTrue();
+        publishing.Errors.ShouldContain(e => e.Message.Contains("full-skim"));
+    }
+
+    [Fact]
     public void ADeviceUsesTheNearestTree()
     {
         var a = NodeOf("""{ "kind": "divider", "id": "default" }""");
