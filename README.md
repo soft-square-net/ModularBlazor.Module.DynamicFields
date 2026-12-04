@@ -210,6 +210,10 @@ a **property grid** for the selected node (*as*, options, tokens, condition) and
 `DynamicFields.Rendering`'s `<FieldDisplay>`, from sample values or a post's (Content's `GET /api/content/posts/{id}`),
 in each device and language. "Save draft" sends it to the API, whose check errors show on the nodes they name;
 "Publish" needs `dynamicfields.displays`. Earlier revisions can be looked at and copied back into the draft.
+"When the tenant has it" is Module.Seo's AMP setting (`GET /api/seo/site/settings.json`, read in the browser as
+ContentDesigner's studio reads it). With AMP off, the switcher has no AMP tree, and "Save draft" and "Publish" send
+`?amp=false`, so problems in the AMP tree become warnings instead of blocking. A display's AMP tree stays stored as it
+is. When Module.Seo isn't installed or can't be reached, the AMP tree is offered as before.
 
 ### The edit dialog
 

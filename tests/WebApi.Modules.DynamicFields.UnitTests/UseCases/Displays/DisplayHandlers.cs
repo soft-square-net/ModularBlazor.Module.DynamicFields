@@ -97,6 +97,28 @@ public class DisplayHandlers
     }
 
     [Fact]
+    public async Task WithTheTenantsAmpOffTheAmpTreeBlocksNeitherSavingNorPublishing()
+    {
+        var draft = ImageCard() with
+        {
+            Trees = ImageCard().Trees with { Amp = NodeOf("""{ "kind": "value", "id": "image", "property": "nope", "as": "image" }""") }
+        };
+
+        (await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, draft), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        var saved = await Save.Handle(new SaveDisplayDraftCommand("block.image", "card", 0, draft, Amp: false), Ct);
+        saved.IsSuccess.ShouldBeTrue();
+        saved.Value.Warnings.ShouldContain(w => w.Path == "/trees/amp/property");
+
+        var display = FieldDisplay.Create(DisplayRules.Check("block.image", "card", draft, [_image.GetVersion(1)!.Snapshot], amp: false), "designer-1", Now);
+        _displays.FirstOrDefaultAsync(Arg.Any<DisplayByKeySpec>(), Ct).Returns(display);
+        (await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+
+        var published = await PublishHandler.Handle(new PublishDisplayCommand("block.image", "card", display.Version, Amp: false), Ct);
+        published.IsSuccess.ShouldBeTrue(string.Join("; ", published.ValidationErrors.Select(e => e.ErrorMessage)));
+        display.GetRevision(1)!.Snapshot.Trees.Amp!.Property.ShouldBe("nope"); // stored as it was
+    }
+
+    [Fact]
     public async Task DeletingAPublishedDisplayTellsRenderers()
     {
         var display = Published(ImageCard());
