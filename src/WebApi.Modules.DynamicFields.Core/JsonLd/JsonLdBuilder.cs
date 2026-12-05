@@ -19,14 +19,25 @@ public sealed record JsonLdAsset(string Url, int? Width = null, int? Height = nu
 /// the values name, by id (left out when not given). <paramref name="Url"/>: the post's canonical address
 /// (<c>url</c> and <c>mainEntityOfPage</c>). <paramref name="Language"/>: its BCP 47 language (<c>inLanguage</c>, unless
 /// a value gives it). <paramref name="Placeholders"/>: an empty or unknown value shows as <c>‹label›</c> instead of being
-/// left out (the field builder's preview).
+/// left out (the field builder's preview). <paramref name="Presence"/>: a file or a name that is not given still counts
+/// (a file as <c>urn:dynamicfields:file:{id}</c>, a name as its id), for checks that ask whether a property is there,
+/// not what it says (<see cref="RichResults"/>).
 /// </summary>
 public sealed record JsonLdOptions(
     IReadOnlyDictionary<string, JsonLdAsset>? Assets = null,
     IReadOnlyDictionary<string, string>? Names = null,
     string? Url = null,
     string? Language = null,
-    bool Placeholders = false);
+    bool Placeholders = false,
+    bool Presence = false)
+{
+    /// <summary>The file an Asset value names: the one given, else (with <see cref="Presence"/>) a stand-in; null when unknown.</summary>
+    public JsonLdAsset? AssetOf(string id) =>
+        Assets?.GetValueOrDefault(id) ?? (Presence ? new JsonLdAsset($"urn:dynamicfields:file:{Uri.EscapeDataString(id)}") : null);
+
+    /// <summary>The name of a keyword or term: the one given, else (with <see cref="Presence"/>) its id; null when unknown.</summary>
+    public string? NameOf(string id) => Names?.GetValueOrDefault(id) ?? (Presence ? id : null);
+}
 
 /// <summary>The JSON-LD of a post, and the nodes the builder could not read (their field version is not published).</summary>
 public sealed record JsonLdDocument(JsonObject JsonLd, IReadOnlyList<ContentIssue> Skipped);
@@ -235,7 +246,7 @@ public static partial class JsonLdBuilder
         private void ContentFile(JsonObject media, FieldProperty p, JsonElement value)
         {
             var id = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-            if (id is null || options.Assets?.GetValueOrDefault(id) is not { } asset)
+            if (id is null || options.AssetOf(id) is not { } asset)
             {
                 if (options.Placeholders) media["contentUrl"] = Placeholder(p, id);
                 return;
@@ -254,7 +265,7 @@ public static partial class JsonLdBuilder
             {
                 case PropertyKind.Asset:
                     var id = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-                    if (id is null || options.Assets?.GetValueOrDefault(id) is not { } asset)
+                    if (id is null || options.AssetOf(id) is not { } asset)
                         return options.Placeholders ? Placeholder(p, id) : null;
                     if (!ImageProperties.Contains(name)) return asset.Url;
                     var image = new JsonObject { ["@type"] = "ImageObject", ["url"] = asset.Url };
@@ -264,7 +275,7 @@ public static partial class JsonLdBuilder
 
                 case PropertyKind.Keyword or PropertyKind.Term:
                     var key = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-                    if (key is null || options.Names?.GetValueOrDefault(key) is not { Length: > 0 } termName)
+                    if (key is null || options.NameOf(key) is not { Length: > 0 } termName)
                         return options.Placeholders ? Placeholder(p, key) : null;
                     return ThingProperties.Contains(name) ? new JsonObject { ["@type"] = "Thing", ["name"] = termName } : termName;
 

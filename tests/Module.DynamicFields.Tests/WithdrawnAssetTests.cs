@@ -36,6 +36,7 @@ public sealed class WithdrawnAssetStateTests
     {
         var state = State();
         state.MissingRequired().ShouldBeEmpty();
+        state.Checks().ShouldBeEmpty();
         state.FilesWithSlots().ShouldBeEmpty();
     }
 

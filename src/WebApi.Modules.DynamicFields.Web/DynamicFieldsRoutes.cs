@@ -49,10 +49,12 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Content.CheckTranslation.Map(content);
         Content.ApplyTranslations.Map(content);
         Content.BuildJsonLd.Map(content);
+        Content.CheckRichResult.Map(content);
 
         var catalog = app.MapGroup("/catalog").WithTags("Catalog").AddEndpointFilter<DynamicFieldsProblemsFilter>();
 
         Catalog.SchemaOrg.Map(catalog);
+        Catalog.RichResultTable.Map(catalog);
         Catalog.RootPostFields.Map(catalog);
         Catalog.StarterFields.Map(catalog);
         Catalog.InstallStarterFields.Map(catalog);
