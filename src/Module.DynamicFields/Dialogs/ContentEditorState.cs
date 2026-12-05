@@ -88,6 +88,18 @@ public sealed class ContentEditorState
     public IReadOnlyList<ValueState> Values { get; }
     public IReadOnlyList<StyleState> Styles { get; }
 
+    /// <summary>
+    /// The files picked in this form, by id (from Storage's file browser or a media picker): what an Asset value shows
+    /// beside its id, and what <see cref="ContentChecks"/> compares with the value's accept list.
+    /// </summary>
+    public Dictionary<string, PickedFile> Files { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The browser's checks of the values (<see cref="ContentChecks"/>): required, lengths, ranges, formats and accept.
+    /// With a group, only that group's values.
+    /// </summary>
+    public IReadOnlyList<ContentCheck> Checks(string? group = null) => ContentChecks.Run(this, group);
+
     /// <summary>The content object: every value that has something in it, in the field's order.</summary>
     public JsonObject Content()
     {

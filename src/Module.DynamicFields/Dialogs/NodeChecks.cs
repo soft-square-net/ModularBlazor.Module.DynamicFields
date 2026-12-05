@@ -7,7 +7,7 @@ namespace soft.square.net.Module.DynamicFields.Dialogs;
 /// What stops a node from being saved, as an editor shows it: issues beside the values the form mode shows, and the
 /// others (values the mode leaves out, the style when it is hidden, issues of no single value) listed below the form.
 /// The edit-content dialog and the studio's node editor panel check the same way: required values first, without a
-/// round trip, then the server's check (<c>validate-node</c>), which is the one that counts.
+/// round trip (ContentChecks), then the server's check (<c>validate-node</c>), which is the one that counts.
 /// </summary>
 public sealed class NodeChecks
 {
@@ -35,10 +35,13 @@ public sealed class NodeChecks
 
     public bool Ok => Issues.Count == 0 && Other.Count == 0;
 
-    /// <summary>The required values left empty.</summary>
+    /// <summary>
+    /// The browser's checks (<see cref="ContentChecks"/>, P4): required values, lengths, ranges, whole numbers, dates,
+    /// web addresses, choices, ids, the most a lookup takes and the files an Asset value accepts, in the user's language.
+    /// </summary>
     public NodeChecks Required()
     {
-        foreach (var (path, message) in _state.MissingRequired(_group)) Report(path, message);
+        foreach (var check in _state.Checks(_group)) Report(check.Path, _l[check.Text, check.Args]);
         return this;
     }
 

@@ -1,4 +1,5 @@
 @using soft.square.net.DynamicFields.Rendering
+@using Microsoft.JSInterop
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @using soft.square.net.ModularBlazor.Abstractions.Users
@@ -57,6 +58,11 @@
   </div>
 }
 
+@if (Issues.Count > 0 && ShowSummary)
+{
+  <p class="mn-error df-issue-summary" role="alert" id="df-@(_uid)-summary" tabindex="-1">@L["Fix {0} value(s) before saving.", Issues.Count]</p>
+}
+
 <fieldset class="df-form-set" disabled="@ReadOnly">
 <legend class="mn-sr-only">@State.Field.Title</legend>
 @foreach (var section in Sections)
@@ -75,11 +81,11 @@
   var id = $"df-{_uid}-{p.Key}";
   var focused = p.Key == Focus;
   <div class="mud-input-control df-value @(IssueFor($"/content/{p.Key}") is not null ? "mud-input-error" : "") @(focused ? "df-value--focus" : "")" @key="value"
-       tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]">
+       tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]" id="@($"{id}-row")">
     @if (value.IsLookup && value.Lookup is { } lookup)
     {
       <label class="mud-input-label" for="@id">@p.Label@(value.Required ? " *" : "")</label>
-      <div id="@id">
+      <div id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">
         @if (lookup.Recursive == true)
         {
           <LookupCascade Lookup="@lookup.Key" RootKey="@lookup.RootKey" MaxDepth="@(lookup.MaxDepth ?? 5)" LeafOnly="@(lookup.LeafOnly == true)"
@@ -117,7 +123,7 @@
     }
     else if (p.Kind == PropertyKind.Boolean && !value.Multiple && widget == "radios")
     {
-      <fieldset class="df-radios" id="@id">
+      <fieldset class="df-radios" id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">
         <legend class="mud-input-label">@p.Label@(value.Required ? " *" : "")</legend>
         <label class="mn-check"><input type="radio" name="@id" checked="@value.Flag" @onchange="() => value.Flag = true" /> @L["Yes"]</label>
         <label class="mn-check"><input type="radio" name="@id" checked="@(!value.Flag)" @onchange="() => value.Flag = false" /> @L["No"]</label>
@@ -126,7 +132,7 @@
     else if (p.Kind == PropertyKind.Boolean && !value.Multiple)
     {
       <label class="mn-check @(widget == "switch" ? "df-switch" : "")">
-        <input id="@id" type="checkbox" role="@(widget == "switch" ? "switch" : null)" @bind="value.Flag" />
+        <input id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" type="checkbox" role="@(widget == "switch" ? "switch" : null)" @bind="value.Flag" />
         @if (widget == "switch") { <span class="df-switch-track" aria-hidden="true"></span> }
         @p.Label
       </label>
@@ -145,7 +151,7 @@
       }
       @if (value.IsChoice && widget == "buttons")
       {
-        <div class="df-choice-buttons" id="@id" role="group" aria-label="@p.Label">
+        <div class="df-choice-buttons" id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" role="group" aria-label="@p.Label">
           @foreach (var option in p.Options ?? [])
           {
             var on = value.Multiple ? value.Items.Contains(option) : value.Text == option;
@@ -156,7 +162,7 @@
       }
       else if (value.IsChoice && !value.Multiple && widget == "radios")
       {
-        <div class="df-radios" id="@id" role="radiogroup" aria-label="@p.Label">
+        <div class="df-radios" id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" role="radiogroup" aria-label="@p.Label">
           @if (!value.Required)
           {
             <label class="mn-check"><input type="radio" name="@id" checked="@(value.Text.Length == 0)" @onchange="() => value.Text = string.Empty" /> —</label>
@@ -169,7 +175,7 @@
       }
       else if (value.IsChoice && value.Multiple)
       {
-        <div class="df-choices" id="@id">
+        <div class="df-choices" id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">
           @foreach (var option in p.Options ?? [])
           {
             <label class="mn-check">
@@ -195,7 +201,7 @@
           }
           <div class="df-item">
             <div class="mud-input-wrapper mud-input-wrapper--dense">
-              <input id="@(index == 0 ? id : null)" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
+              <input id="@(index == 0 ? id : null)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" aria-label="@(index == 0 ? null : $"{p.Label} {index + 1}")" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
                      value="@value.Items[index]" @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" placeholder="@Placeholder(p.Kind)" />
             </div>
             <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove"]" @onclick="() => value.Items.RemoveAt(index)">✕</button>
@@ -216,7 +222,7 @@
       else if (value.IsChoice)
       {
         <div class="mud-input-wrapper mud-input-wrapper--select">
-          <select id="@id" class="mud-input-slot" @bind="value.Text">
+          <select id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" class="mud-input-slot" @bind="value.Text">
             <option value="">@(value.Required ? "Choose…" : "—")</option>
             @foreach (var option in p.Options ?? [])
             {
@@ -229,13 +235,13 @@
       {
         <div class="mud-input-wrapper">
           <textarea id="@id" class="mud-input-slot" rows="3" maxlength="@p.MaxLength" @bind="value.Text" @bind:event="oninput"
-                    placeholder="@State.Inherited(value)" aria-describedby="@MediaNoteId(value, id)"></textarea>
+                    placeholder="@State.Inherited(value)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)"></textarea>
         </div>
       }
       else if (p.Kind is PropertyKind.Integer or PropertyKind.Decimal && widget == "slider" && p.Minimum is { } low && p.Maximum is { } high)
       {
         <div class="df-slider">
-          <input id="@id" type="range" min="@low" max="@high" step="@(Step(p.Kind) is "1" ? "1" : "any")"
+          <input id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" type="range" min="@low" max="@high" step="@(Step(p.Kind) is "1" ? "1" : "any")"
                  value="@(value.Text.Length > 0 ? value.Text : low.ToString(System.Globalization.CultureInfo.InvariantCulture))"
                  @oninput="e => value.Text = e.Value?.ToString() ?? string.Empty" aria-valuetext="@value.Text" />
           <output for="@id" class="df-slider-value" dir="ltr">@(value.Text.Length > 0 ? value.Text : "—")</output>
@@ -245,7 +251,7 @@
       {
         <div class="mud-input-wrapper">
           <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text"
-                    placeholder="@State.Inherited(value)" aria-describedby="@MediaNoteId(value, id)"></textarea>
+                    placeholder="@State.Inherited(value)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)"></textarea>
         </div>
       }
       else if (p.Kind == PropertyKind.Asset && WithdrawnAsset.FromText(value.Text) is { } gone)
@@ -263,7 +269,7 @@
           <div class="mud-input-wrapper">
             <input id="@id" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
                    min="@p.Minimum" max="@p.Maximum" @bind="value.Text" placeholder="@(State.Inherited(value) ?? Placeholder(p.Kind))"
-                   aria-describedby="@MediaNoteId(value, id)" />
+                   aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)" />
           </div>
           @if (widget != "id" && PickerFor(p) is { } picker)
           {
@@ -308,11 +314,11 @@
     }
     @if (IssueFor($"/content/{p.Key}") is { } issue)
     {
-      <div class="mud-input-helper-text mn-error" role="alert">@issue</div>
+      <div class="mud-input-helper-text mn-error" id="@($"{id}-msg")">@issue</div>
     }
     else if (Help(p) is { Length: > 0 } help)
     {
-      <div class="mud-input-helper-text">@help</div>
+      <div class="mud-input-helper-text" id="@($"{id}-msg")">@help</div>
     }
   </div>
 }
@@ -326,7 +332,7 @@
     {
       var s = style.Property;
       var id = $"df-{_uid}-style-{s.Key}";
-      <div class="mud-input-control df-value" @key="style">
+      <div class="mud-input-control df-value @(IssueFor($"/style/{s.Key}") is not null ? "mud-input-error" : "")" @key="style" id="@($"{id}-row")">
         <label class="mud-input-label" for="@id">@s.Label</label>
         <StyleChoice Id="@id" Type="style.Type" Values="s.Values" Label="@s.Label" @bind-Value="style.Base"
                      EmptyText="@(s.Default is { } d ? L["Default ({0})", d] : L["Default"])" />
@@ -351,7 +357,7 @@
         }
         @if (IssueFor($"/style/{s.Key}") is { } issue)
         {
-          <div class="mud-input-helper-text mn-error" role="alert">@issue</div>
+          <div class="mud-input-helper-text mn-error" id="@($"{id}-msg")">@issue</div>
         }
       </div>
     }
@@ -362,7 +368,7 @@
 
 @if (OtherIssues.Count > 0)
 {
-  <div class="mn-error" role="alert">
+  <div class="mn-error" role="alert" id="df-@(_uid)-other" tabindex="-1">
     @foreach (var issue in OtherIssues) { <p>@issue</p> }
   </div>
 }
@@ -569,9 +575,9 @@
   private sealed record Picked(IReadOnlyList<string>? Ids, IReadOnlyList<PickedItem>? Items, IReadOnlyList<PickedFile>? Files);
 
   /// <summary>The files picked in this form, by id: what an Asset value shows beside its id.</summary>
-  private readonly Dictionary<string, PickedFile> _files = new(StringComparer.Ordinal);
+  private Dictionary<string, PickedFile> PickedFiles => State.Files;
 
-  private PickedFile? FileOf(string? id) => id is { Length: > 0 } ? _files.GetValueOrDefault(id.Trim()) : null;
+  private PickedFile? FileOf(string? id) => id is { Length: > 0 } ? PickedFiles.GetValueOrDefault(id.Trim()) : null;
 
   private readonly string _uid = Guid.NewGuid().ToString("n")[..8];
 
@@ -586,7 +592,7 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    await FocusAskedAsync();
+    if (!await FocusIssuesAsync()) await FocusAskedAsync();
     await LoadMediaTextsAsync();
   }
 
@@ -600,6 +606,83 @@
   }
 
   private string? IssueFor(string path) => Issues.GetValueOrDefault(path);
+
+  // ───────────── Problems: aria and focus (P4) ─────────────
+
+  /// <summary>
+  /// Whether the form shows "Fix N value(s) before saving." above the values when there are issues (an alert, read once).
+  /// The edit dialog does; the builder's preview, which checks while the author types, says it in its own note.
+  /// </summary>
+  [Parameter] public bool ShowSummary { get; set; } = true;
+
+  /// <summary>
+  /// Move the focus to the first value with an issue (in the form's order; else to the list below the form) each time
+  /// the caller hands over a new set of issues, as after Save. Off by default, so a form checked while typing never
+  /// takes the focus away.
+  /// </summary>
+  [Parameter] public bool FocusOnIssues { get; set; }
+
+  [Inject] private Microsoft.JSInterop.IJSRuntime Js { get; set; } = default!;
+
+  private object? _focusedIssues;
+
+  /// <summary>"true" on a control whose value has an issue, else nothing (the attribute is left out).</summary>
+  private string? Invalid(string key) => IssueFor($"/content/{key}") is not null ? "true" : null;
+
+  /// <summary>The issue or help text a control is described by, when there is one.</summary>
+  private string? Described(FieldProperty p, string id) =>
+    IssueFor($"/content/{p.Key}") is not null || Help(p) is { Length: > 0 } ? $"{id}-msg" : null;
+
+  /// <summary>As <see cref="Described(FieldProperty, string)"/>, with the note about the text Media supplies (MD2).</summary>
+  private string? Described(ContentEditorState.ValueState value, string id) =>
+    string.Join(" ", new[] { Described(value.Property, id), MediaNoteId(value, id) }.OfType<string>()) is { Length: > 0 } ids ? ids : null;
+
+  /// <summary>The element ids to focus for the current issues, first first: the value rows in the form's order, the style rows, then the list below.</summary>
+  public IReadOnlyList<string> IssueTargets()
+  {
+    var targets = new List<string>();
+    foreach (var (_, values) in Sections)
+      foreach (var (value, _) in values)
+        if (IssueFor($"/content/{value.Property.Key}") is not null) targets.Add($"df-{_uid}-{value.Property.Key}-row");
+    if (ShowStyle)
+      foreach (var style in State.Styles)
+        if (IssueFor($"/style/{style.Property.Key}") is not null) targets.Add($"df-{_uid}-style-{style.Property.Key}-row");
+    if (OtherIssues.Count > 0) targets.Add($"df-{_uid}-other");
+    return targets;
+  }
+
+  /// <summary>After a new set of issues (FocusOnIssues): focuses the first one; true when it did.</summary>
+  private async Task<bool> FocusIssuesAsync()
+  {
+    if (!FocusOnIssues || ReferenceEquals(_focusedIssues, Issues) && ReferenceEquals(_focusedOther, OtherIssues)) return false;
+    _focusedIssues = Issues;
+    _focusedOther = OtherIssues;
+    if (IssueTargets() is not [var first, ..]) return false;
+    await FocusAsync(first);
+    return true;
+  }
+
+  private IReadOnlyList<string>? _focusedOther;
+
+  /// <summary>
+  /// Focuses the first control of a row (an input, select, text area or button that is not disabled), else the row or
+  /// list itself, and scrolls it into view. Without a browser (prerendering, tests) nothing happens.
+  /// </summary>
+  private async Task FocusAsync(string target)
+  {
+    var selector = $"[id=\"{target}\"] :is(input, select, textarea, button):not([disabled]), [id=\"{target}\"][tabindex]";
+    try
+    {
+      await using var element = await Js.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>("document.querySelector", new object?[] { selector });
+      if (element is null) return;
+      await element.InvokeVoidAsync("focus");
+      await element.InvokeVoidAsync("scrollIntoView", new object?[] { new { block = "center" } });
+    }
+    catch (Exception e) when (e is Microsoft.JSInterop.JSException or InvalidOperationException or System.Text.Json.JsonException or TaskCanceledException)
+    {
+      // No element (it was not rendered) or no browser: the alert above the form still says what to fix.
+    }
+  }
 
   private static void Toggle(ContentEditorState.ValueState value, string option, bool on)
   {
@@ -623,6 +706,11 @@
     var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
     if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
     Remember(value, picked);
+    foreach (var file in picked.Files ?? [])
+      if (file.Id is { Length: > 0 }) PickedFiles[file.Id] = file;
+    if (value.Property.Kind == PropertyKind.Asset && picked.Files is null)
+      foreach (var item in picked.Items ?? [])
+        if (item.Id is { Length: > 0 }) PickedFiles[item.Id] = new PickedFile(item.Id, item.Text, PublicUrl: item.Url);
 
     if (value.Multiple)
     {

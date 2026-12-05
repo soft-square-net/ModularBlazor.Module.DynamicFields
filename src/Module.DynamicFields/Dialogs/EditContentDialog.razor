@@ -40,7 +40,7 @@
       <p class="df-readonly-note" role="status">@(_reason ?? L["You can read these values, not change them."])</p>
     }
     <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions"
-                       PostId="@_postId" Culture="@_culture" Mode="@_mode" ModeChanged="m => _mode = m" Focus="@_focus" ReadOnly="_readOnly" />
+                       PostId="@_postId" Culture="@_culture" Mode="@_mode" ModeChanged="m => _mode = m" Focus="@_focus" ReadOnly="_readOnly" FocusOnIssues="true" />
   }
 </div>
 <div class="mud-dialog-actions">
