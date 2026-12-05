@@ -180,7 +180,36 @@ public sealed class ImportDisplaysHandler(IReadRepository<FieldDefinition> field
     public async ValueTask<Result<DisplayImportResult>> Handle(ImportDisplaysCommand command, CancellationToken ct)
     {
         if (access.UserId is not { Length: > 0 } me) return Result<DisplayImportResult>.Unauthorized("Sign in first.");
-        if (Refused(command.Bundle) is { } refused) return Result<DisplayImportResult>.Invalid(new ValidationError("bundle", refused));
+        var importer = new DisplayImporter(displays, clock, events, cache, tenant);
+        return await importer.RunAsync(command, me, key => FieldVersions.OfAsync(fields, key, ct), ct);
+    }
+
+    /// <summary>Why the bundle cannot be read at all, or null.</summary>
+    internal static string? Rejects(DisplayBundle? bundle)
+    {
+        if (bundle is null || bundle.Format != DisplayBundle.FormatName) return $"This is not a '{DisplayBundle.FormatName}' bundle.";
+        if (bundle.FormatVersion is < 1 or > DisplayBundle.CurrentVersion)
+            return $"Version {bundle.FormatVersion} of '{DisplayBundle.FormatName}' is not supported (up to {DisplayBundle.CurrentVersion}).";
+        if (bundle.Displays is null) return "The bundle has no displays list.";
+        if (bundle.Displays.Count > DisplayBundle.MaxDisplays) return $"A bundle holds at most {DisplayBundle.MaxDisplays} displays.";
+        if (bundle.Displays.Any(d => d is null || string.IsNullOrWhiteSpace(d.Field) || !DisplayRules.IsKey(d.Key) || d.Title is null || d.Trees?.Default is null))
+            return "Each display names its field and key, and has a title and a Default tree.";
+        if (bundle.Displays.GroupBy(d => (d.Field, d.Key)).Any(g => g.Count() > 1)) return "The bundle names a display twice.";
+        return null;
+    }
+}
+
+/// <summary>
+/// The import itself, for <see cref="ImportDisplaysCommand"/> and configuration packs, which check the caller first and
+/// say where a field's versions come from (a pack's plan includes the fields it would create).
+/// </summary>
+internal sealed class DisplayImporter(IRepository<FieldDisplay> displays, TimeProvider clock, DisplayEvents events, DisplayCache cache,
+    ITenantContext tenant)
+{
+    public async Task<Result<DisplayImportResult>> RunAsync(ImportDisplaysCommand command, string me,
+        Func<string, Task<IReadOnlyList<FieldSnapshot>?>> versionsOf, CancellationToken ct)
+    {
+        if (ImportDisplaysHandler.Rejects(command.Bundle) is { } refused) return Result<DisplayImportResult>.Invalid(new ValidationError("bundle", refused));
 
         var replace = (command.Replace ?? []).ToHashSet();
         var expected = (command.Expected ?? []).GroupBy(e => new DisplayRef(e.Field, e.Key)).ToDictionary(g => g.Key, g => g.First().Version);
@@ -191,7 +220,7 @@ public sealed class ImportDisplaysHandler(IReadRepository<FieldDefinition> field
 
         foreach (var group in command.Bundle.Displays.GroupBy(d => d.Field, StringComparer.Ordinal))
         {
-            var versions = await FieldVersions.OfAsync(fields, group.Key, ct);
+            var versions = await versionsOf(group.Key);
             var count = versions is null ? 0 : await displays.CountAsync(new DisplayCountSpec(group.Key), ct);
             foreach (var source in group)
             {
@@ -273,19 +302,6 @@ public sealed class ImportDisplaysHandler(IReadRepository<FieldDefinition> field
         if (tenant.TenantId is { } id)
             foreach (var field in added.Select(a => a.Display.FieldKey).Distinct()) cache.Forget(id, field);
         return new DisplayImportResult(true, items);
-    }
-
-    private static string? Refused(DisplayBundle? bundle)
-    {
-        if (bundle is null || bundle.Format != DisplayBundle.FormatName) return $"This is not a '{DisplayBundle.FormatName}' bundle.";
-        if (bundle.FormatVersion is < 1 or > DisplayBundle.CurrentVersion)
-            return $"Version {bundle.FormatVersion} of '{DisplayBundle.FormatName}' is not supported (up to {DisplayBundle.CurrentVersion}).";
-        if (bundle.Displays is null) return "The bundle has no displays list.";
-        if (bundle.Displays.Count > DisplayBundle.MaxDisplays) return $"A bundle holds at most {DisplayBundle.MaxDisplays} displays.";
-        if (bundle.Displays.Any(d => d is null || string.IsNullOrWhiteSpace(d.Field) || !DisplayRules.IsKey(d.Key) || d.Title is null || d.Trees?.Default is null))
-            return "Each display names its field and key, and has a title and a Default tree.";
-        if (bundle.Displays.GroupBy(d => (d.Field, d.Key)).Any(g => g.Count() > 1)) return "The bundle names a display twice.";
-        return null;
     }
 
     /// <summary>
