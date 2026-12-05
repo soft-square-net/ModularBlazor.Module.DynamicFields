@@ -479,3 +479,11 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 /* MD3: a withdrawn file in the editor: a dashed box in text colors (contrast), with Replace… beside it. */
 .df-withdrawn { flex-wrap: wrap; align-items: center; gap: 6px; }
 .df-withdrawn-box { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px dashed var(--mud-palette-text-secondary); border-radius: 6px; color: var(--mud-palette-text-primary); overflow-wrap: anywhere; }
+
+/* The builder's search and sharing defaults of a post kind (W9 P2). */
+.df-seo-defaults { border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; padding: 0.75rem 1rem; margin-block: 0.75rem; }
+.df-seo-defaults > legend { padding-inline: 0.25rem; }
+.df-seo-ai { margin-block-start: 0.5rem; }
+.df-seo-ai__list { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.25rem; }
+.df-seo-ai__list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.df-seo-ai__label { font-weight: 500; }

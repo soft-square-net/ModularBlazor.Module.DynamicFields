@@ -117,6 +117,37 @@ public sealed class PackStore : IDisposable
     }
 
     [Fact]
+    public async Task AKindsSearchAndSharingDefaultsTravelWithThePack()
+    {
+        await SeedSourceAsync();
+        var defaults = new SeoDefaults("{headline} | {site}", "{summary}", "{headline} – {section}", "Read: {summary}", "file-og-1");
+        await using (var context = _database.For("acme"))
+        {
+            var fields = new EfRepository<FieldDefinition>(context);
+            var all = await fields.ListAsync(Ct);
+            var news = all.Single(f => f.Key == "post.news");
+            news.EditDraft(news.Draft with { SeoDefaults = defaults }, Now);
+            news.Publish(all.Where(f => f.LatestVersion > 0).ToDictionary(f => f.Key, f => f.LatestVersion), "u1", Now);
+            await fields.UpdateAsync(news, Ct);
+        }
+
+        var content = await ExportAsync();
+        content.GetRawText().ShouldContain("{headline} | {site}");
+
+        var done = await WithAsync("globex", p => p.ApplyAsync(Request(content), Ct));
+        done.Items.ShouldAllBe(i => !i.Blocks, Report(done.Items));
+        await using (var context = _database.For("globex"))
+        {
+            var installed = (await new EfRepository<FieldDefinition>(context).ListAsync(new FieldsByKeysSpec(["post.news"]), Ct)).Single();
+            installed.Draft.SeoDefaults.ShouldBe(defaults);
+            installed.GetVersion(installed.LatestVersion)!.Snapshot.SeoDefaults.ShouldBe(defaults);
+        }
+
+        // The same defaults again: nothing to do.
+        (await WithAsync("globex", p => p.ApplyAsync(Request(content), Ct))).Items.ShouldAllBe(i => i.Action == PackActions.Skip);
+    }
+
+    [Fact]
     public async Task UndoTakesBackWhatTheApplyMade()
     {
         await SeedSourceAsync();

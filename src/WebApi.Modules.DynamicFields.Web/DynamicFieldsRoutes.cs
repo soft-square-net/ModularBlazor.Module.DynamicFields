@@ -52,6 +52,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Content.ApplyTranslations.Map(content);
         Content.BuildJsonLd.Map(content);
         Content.CheckRichResult.Map(content);
+        Content.ResolveSeoDefaults.Map(content);
 
         var catalog = app.MapGroup("/catalog").WithTags("Catalog").AddEndpointFilter<DynamicFieldsProblemsFilter>();
 

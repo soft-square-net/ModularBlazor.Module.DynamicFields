@@ -113,6 +113,14 @@ public static partial class JsonLdBuilder
             if (ld[name] is JsonValue own && own.TryGetValue<string>(out var lead) && lead.Length > 0) body.Insert(0, lead);
             ld[name] = string.Join("\n\n", body);
         }
+        // W9 P2: a post with no image of its own (nor in its contents) has its kind's fallback image, as the page's head.
+        if (ld["image"] is null && rootField.SeoDefaults?.Image is { Length: > 0 } kindImage && options.AssetOf(kindImage) is { } fallback)
+        {
+            var image = new JsonObject { ["@type"] = "ImageObject", ["url"] = fallback.Url };
+            if (fallback.Width is { } width) image["width"] = width;
+            if (fallback.Height is { } height) image["height"] = height;
+            ld["image"] = image;
+        }
         return new JsonLdDocument(ld, walk.Skipped);
     }
 
