@@ -55,6 +55,7 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `GET /fields?page=&pageSize=&search=&canBeRoot=` | `dynamicfields.read` | `ListFieldsQuery`: one page by key; `canBeRoot=true`: the fields a post can be made of |
 | `GET /fields/{key}` | `dynamicfields.read` | `GetFieldQuery`: the draft and the list of versions |
 | `GET /fields/{key}/versions/{number}` | `dynamicfields.read` | `GetFieldVersionQuery`: a published version (0: the newest), with its content and style as JSON Schema 2020-12 |
+| `GET /fields/{key}/compare?from=&to=` | `dynamicfields.read` | `CompareFieldVersionsQuery`: what changed between two versions (`from`/`to`: a number, `draft` or `latest`), each side with its definition and node schema; read-only ([docs/compare-versions.md](docs/compare-versions.md)) |
 | `POST /fields` `{ key, draft }` | `dynamicfields.manage` | `CreateFieldCommand`: 201 with the field; 409 if the key exists |
 | `PUT /fields/{key}/draft` `{ version, draft }` | `dynamicfields.manage` | `EditFieldDraftCommand`: 409 if the field changed since `version` |
 | `POST /fields/{key}/publish` `{ version }` | `dynamicfields.manage` | `PublishFieldCommand`: the next version; 409 if a child field is not published yet, or a root field has no URL prefix or another published root field's |
@@ -71,6 +72,7 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `POST /catalog/starter-fields/body-upgrade?dryRun=` | `dynamicfields.manage` | `UpgradeStarterPostsToBodyCommand`: publishes a new version of each installed starter post kind that still has blocks at its top, holding one `block.body` instead (installing the body's fields first); earlier versions stay; `{ dryRun, installed, upgraded: [{ key, fromVersion, version, bodyVersion, schemaProperty }], alreadyBody, skipped: [{ key, reason }] }` |
 | `GET /fields/{key}/displays` | `dynamicfields.read` | `ListDisplaysQuery`: the field's displays, each with its newest revision, what it fits, the draft flag and `fitsLatestVersion` (false: a display to fix) |
 | `GET /fields/{key}/displays/{display}?revision=&draft=` | `dynamicfields.read` | `GetDisplayQuery`: the draft, a revision, or the newest revision |
+| `GET /fields/{key}/displays/{display}/compare?from=&to=` | `dynamicfields.read` | `CompareDisplayRevisionsQuery`: what changed between two revisions (or the draft): title, fits, device views, nodes by id; read-only |
 | `PUT /fields/{key}/displays/{display}/draft` `{ version, draft }` | `dynamicfields.displays` | `SaveDisplayDraftCommand`: version 0 creates the display; 400 with every error (JSON Pointers); warnings come back with the draft |
 | `POST /fields/{key}/displays/{display}/publish` `{ version }` | `dynamicfields.displays` | `PublishDisplayCommand`: the next revision, checked against each field version it fits; raises `dynamicfields.display-published.v1` |
 | `DELETE /fields/{key}/displays/{display}?version=` | `dynamicfields.displays` | `DeleteDisplayCommand`: 204; a published display raises the event with `removed: true` |
@@ -209,7 +211,11 @@ stepper for a new field and the same steps as tabs for an existing one; see
 **Preview** opens a non-modal window that follows the unsaved draft: the edit form exactly as authors will see it, and
 the values as schema.org JSON-LD, built by the server from the draft (`POST /content/jsonld` with `draft`).
 The draft's JSON stays available in the **JSON** tab. Save, Publish, "Try the editor" (the edit dialog on the newest
-version) and Delete (while never published) are at the top. Everything goes through `DynamicFieldsClient`, so what a
+version) and Delete (while never published) are at the top. **Compare versions** (a published field) opens a
+non-modal window with two versions, or the saved draft, side by side: a short summary by area (values, kinds, widgets,
+`x-index`, validation, form modes, ...) and a Monaco "Raw" tab of the node schema or the definition; the Displays tab's
+**Compare revisions** does the same for a display. It only reads; see [docs/compare-versions.md](docs/compare-versions.md)
+([العربية](docs/compare-versions.ar.md)). Everything goes through `DynamicFieldsClient`, so what a
 user may do is what the API allows; its errors (403, 409 with the broken rule, ...) show as messages.
 
 The **Displays** tab (a published field) edits the field's displays ([docs/displays.md](docs/displays.md), "Editing"):

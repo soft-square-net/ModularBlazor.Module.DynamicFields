@@ -196,6 +196,51 @@
         }
       }
     },
+    "/api/dynamicfields/fields/{key}/compare": {
+      "get": {
+        "tags": [
+          "Fields"
+        ],
+        "summary": "What changed from one field version to another: from and to are a version number, 'draft' or 'latest' (the default). Each side carries its definition and its node schema; changes name values, widgets, x-index, validation and form modes.",
+        "operationId": "DynamicFields_CompareFieldVersions",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldComparisonDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/fields/{key}/draft": {
       "put": {
         "tags": [
@@ -401,6 +446,59 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/compare": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "What changed from one display revision to another: from and to are a revision number, 'draft' or 'latest' (the default). Nodes are matched by id per device tree.",
+        "operationId": "DynamicFields_CompareDisplayRevisions",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayComparisonDto"
+                }
+              }
+            }
           }
         }
       }
@@ -967,6 +1065,33 @@
           }
         }
       },
+      "ChangeArea": {
+        "enum": [
+          "Basics",
+          "Value",
+          "Kind",
+          "Widget",
+          "Index",
+          "Validation",
+          "Group",
+          "Order",
+          "Style",
+          "Child",
+          "FormMode",
+          "View",
+          "Node"
+        ],
+        "type": "string"
+      },
+      "ChangeOp": {
+        "enum": [
+          "Added",
+          "Removed",
+          "Changed",
+          "Moved"
+        ],
+        "type": "string"
+      },
       "ChildRule": {
         "required": [
           "fieldKey"
@@ -1104,6 +1229,75 @@
         "properties": {
           "root": {
             "$ref": "#/components/schemas/ContentNode"
+          }
+        }
+      },
+      "DisplayCompareSide": {
+        "required": [
+          "side",
+          "revision",
+          "isDraft",
+          "publishedAt",
+          "publishedBy",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "DisplayComparisonDto": {
+        "required": [
+          "field",
+          "key",
+          "from",
+          "to",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/DisplayCompareSide"
+          },
+          "to": {
+            "$ref": "#/components/schemas/DisplayCompareSide"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevisionChange"
+            }
           }
         }
       },
@@ -1599,6 +1793,75 @@
           },
           "draft": {
             "$ref": "#/components/schemas/DisplayDraft"
+          }
+        }
+      },
+      "FieldCompareSide": {
+        "required": [
+          "side",
+          "number",
+          "isDraft",
+          "publishedAt",
+          "publishedBy",
+          "definition",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "FieldComparisonDto": {
+        "required": [
+          "key",
+          "from",
+          "to",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/FieldCompareSide"
+          },
+          "to": {
+            "$ref": "#/components/schemas/FieldCompareSide"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevisionChange"
+            }
           }
         }
       },
@@ -2634,6 +2897,49 @@
             }
           },
           "displays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RevisionChange": {
+        "required": [
+          "area",
+          "op",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/ChangeArea"
+          },
+          "op": {
+            "$ref": "#/components/schemas/ChangeOp"
+          },
+          "path": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
             "type": [
               "null",
               "string"

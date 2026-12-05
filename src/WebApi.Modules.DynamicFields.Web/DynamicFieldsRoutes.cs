@@ -22,6 +22,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Fields.List.Map(fields);
         Fields.Get.Map(fields);
         Fields.GetVersion.Map(fields);
+        Fields.Compare.Map(fields);
         Fields.Create.Map(fields);
         Fields.EditDraft.Map(fields);
         Fields.Publish.Map(fields);
@@ -32,6 +33,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
 
         Displays.List.Map(fieldDisplays);
         Displays.Get.Map(fieldDisplays);
+        Displays.Compare.Map(fieldDisplays);
         Displays.SaveDraft.Map(fieldDisplays);
         Displays.Publish.Map(fieldDisplays);
         Displays.Delete.Map(fieldDisplays);
