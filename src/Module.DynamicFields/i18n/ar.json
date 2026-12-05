@@ -712,5 +712,11 @@
   "Empty: Media has no text for this file in this language yet.": "فارغ: لا نص لهذا الملف في الوسائط بهذه اللغة بعد.",
   "Empty: the published post takes Media's text for this file.": "فارغ: يأخذ المنشور المنشور نص الوسائط لهذا الملف.",
   "Use Media's {0} instead of this text": "استخدم {0} من الوسائط بدلا من هذا النص",
-  "Use Media's": "استخدم نص الوسائط"
+  "Use Media's": "استخدم نص الوسائط",
+  "Replace…": "استبدال…",
+  "Replace the withdrawn file of {0}": "استبدال الملف المحجوب في {0}",
+  "Withdrawn for a legal reason.": "حُجب لسبب قانوني.",
+  "Withdrawn: the rights to use it ended.": "حُجب: انتهت حقوق استخدامه.",
+  "Withdrawn by an editorial decision.": "حُجب بقرار تحريري.",
+  "Replace it before publishing again.": "استبدله قبل النشر من جديد."
 }

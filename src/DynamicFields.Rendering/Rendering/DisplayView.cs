@@ -361,14 +361,19 @@ public sealed class DisplayView : ComponentBase
                     Date(node, p, value, attributes);
                     break;
                 case "image":
-                    foreach (var item in Values.Items(value)) Image(node, scope, p, item, attributes);
+                    foreach (var item in Values.Items(value))
+                        if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, shownAs, gone, attributes);
+                        else Image(node, scope, p, item, attributes);
                     break;
                 case "video" or "audio":
-                    foreach (var item in Values.Items(value)) Media(node, shownAs, item, attributes);
+                    foreach (var item in Values.Items(value))
+                        if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, shownAs, gone, attributes);
+                        else Media(node, shownAs, item, attributes);
                     break;
                 case "download":
                     foreach (var item in Values.Items(value))
-                        if (_sources.File(Values.Id(item)) is { } file)
+                        if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, shownAs, gone, attributes);
+                        else if (_sources.File(Values.Id(item)) is { } file)
                         {
                             b.OpenElement(_seq++, "a");
                             b.AddAttribute(_seq++, "href", file.Url);
@@ -551,6 +556,59 @@ public sealed class DisplayView : ComponentBase
             Common(node, NodeKinds.Value, img);
             b.CloseElement();
             if (markup.Sources.Count > 0) b.CloseElement();
+        }
+
+        /// <summary>
+        /// A withdrawn file's placeholder (MD3, <see cref="WithdrawnAsset"/>): a box with the localized "Image withdrawn",
+        /// never a link (even inside a <c>link</c> node it holds no address of its own) and never the file's address. An
+        /// image or video keeps its place: the display's crop, else the file's own aspect ratio (<c>aspect-ratio</c> on the
+        /// web; on AMP a responsive <c>amp-layout</c> with that width and height, which needs no extension script).
+        /// </summary>
+        private void Withdrawn(DisplayNode node, Scope scope, string shownAs, WithdrawnAsset asset, Dictionary<string, object> attributes)
+        {
+            const string look = "display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;"
+                + "background:" + WithdrawnAsset.Background + ";color:" + WithdrawnAsset.Foreground;
+            var label = WithdrawnAsset.Label(_culture, shownAs);
+            var sized = shownAs is "image" or "video";
+            var aspect = node.Option("aspect") ?? node.Token("aspect") ?? StyleToken(scope.Content.Style, "aspect");
+            var (w, h) = asset.BoxSize(shownAs == "image" ? Renditions.CropFor(aspect) : null);
+            // The box says its own language: a list has no lang of its own, and other languages than Arabic get English.
+            var arabic = _culture.Split('-')[0].Equals("ar", StringComparison.OrdinalIgnoreCase);
+            var box = new Dictionary<string, object>(attributes)
+            {
+                ["data-df-withdrawn"] = asset.Reason,
+                ["lang"] = arabic ? _culture : "en",
+                ["dir"] = arabic ? "rtl" : "ltr"
+            };
+            // An image or video stays a picture with a name; an audio or a download is just the text.
+            if (sized)
+            {
+                box["role"] = "img";
+                box["aria-label"] = label;
+            }
+            if (_amp && sized)
+            {
+                box["layout"] = "responsive";
+                box["width"] = w.ToString(CultureInfo.InvariantCulture);
+                box["height"] = h.ToString(CultureInfo.InvariantCulture);
+                b.OpenElement(_seq++, "amp-layout");
+                Common(node, NodeKinds.Value, box);
+                b.OpenElement(_seq++, "div");
+                b.AddAttribute(_seq++, "aria-hidden", "true");
+                b.AddAttribute(_seq++, "style", "position:absolute;top:0;right:0;bottom:0;left:0;" + look);
+                b.AddContent(_seq++, label);
+                b.CloseElement();
+                b.CloseElement();
+                return;
+            }
+            box["style"] = (sized ? string.Create(CultureInfo.InvariantCulture, $"width:100%;aspect-ratio:{w}/{h};") : "") + look;
+            b.OpenElement(_seq++, "div");
+            Common(node, NodeKinds.Value, box);
+            b.OpenElement(_seq++, "span");
+            if (sized) b.AddAttribute(_seq++, "aria-hidden", "true");
+            b.AddContent(_seq++, label);
+            b.CloseElement();
+            b.CloseElement();
         }
 
         /// <summary>

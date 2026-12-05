@@ -29,6 +29,7 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
         var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, query.Content, query.Style);
         await LookupReferences.CheckAsync([(node, version.Snapshot, "")], lookups, issues, ct);
         await UserReferences.CheckAsync([(node, version.Snapshot, "")], users, issues, ct);
-        return ContentReport.Of(issues);
+        // MD3: a withdrawn file's placeholder is kept on save, with a warning to replace it before publishing.
+        return ContentReport.Of(issues, WithdrawnAssets.Find(version.Snapshot, query.Content));
     }
 }

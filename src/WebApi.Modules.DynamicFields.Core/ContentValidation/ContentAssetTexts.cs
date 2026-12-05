@@ -47,7 +47,9 @@ public static class ContentAssetTexts
         var keys = new HashSet<string>(StringComparer.Ordinal);
         if (content.ValueKind != JsonValueKind.Object) return keys;
         foreach (var (asset, slots) in Slots(field))
-            if (content.TryGetProperty(asset, out var value) && value.ValueKind == JsonValueKind.String && value.GetString()!.Trim().Length > 0)
+            if (content.TryGetProperty(asset, out var value)
+                && ((value.ValueKind == JsonValueKind.String && value.GetString()!.Trim().Length > 0)
+                    || WithdrawnAssets.Is(value))) // MD3: a withdrawn file's texts are dropped; the editor replaces the file
                 keys.UnionWith(slots.Values);
         return keys;
     }

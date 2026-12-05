@@ -151,7 +151,8 @@ public sealed class SchemaContentValidator : IContentValidator
         {
             var node = new ContentNode(field.Key, field.Version, content, style);
             var compiled = Compile(field);
-            Map(compiled, node, children: null, "", compiled.Schema.Evaluate(Instance(node, children: null), Evaluation), []);
+            Map(compiled, node, children: null, "", compiled.Schema.Evaluate(Instance(field, node, children: null), Evaluation), []);
+            Withdrawn(field, content, "/content");
         }
 
         private void Node(ContentNode node, string path, int depth, bool isRoot, List<ContentIssue>? fromParent)
@@ -182,7 +183,8 @@ public sealed class SchemaContentValidator : IContentValidator
 
             var children = node.Children ?? [];
             var forChildren = new Dictionary<int, List<ContentIssue>>();
-            Map(compiled, node, children, path, compiled.Schema.Evaluate(Instance(node, children), Evaluation), forChildren);
+            Map(compiled, node, children, path, compiled.Schema.Evaluate(Instance(field, node, children), Evaluation), forChildren);
+            Withdrawn(field, node.Content, $"{path}/content");
 
             for (var i = 0; i < children.Count; i++)
                 if (children[i] is { } child)
@@ -204,12 +206,13 @@ public sealed class SchemaContentValidator : IContentValidator
 
         /// <summary>
         /// The node as its schema reads it: field, version, content and style as sent, and each child by its field and
-        /// version only (its own values are checked when the walk reaches it). The node id is the walk's.
+        /// version only (its own values are checked when the walk reaches it). The node id is the walk's. A withdrawn
+        /// file's placeholder (MD3) is read as a file id: its shape is checked by <see cref="Withdrawn"/>, as the legacy rules do.
         /// </summary>
-        private static JsonElement Instance(ContentNode node, IReadOnlyList<ContentNode?>? children)
+        private static JsonElement Instance(FieldSnapshot field, ContentNode node, IReadOnlyList<ContentNode?>? children)
         {
             var instance = new JsonObject { ["field"] = node.Field, ["fieldVersion"] = node.FieldVersion };
-            if (node.Content.ValueKind != JsonValueKind.Undefined) instance["content"] = JsonNode.Parse(node.Content.GetRawText());
+            if (node.Content.ValueKind != JsonValueKind.Undefined) instance["content"] = StandIns(field, node.Content);
             if (node.Style.ValueKind != JsonValueKind.Undefined) instance["style"] = JsonNode.Parse(node.Style.GetRawText());
             if (children is not null)
                 instance["children"] = new JsonArray([.. children.Select(c => c is null ? null : (JsonNode)new JsonObject
@@ -218,6 +221,37 @@ public sealed class SchemaContentValidator : IContentValidator
                     ["fieldVersion"] = c.FieldVersion
                 })]);
             return JsonSerializer.SerializeToElement(instance);
+        }
+
+        /// <summary>The content, with each withdrawn file's placeholder replaced by a stand-in file id.</summary>
+        private static JsonNode? StandIns(FieldSnapshot field, JsonElement content)
+        {
+            var node = JsonNode.Parse(content.GetRawText());
+            if (node is not JsonObject values) return node;
+            const string standIn = "withdrawn";
+            foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Asset))
+            {
+                if (!content.TryGetProperty(p.Key, out var value)) continue;
+                if (WithdrawnAssets.Is(value)) values[p.Key] = standIn;
+                else if (value.ValueKind == JsonValueKind.Array && values[p.Key] is JsonArray items)
+                {
+                    var i = 0;
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        if (WithdrawnAssets.Is(item)) items[i] = standIn;
+                        i++;
+                    }
+                }
+            }
+            return values;
+        }
+
+        /// <summary>The shape of each withdrawn file's placeholder in a node's content (<see cref="WithdrawnAssets.Check"/>).</summary>
+        private void Withdrawn(FieldSnapshot field, JsonElement content, string path)
+        {
+            var issues = new List<ContentIssue>();
+            foreach (var (at, p, value) in WithdrawnAssets.In(field, content, path)) WithdrawnAssets.Check(p, value, at, issues);
+            foreach (var issue in issues) Add(issue.Path, issue.Message);
         }
 
         // ---- the library's errors, as the legacy issues ---------------------------------------------------------------

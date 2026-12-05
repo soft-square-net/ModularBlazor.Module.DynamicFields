@@ -165,6 +165,9 @@ public static class PageJsonLd
 
         private void AddMedia(JsonObject ld, string name, RenderField field, RenderContent node)
         {
+            // MD3: a media content whose file was withdrawn is left out as a whole.
+            if (field.Properties.Any(p => p.SchemaProperty == "contentUrl" && p.Kind == PropertyKind.Asset
+                && WithdrawnAsset.Is(Rendering.Values.Get(node.Content, p.Key)))) return;
             var media = new JsonObject { ["@type"] = field.SchemaType };
             Values(media, field, node.Content, contentFile: true);
             if (media["contentUrl"] is null && !placeholders) return;
@@ -178,6 +181,8 @@ public static class PageJsonLd
             {
                 if (p.SchemaProperty is not { } name || p.Kind == PropertyKind.User) continue;
                 var value = Rendering.Values.Get(content, p.Key);
+                // MD3: a withdrawn file is left out (never a placeholder text, even in a preview).
+                if (p.Kind == PropertyKind.Asset && WithdrawnAsset.Is(value)) continue;
 
                 if (contentFile && name == "contentUrl" && p.Kind == PropertyKind.Asset)
                 {
@@ -190,7 +195,7 @@ public static class PageJsonLd
                     continue;
                 }
 
-                List<JsonNode> items = [.. Rendering.Values.Items(value).Select(i => Convert(p, name, i)).OfType<JsonNode>()];
+                List<JsonNode> items = [.. Rendering.Values.Items(value).Where(i => !WithdrawnAsset.Is(i)).Select(i => Convert(p, name, i)).OfType<JsonNode>()];
                 if (items.Count == 0)
                 {
                     if (placeholders) Add(target, name, JsonValue.Create($"‹{p.Label}›"));

@@ -1,0 +1,156 @@
+{
+  "display": "full (starter)",
+  "tree": "Default",
+  "amp": false,
+  "head": [
+    "title: افتتاح الخط الرابع لمترو القاهرة - أخبار المثال",
+    "meta description: يربط الخط الجديد الجيزة بالقاهرة الجديدة ويخدم مليون راكب يوميا.",
+    "meta robots: max-image-preview:large",
+    "link canonical: https://news.example.test/ar/news/line-4",
+    "link amphtml: https://news.example.test/ar/news/line-4/amp",
+    "link alternate ar: https://news.example.test/ar/news/line-4",
+    "link alternate en: https://news.example.test/en/news/line-4",
+    "link alternate x-default: https://news.example.test/en/news/line-4",
+    "meta og:type: article",
+    "meta og:title: الخط الرابع يفتتح اليوم",
+    "meta og:description: يربط الخط الجديد الجيزة بالقاهرة الجديدة ويخدم مليون راكب يوميا.",
+    "meta og:url: https://news.example.test/ar/news/line-4",
+    "meta og:site_name: أخبار المثال",
+    "meta og:locale: ar",
+    "meta og:locale:alternate: en",
+    "meta article:published_time: 2026-11-30T08:00:00+02:00",
+    "meta article:modified_time: 2026-11-30T10:30:00+02:00",
+    "meta article:section: مدن",
+    "meta article:tag: مترو القاهرة",
+    "meta article:tag: النقل",
+    "meta twitter:card: summary",
+    "meta twitter:site: @examplenews",
+    "meta twitter:title: الخط الرابع يفتتح اليوم",
+    "meta twitter:description: مليون راكب يوميا"
+  ],
+  "headings": [
+    "h1: افتتاح الخط الرابع لمترو القاهرة",
+    "h2: المحطات",
+    "h2: صور"
+  ],
+  "images": [
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+      "width": "1200",
+      "height": "1200",
+      "alt": "خريطة",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "4: https://api.example.test/api/storage/public/acme/img-map/320x320/map.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc 1200w",
+      "sources": [
+        "image/webp: 4: https://api.example.test/api/storage/public/acme/img-map/320x320/map.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.webp?v=v1abc 1200w"
+      ]
+    },
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+      "width": "640",
+      "height": "480",
+      "alt": "عربة",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "2: https://api.example.test/api/storage/public/acme/img-small/320x240/small.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc 640w",
+      "sources": [
+        "image/webp: 2: https://api.example.test/api/storage/public/acme/img-small/320x240/small.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-small/640x480/small.webp?v=v1abc 640w"
+      ]
+    }
+  ],
+  "media": [],
+  "times": [
+    "datePublished: 2026-11-30T08:00:00+02:00",
+    "dateModified: 2026-11-30T10:30:00+02:00"
+  ],
+  "links": [
+    "tag: مدن → https://news.example.test/ar/cities",
+    "author: سارة عادل → https://news.example.test/ar/authors/sara-adel",
+    "tag: مترو القاهرة → https://news.example.test/ar/tags/cairo-metro",
+    "tag: النقل → https://news.example.test/ar/tags/transport"
+  ],
+  "jsonLd": {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "url": "https://news.example.test/ar/news/line-4",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://news.example.test/ar/news/line-4"
+    },
+    "headline": "افتتاح الخط الرابع لمترو القاهرة",
+    "description": "يربط الخط الجديد الجيزة بالقاهرة الجديدة ويخدم مليون راكب يوميا.",
+    "author": [
+      {
+        "@type": "Person",
+        "name": "سارة عادل",
+        "url": "https://news.example.test/ar/authors/sara-adel"
+      }
+    ],
+    "datePublished": "2026-11-30T08:00:00+02:00",
+    "dateModified": "2026-11-30T10:30:00+02:00",
+    "articleSection": "مدن",
+    "keywords": [
+      "مترو القاهرة",
+      "النقل"
+    ],
+    "about": [
+      {
+        "@type": "Organization",
+        "name": "مترو القاهرة",
+        "description": "شبكة المترو",
+        "sameAs": [
+          "https://www.wikidata.org/wiki/Q11887"
+        ],
+        "url": "https://news.example.test/ar/tags/cairo-metro"
+      }
+    ],
+    "dateline": "القاهرة",
+    "isAccessibleForFree": true,
+    "inLanguage": "ar",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Example News",
+      "url": "https://news.example.test",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://news.example.test/logo.png",
+        "width": 600,
+        "height": 60
+      }
+    },
+    "citation": {
+      "@type": "Quotation",
+      "text": "إنه يوم عظيم",
+      "spokenByCharacter": {
+        "@type": "Person",
+        "name": "الوزير"
+      }
+    },
+    "associatedMedia": [
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+        "width": 1200,
+        "height": 1200,
+        "description": "خريطة"
+      },
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+        "width": 640,
+        "height": 480,
+        "description": "عربة"
+      }
+    ],
+    "articleBody": "افتتح الخط الرابع اليوم.\n\nالمحطات"
+  },
+  "withdrawn": [
+    "<div data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"ar\" dir=\"rtl\" role=\"img\" aria-label=\"صورة محجوبة\" style=\"width:100%;aspect-ratio:1200/675;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:var(--df-withdrawn-bg,#e5e7eb);color:var(--df-withdrawn-fg,#374151)\" data-df-node=\"value\" data-df-id=\"lead\" data-mb-width=\"wide\"><span aria-hidden=\"true\">صورة محجوبة</span></div>",
+    "<div data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"ar\" dir=\"rtl\" role=\"img\" aria-label=\"صورة محجوبة\" style=\"width:100%;aspect-ratio:900/1200;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;background:var(--df-withdrawn-bg,#e5e7eb);color:var(--df-withdrawn-fg,#374151)\" data-df-node=\"value\" data-df-id=\"image\"><span aria-hidden=\"true\">صورة محجوبة</span></div>"
+  ]
+}

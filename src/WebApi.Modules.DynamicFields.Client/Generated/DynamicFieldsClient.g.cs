@@ -145,11 +145,11 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Check a content tree against its published fields; every problem comes back with a JSON Pointer.
+        /// Check a content tree against its published fields; every problem comes back with a JSON Pointer. publish=true: as before a publish (a withdrawn file must be replaced).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<ContentReport> ValidateContentAsync(ContentTree body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<ContentReport> ValidateContentAsync(ContentTree body, bool? publish = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -1561,11 +1561,11 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Check a content tree against its published fields; every problem comes back with a JSON Pointer.
+        /// Check a content tree against its published fields; every problem comes back with a JSON Pointer. publish=true: as before a publish (a withdrawn file must be replaced).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="DynamicFieldsApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<ContentReport> ValidateContentAsync(ContentTree body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<ContentReport> ValidateContentAsync(ContentTree body, bool? publish = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (body == null)
                 throw new System.ArgumentNullException("body");
@@ -1587,6 +1587,12 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
                 
                     // Operation Path: "api/dynamicfields/content/validate"
                     urlBuilder_.Append("api/dynamicfields/content/validate");
+                    urlBuilder_.Append('?');
+                    if (publish != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("publish")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(publish, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
 
                     PrepareRequest(client_, request_, urlBuilder_);
 
