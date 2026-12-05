@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using soft.square.net.Module.DynamicFields.Dialogs;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
 
 namespace soft.square.net.Module.DynamicFields.Builder;
@@ -27,6 +28,12 @@ public sealed partial class FieldBuilderState
     /// <summary>A root field's value groups (main, seo), in order; the first holds the values with no group.</summary>
     public List<GroupRow> Groups { get; } = [];
 
+    /// <summary>The field's form modes besides the whole form (P3), in order.</summary>
+    public List<FormModeRow> FormModes { get; } = [];
+
+    /// <summary>The mode editors open with until the user chooses (null: the whole form).</summary>
+    public string? DefaultFormMode { get; set; }
+
     /// <summary>Whether the values are grouped: a root field with at least one group.</summary>
     public bool Grouped => CanBeRoot && Groups.Count > 0;
 
@@ -46,6 +53,8 @@ public sealed partial class FieldBuilderState
         state.Style.AddRange(draft.Style.Select(StyleRow.From));
         state.Children.AddRange(draft.Children.Select(c => new ChildRow { FieldKey = c.FieldKey, Min = c.Min ?? 0, Max = c.Max }));
         state.Groups.AddRange((draft.Groups ?? []).Select(g => new GroupRow { Key = g.Key, Label = g.Label, Description = g.Description }));
+        state.FormModes.AddRange((draft.FormModes ?? []).Select(FormModeRow.From));
+        state.DefaultFormMode = draft.DefaultFormMode;
         return state;
     }
 
@@ -60,8 +69,111 @@ public sealed partial class FieldBuilderState
         UrlPrefix = CanBeRoot ? Blank(UrlPrefix) : null,
         Properties = [.. Properties.Select(p => p.ToModel(GroupOf(p)))],
         Style = [.. Style.Select(s => s.ToModel())],
-        Children = [.. Children.Select(c => new ChildRule { FieldKey = c.FieldKey, Min = c.Min, Max = c.Max })]
+        Children = [.. Children.Select(c => new ChildRule { FieldKey = c.FieldKey, Min = c.Min, Max = c.Max })],
+        FormModes = FormModesModel() is { Count: > 0 } modes ? modes : null,
+        DefaultFormMode = DefaultFormMode is { } d && FormModesModel().Any(m => m.Key == d) ? d : null
     };
+
+    /// <summary>
+    /// The form modes as the API takes them: values the field no longer has dropped, widgets that no longer fit dropped
+    /// (the value's own then applies), groups only on a grouped field. A mode left with no value is not sent.
+    /// </summary>
+    private List<FormMode> FormModesModel()
+    {
+        var properties = Properties.Where(p => p.Key.Trim().Length > 0).GroupBy(p => p.Key.Trim()).ToDictionary(g => g.Key, g => g.First());
+        var groupKeys = Grouped ? Groups.Select(g => g.Key.Trim()).ToList() : null;
+        var modes = new List<FormMode>();
+        foreach (var mode in FormModes)
+        {
+            var values = mode.Values
+                .Where(v => properties.ContainsKey(v.Key))
+                .DistinctBy(v => v.Key)
+                .Select(v =>
+                {
+                    var p = properties[v.Key];
+                    return new FormModeValue { Key = v.Key, Widget = FormModeView.Fits(v.Widget, p.Kind, p.Multiple, p.Minimum, p.Maximum) ? v.Widget : null };
+                }).ToList();
+            List<string>? groups = null;
+            if (groupKeys is not null && mode.Groups is { } chosen)
+            {
+                groups = [.. chosen.Where(groupKeys.Contains).Distinct()];
+                // A value shows under its own group: a mode that lists groups shows the groups of its values.
+                foreach (var v in values)
+                    if (GroupOf(properties[v.Key]) is { } g && !groups.Contains(g)) groups.Add(g);
+            }
+            if (values.Count == 0 || mode.Key.Trim().Length == 0) continue;
+            modes.Add(new FormMode
+            {
+                Key = mode.Key.Trim(),
+                Label = mode.Label.Trim(),
+                Description = Blank(mode.Description),
+                Values = values,
+                Groups = groups is { Count: > 0 } ? groups : null,
+                Style = mode.Style
+            });
+        }
+        return modes;
+    }
+
+    // ───────────── Find and filter (x-index) ─────────────
+
+    /// <summary>The most values of one field Search indexes (Core's FieldRules.MaxIndexedValues).</summary>
+    public const int MaxIndexedValues = 20;
+
+    /// <summary>The distinct Search names a tenant may use across every published version (the server's default setting).</summary>
+    public const int DefaultMaxIndexedNames = 200;
+
+    /// <summary>The values Search indexes, in the field's order.</summary>
+    public IEnumerable<PropertyRow> Indexed => Properties.Where(p => p.Indexed);
+
+    /// <summary>The Search name a value is indexed under: its own, else <c>{fieldKey}.{valueKey}</c>.</summary>
+    public string IndexNameOf(PropertyRow row) =>
+        row.Index?.Name is { Length: > 0 } name ? name.Trim() : $"{(Key.Trim().Length > 0 ? Key.Trim() : "field")}.{row.Key.Trim()}";
+
+    /// <summary>
+    /// What the server would refuse in this field's index settings, by value (empty key: the field as a whole): over the
+    /// cap, a name used twice, a name nested in another, a name that is not one. The tenant-wide rules (one type per
+    /// name across fields, the cap on names) are checked when the field is published.
+    /// </summary>
+    public IReadOnlyList<(string? Value, string Problem)> IndexProblems()
+    {
+        var problems = new List<(string?, string)>();
+        var indexed = Indexed.ToList();
+        if (indexed.Count > MaxIndexedValues)
+            problems.Add((null, $"A field indexes at most {MaxIndexedValues} values; this one {indexed.Count}."));
+        var names = indexed.Select(r => (Row: r, Name: IndexNameOf(r))).ToList();
+        foreach (var (row, name) in names)
+        {
+            if (!IndexNamePattern().IsMatch(name) || name.Length > 160)
+                problems.Add((row.Key, "A Search name is words of letters, digits and '-' joined by '.', starting with a lowercase letter."));
+            if (names.Count(n => n.Name == name) > 1)
+                problems.Add((row.Key, $"Another value is indexed as '{name}' too."));
+            if (names.FirstOrDefault(n => n.Name != name && (n.Name.StartsWith(name + ".", StringComparison.Ordinal) || name.StartsWith(n.Name + ".", StringComparison.Ordinal))) is { Row: not null } other)
+                problems.Add((row.Key, $"'{name}' and '{other.Name}' would nest one inside the other in Search; rename one."));
+        }
+        return problems;
+    }
+
+    [GeneratedRegex(@"^[a-z][A-Za-z0-9-]*(?:\.[a-z0-9][A-Za-z0-9-]*)*$")]
+    private static partial Regex IndexNamePattern();
+
+    /// <summary>What a kind can be indexed as (Core's FieldRules.IndexableAs); empty: Search cannot index it.</summary>
+    public static IReadOnlyList<IndexAs> IndexableAs(PropertyKind kind) => kind switch
+    {
+        PropertyKind.Text => [IndexAs.Keyword, IndexAs.Text, IndexAs.Exists],
+        PropertyKind.RichText => [IndexAs.Text],
+        PropertyKind.Integer or PropertyKind.Decimal => [IndexAs.Number, IndexAs.Exists],
+        PropertyKind.Date or PropertyKind.DateTime => [IndexAs.Date, IndexAs.Exists],
+        PropertyKind.Choice or PropertyKind.Term or PropertyKind.Keyword or PropertyKind.Lookup or PropertyKind.User => [IndexAs.Keyword, IndexAs.Exists],
+        PropertyKind.Asset => [IndexAs.Exists],
+        _ => []
+    };
+
+    /// <summary>Whether a value indexed as this can be faceted (counts per value): everything but full text.</summary>
+    public static bool CanFacet(IndexAs @as) => @as != IndexAs.Text;
+
+    /// <summary>Whether results can be sorted by a value indexed as this: keyword, number and date.</summary>
+    public static bool CanSort(IndexAs @as) => @as is IndexAs.Keyword or IndexAs.Number or IndexAs.Date;
 
     /// <summary>
     /// The group a value is saved in: its own while the field has it, else the first; none when the values are not
@@ -91,7 +203,9 @@ public sealed partial class FieldBuilderState
             Children = [.. draft.Children.Select(c => new PinnedChild { FieldKey = c.FieldKey, Version = 0, Min = c.Min ?? 0, Max = c.Max })],
             EditorDialog = draft.EditorDialog,
             Groups = draft.Groups,
-            UrlPrefix = draft.UrlPrefix
+            UrlPrefix = draft.UrlPrefix,
+            FormModes = draft.FormModes,
+            DefaultFormMode = draft.DefaultFormMode
         };
     }
 
@@ -189,6 +303,41 @@ public sealed partial class FieldBuilderState
         /// <summary>The kind <see cref="Index"/> was set for.</summary>
         public PropertyKind? IndexKind { get; set; }
 
+        /// <summary>Whether Search indexes the value (its index setting is for its current kind).</summary>
+        public bool Indexed => Index is not null && IndexKind == Kind;
+
+        /// <summary>
+        /// Turns indexing on (with the first type the kind allows) or off. Facet and sort are cleared when the type no
+        /// longer allows them.
+        /// </summary>
+        public void SetIndexed(bool on)
+        {
+            if (!on) { Index = null; IndexKind = null; return; }
+            if (Indexed) return;
+            var allowed = IndexableAs(Kind);
+            if (allowed.Count == 0) return;
+            Index = new ValueIndex { As = allowed[0] };
+            IndexKind = Kind;
+        }
+
+        /// <summary>Changes what the value is indexed as, dropping facet and sort when the new type has none.</summary>
+        public void SetIndexAs(IndexAs @as)
+        {
+            if (!Indexed) return;
+            Index!.As = @as;
+            if (!CanFacet(@as)) Index.Facet = false;
+            if (!CanSort(@as)) Index.Sort = false;
+        }
+
+        /// <summary>The widget the value is edited with in the whole form (null: its kind's default).</summary>
+        public string? Widget { get; set; }
+
+        /// <summary>The picker dialog an Asset, Keyword or Term value prefers (null: the kind's list).</summary>
+        public string? Picker { get; set; }
+
+        /// <summary>Which part of the value's own flow is open in the Values step: kind, settings, widget, help.</summary>
+        public ValuePart Part { get; set; } = ValuePart.Kind;
+
         /// <summary>Whether the row's details are shown in the builder.</summary>
         public bool Open { get; set; }
 
@@ -216,7 +365,9 @@ public sealed partial class FieldBuilderState
             UnitIdText = p.UnitId ?? "",
             Group = p.Group,
             Index = p.Index,
-            IndexKind = p.Index is null ? null : p.Kind
+            IndexKind = p.Index is null ? null : p.Kind,
+            Widget = p.Widget,
+            Picker = p.Picker
         };
 
         /// <summary>
@@ -258,7 +409,9 @@ public sealed partial class FieldBuilderState
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,
-            Index = Kind == IndexKind ? Index : null
+            Index = Kind == IndexKind ? Index : null,
+            Widget = FormModeView.Fits(Widget, Kind, Multiple, IsNumber ? Minimum : null, IsNumber ? Maximum : null) ? Widget : null,
+            Picker = Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term ? Blank(Picker) : null
         };
 
         /// <summary>The accept list as typed, lowercase, without blanks or repeats.</summary>
@@ -431,6 +584,55 @@ public sealed partial class FieldBuilderState
         };
         return typed != StyleType.Token && StyleSets.Of(typed) is { } set && values.All(v => set.Contains(v)) ? typed : type;
     }
+
+    /// <summary>The parts of one value's own flow in the Values step.</summary>
+    public enum ValuePart { Kind, Settings, Widget, Help }
+
+    /// <summary>A named editor layout: which values show, in which order, with which widget; groups; style.</summary>
+    public sealed class FormModeRow
+    {
+        public string Key { get; set; } = "";
+        public string Label { get; set; } = "";
+        public string? Description { get; set; }
+        public bool Style { get; set; } = true;
+
+        /// <summary>The values shown, in order, each with its widget in this mode (null: the value's own).</summary>
+        public List<FormModeValueRow> Values { get; } = [];
+
+        /// <summary>A root field's groups shown, in order; null: every group.</summary>
+        public List<string>? Groups { get; set; }
+
+        /// <summary>Whether the details are shown in the builder.</summary>
+        public bool Open { get; set; }
+
+        public static FormModeRow From(FormMode m)
+        {
+            var row = new FormModeRow { Key = m.Key, Label = m.Label, Description = m.Description, Style = m.Style != false,
+                Groups = m.Groups is { Count: > 0 } g ? [.. g] : null };
+            row.Values.AddRange(m.Values.Select(v => new FormModeValueRow { Key = v.Key, Widget = v.Widget }));
+            return row;
+        }
+
+        public bool Shows(string valueKey) => Values.Any(v => v.Key == valueKey);
+
+        /// <summary>Shows or hides a value; a value shown again goes last.</summary>
+        public void Toggle(string valueKey, bool on)
+        {
+            var existing = Values.FirstOrDefault(v => v.Key == valueKey);
+            if (on && existing is null) Values.Add(new FormModeValueRow { Key = valueKey });
+            else if (!on && existing is not null) Values.Remove(existing);
+        }
+    }
+
+    /// <summary>One value of a form mode.</summary>
+    public sealed class FormModeValueRow
+    {
+        public string Key { get; set; } = "";
+        public string? Widget { get; set; }
+    }
+
+    /// <summary>A form mode key not used yet: lowercase words joined by '-', never "full".</summary>
+    public string FreeModeKey(string name) => FreeKey(name, [FormModeView.Full, .. FormModes.Select(m => m.Key)]);
 
     /// <summary>A group of a root field's values: main, seo, ...</summary>
     public sealed class GroupRow

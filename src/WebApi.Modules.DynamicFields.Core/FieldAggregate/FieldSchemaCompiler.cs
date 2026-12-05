@@ -61,6 +61,26 @@ public static class FieldSchemaCompiler
                 if (g.Description is not null) group["description"] = g.Description;
                 return (JsonNode)group;
             })]);
+        if (field.FormModes is { Count: > 0 } modes)
+            schema["formModes"] = new JsonArray([.. modes.Select(m =>
+            {
+                var mode = new JsonObject
+                {
+                    ["key"] = m.Key,
+                    ["title"] = m.Label,
+                    ["values"] = new JsonArray([.. m.Values.Select(v =>
+                    {
+                        var value = new JsonObject { ["key"] = v.Key };
+                        if (v.Widget is not null) value["widget"] = v.Widget;
+                        return (JsonNode)value;
+                    })]),
+                    ["style"] = m.Style
+                };
+                if (m.Groups is { Count: > 0 } modeGroups) mode["groups"] = new JsonArray([.. modeGroups.Select(g => (JsonNode)g)]);
+                if (m.Description is not null) mode["description"] = m.Description;
+                return (JsonNode)mode;
+            })]);
+        if (field.DefaultFormMode is not null) schema["defaultFormMode"] = field.DefaultFormMode;
 
         schema["type"] = "object";
         schema["properties"] = new JsonObject
@@ -96,6 +116,8 @@ public static class FieldSchemaCompiler
             if (p.HelpText is not null) schema["description"] = p.HelpText;
             if (p.SchemaProperty is not null) schema["schemaOrgProperty"] = p.SchemaProperty;
             if (p.Group is not null) schema["group"] = p.Group;
+            if (p.Widget is not null) schema["widget"] = p.Widget;
+            if (p.Picker is not null) schema["picker"] = p.Picker;
             if (p.Kind is PropertyKind.Text or PropertyKind.RichText) schema["translatable"] = p.Translatable ?? true;
             if (Index(field.Key, p) is { } index) schema["x-index"] = index;
             properties[p.Key] = schema;

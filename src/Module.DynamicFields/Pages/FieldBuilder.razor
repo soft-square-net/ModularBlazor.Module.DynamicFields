@@ -1,4 +1,5 @@
 @page "/dynamicfields/build"
+@implements IDisposable
 @using System.Text.Encodings.Web
 @using System.Text.Json
 @using System.Text.Json.Nodes
@@ -10,11 +11,13 @@
 @inject IModuleDialogs ModuleDialogs
 
 @*
-  The field builder: a field's draft as a form. Pick a schema.org type and its suggested values are added; add more from
-  the type's properties, style choices from the presets, and the fields it may contain. The preview beside it is the
-  edit-content form exactly as authors will see it, with the schema.org data the values become. The draft's JSON stays
-  available as the "JSON" tab. Saving and publishing go through the same API as everything else. The "Displays" tab
-  edits the field's displays: the templates that show its content (DisplaysTab).
+  The field builder (DynamicFields v2 P3): a field's draft as a stepper, like Drupal's "Add field" flow. A new field goes
+  step by step (Basics, Schema.org type, Values, Style, Structure, Form modes, Find and filter, Review and publish), with
+  Back and Next; an existing field shows the same steps as tabs. Each value has its own flow: kind, settings, widget and
+  picker, help. The preview is on demand: the Preview button in the step bar opens a non-modal MudTail window
+  (Module.DynamicFields/field-preview) that follows the draft as it changes. The draft's JSON stays available as the
+  "JSON" tab, and "Displays" edits the field's displays (DisplaysTab). Saving and publishing go through the same API as
+  everything else.
 *@
 
 <PageHeader Title="@(IsNew ? L["New field"] : _detail?.Draft.Title ?? FieldKey)" />
@@ -37,22 +40,10 @@
         }
       </p>
     </div>
-    @if (_s is not null)
+    @if (_s is not null && !IsNew)
     {
       <div class="mn-actions">
-        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync"
-                disabled="@(Busy || (!IsNew && !Dirty))">@(IsNew ? L["Create"] : L["Save draft"])</button>
-        @if (_detail is { } detail)
-        {
-          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PublishAsync"
-                  disabled="@(Busy || (!Dirty && !detail.HasDraftChanges))">@(Dirty ? L["Save and publish"] : L["Publish version {0}", detail.LatestVersion + 1])</button>
-          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="TryEditorAsync"
-                  disabled="@(Busy || detail.LatestVersion == 0)" title="@L["Opens the edit-content dialog with the newest published version"]">@L["Try the editor"]</button>
-          @if (detail.LatestVersion == 0)
-          {
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
-          }
-        }
+        @SaveButtons
       </div>
     }
   </header>
@@ -69,7 +60,7 @@
   else
   {
     var type = TypeOf(_s.SchemaType);
-    <div class="df-tabs" role="tablist">
+    <div class="df-tabs" role="tablist" aria-label="@L["Views of the field"]">
       <button type="button" role="tab" aria-selected="@(_tab == Tab.Builder ? "true" : "false")" class="df-tab @(_tab == Tab.Builder ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Builder">@L["Builder"]</button>
       <button type="button" role="tab" aria-selected="@(JsonTab ? "true" : "false")" class="df-tab @(JsonTab ? "df-tab-on" : "")" @onclick="OpenJson">@L["JSON"]</button>
       @if (_detail is { } withDisplays)
@@ -82,45 +73,62 @@
     {
       <DisplaysTab FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" />
     }
+    else if (JsonTab)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card">
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["The draft as the API stores it. Change it here and apply, or go back to the builder."]</p>
+        <div class="mud-input-wrapper">
+          <textarea class="mud-input-slot mn-body mn-code" rows="24" spellcheck="false" dir="ltr" aria-label="@L["Draft as JSON"]" @bind="_jsonText"></textarea>
+        </div>
+        <div class="mn-row-actions">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApplyJson">@L["Apply to the builder"]</button>
+        </div>
+      </section>
+    }
     else
     {
     <div class="df-builder">
-      <div class="df-builder-main">
-
-        @if (!JsonTab)
-        {
-          @* The sections at a glance: a count each, and a mark where something still needs attention; a click goes there. *@
-          <nav class="df-rail" aria-label="@L["Sections"]">
+      @* The step bar: a stepper for a new field (Back and Next below), the same steps as tabs for an existing one. Each step
+         shows a count and a mark where something needs attention. The Preview button opens the preview window. *@
+      <div class="df-stepbar">
+        <nav aria-label="@L["Steps"]" class="df-steps-nav">
+          <ol class="df-rail" role="@(IsNew ? null : "tablist")" aria-orientation="@(IsNew ? null : "horizontal")" @onkeydown="StepKeyAsync">
             @foreach (var step in Steps())
             {
               var st = step;
-              <button type="button" class="df-rail-step @(st.Warn ? "df-rail-warn" : st.Done ? "df-rail-done" : "")" @onclick="() => GoToAsync(st.Index)"
-                      title="@(st.Warn ? L["needs attention"] : st.Done ? L["done"] : "")">
-                <span class="df-rail-num" aria-hidden="true">@(st.Warn ? "!" : st.Done ? "✓" : (st.Index + 1).ToString())</span>
-                <span class="df-rail-label">@st.Label</span>
-                @if (st.Count is { } n) { <span class="df-rail-count">@n</span> }
-              </button>
+              var on = st.Id == _step;
+              <li class="df-rail-item" role="@(IsNew ? null : "presentation")">
+                <button type="button" @ref="_stepButtons[(int)st.Id]" id="@($"df-step-{st.Id}")"
+                        class="df-rail-step @(on ? "df-rail-on" : "") @(st.Warn ? "df-rail-warn" : st.Done ? "df-rail-done" : "")"
+                        role="@(IsNew ? null : "tab")" aria-selected="@(IsNew ? null : on ? "true" : "false")" aria-controls="@(IsNew ? null : "df-step-panel")"
+                        aria-current="@(IsNew && on ? "step" : null)" tabindex="@(IsNew || on ? "0" : "-1")"
+                        @onclick="() => GoToAsync(st.Id)">
+                  <span class="df-rail-num" aria-hidden="true">@(st.Warn ? "!" : st.Done ? "✓" : ((int)st.Id + 1).ToString())</span>
+                  <span class="df-rail-label">@st.Label</span>
+                  @if (st.Count is { } n) { <span class="df-rail-count">@n</span> }
+                  @if (st.Warn) { <span class="mn-sr-only">@L["needs attention"]</span> }
+                  else if (st.Done) { <span class="mn-sr-only">@L["done"]</span> }
+                </button>
+              </li>
             }
-          </nav>
-        }
+          </ol>
+        </nav>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small df-preview-toggle" aria-pressed="@(PreviewOpen ? "true" : "false")"
+                aria-haspopup="dialog" @onclick="TogglePreviewAsync" title="@L["Opens a window that tests the field as you build it; it stays open while you edit"]">
+          <span aria-hidden="true">👁</span> @(PreviewOpen ? L["Close preview"] : L["Preview"])
+        </button>
+      </div>
 
-        @if (JsonTab)
+      <section id="df-step-panel" class="mud-paper mud-elevation-1 mn-card df-section" role="@(IsNew ? "region" : "tabpanel")"
+               aria-labelledby="@($"df-step-title-{_step}")">
+        <h2 id="@($"df-step-title-{_step}")" class="mud-typography mud-typography-h6 df-section-title" tabindex="-1" @ref="_heading">
+          @L["Step {0} of {1}: {2}", (int)_step + 1, StepCount, StepLabel(_step)]
+        </h2>
+
+        @switch (_step)
         {
-          <section class="mud-paper mud-elevation-1 mn-card">
-            <p class="mud-typography mud-typography-body2 mn-muted">@L["The draft as the API stores it. Change it here and apply, or go back to the builder."]</p>
-            <div class="mud-input-wrapper">
-              <textarea class="mud-input-slot mn-body mn-code" rows="24" spellcheck="false" aria-label="@L["Draft as JSON"]" @bind="_jsonText"></textarea>
-            </div>
-            <div class="mn-row-actions">
-              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApplyJson">@L["Apply to the builder"]</button>
-            </div>
-          </section>
-        }
-        else
-        {
-          @* 1. What it is *@
-          <section class="mud-paper mud-elevation-1 mn-card df-section">
-            <h2 class="mud-typography mud-typography-h6 df-section-title" tabindex="-1" @ref="_sections[0]">@L["1. What it is"]</h2>
+          case StepId.Basics:
+            <div class="df-grid">
             <div class="df-grid">
               @if (IsNew)
               {
@@ -135,31 +143,7 @@
                 <div class="mud-input-wrapper"><input id="fb-title" class="mud-input-slot" @bind="_s.Title" @bind:event="oninput" maxlength="120" placeholder="@L["Image"]" /></div>
                 <div class="mud-input-helper-text">@L["What authors see in menus: \"Image\", \"News story\"."]</div>
               </div>
-            </div>
-            <div class="mud-input-control">
-              <label class="mud-input-label" for="fb-type">@L["schema.org type *"]</label>
-              <div class="mud-input-wrapper mud-input-wrapper--select">
-                <select id="fb-type" class="mud-input-slot" @bind="_s.SchemaType" @bind:after="TypeChanged">
-                  @foreach (var family in Families)
-                  {
-                    <optgroup label="@family.Name">
-                      @foreach (var t in family.Types)
-                      {
-                        <option value="@t.Name">@(new string(' ', 3 * Math.Max(0, t.Path.Count - 2)))@t.Name</option>
-                      }
-                    </optgroup>
-                  }
-                </select>
-              </div>
-              @if (type is not null)
-              {
-                <div class="mud-input-helper-text">
-                  @type.Description
-                  <span class="df-path">@string.Join(" › ", type.Path)</span>
-                  <a href="@($"https://schema.org/{type.Name}")" target="_blank" rel="noopener">schema.org/@type.Name</a>
-                </div>
-              }
-            </div>
+            </div>            </div>
             <div class="mud-input-control">
               <label class="mud-input-label" for="fb-description">@L["Description"]</label>
               <div class="mud-input-wrapper"><textarea id="fb-description" class="mud-input-slot" rows="2" maxlength="1000" @bind="_s.Description" @bind:event="oninput"></textarea></div>
@@ -189,14 +173,50 @@
                   </div>
                 }
               </div>
+            }            <details class="df-advanced" open="@_advancedOpen" @ontoggle="() => _advancedOpen = !_advancedOpen">
+              <summary class="mud-typography mud-typography-subtitle2">@L["Advanced"]</summary>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="fb-dialog">@L["Editor dialog"]</label>
+              <div class="mud-input-wrapper"><input id="fb-dialog" class="mud-input-slot" @bind="_s.EditorDialog" maxlength="128" placeholder="@L["Module.Media/edit-image"]" /></div>
+              <div class="mud-input-helper-text">@L["Another module's dialog that edits this field instead of the generic editor. Empty: the generic one."]</div>
+            </div>            </details>
+            break;
+
+          case StepId.Type:
+            <p class="mud-typography mud-typography-body2 mn-muted">@L["What the content is, for search engines and AI: a news story, an image, a recipe. The type suggests the values to start with."]</p>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="fb-type">@L["schema.org type *"]</label>
+              <div class="mud-input-wrapper mud-input-wrapper--select">
+                <select id="fb-type" class="mud-input-slot" @bind="_s.SchemaType" @bind:after="TypeChanged">
+                  @foreach (var family in Families)
+                  {
+                    <optgroup label="@family.Name">
+                      @foreach (var t in family.Types)
+                      {
+                        <option value="@t.Name">@(new string(' ', 3 * Math.Max(0, t.Path.Count - 2)))@t.Name</option>
+                      }
+                    </optgroup>
+                  }
+                </select>
+              </div>
+              @if (type is not null)
+              {
+                <div class="mud-input-helper-text">
+                  @type.Description
+                  <span class="df-path">@string.Join(" › ", type.Path)</span>
+                  <a href="@($"https://schema.org/{type.Name}")" target="_blank" rel="noopener">schema.org/@type.Name</a>
+                </div>
+              }
+            </div>            @if (MissingSuggested.Count > 0)
+            {
+              <div class="mn-row-actions">
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddSuggested">@L["Add the suggested ({0})", MissingSuggested.Count]</button>
+              </div>
             }
-          </section>
+            break;
 
-          @* 2. Values *@
-          <section class="mud-paper mud-elevation-1 mn-card df-section">
-            <h2 class="mud-typography mud-typography-h6 df-section-title" tabindex="-1" @ref="_sections[1]">@L["2. Values"] <span class="mn-muted df-count">@_s.Properties.Count</span></h2>
-            <p class="mud-typography mud-typography-body2 mn-muted">@L["What an author fills in. Each value is published as a schema.org property, which is what search engines and AI read."]</p>
-
+          case StepId.Values:
+            <p class="mud-typography mud-typography-body2 mn-muted">@L["What an author fills in. Each value is published as a schema.org property, which is what search engines and AI read. Open a value to go through its own steps: kind, settings, widget and picker, help."]</p>
             @if (_s.CanBeRoot)
             {
               <div class="df-groups">
@@ -234,9 +254,7 @@
                   <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddGroup">@L["Add a group"]</button>
                 </div>
               </div>
-            }
-
-            @foreach (var row in _s.Properties)
+            }            @foreach (var row in _s.Properties)
             {
               var r = row;
               <div class="df-row @(r.Open ? "df-row-open" : "") @(NeedsAttention(r) ? "df-row-warn" : r.Required ? "df-row-required" : "")" @key="r">
@@ -256,11 +274,23 @@
                     <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move down"]" title="@L["Move down"]" @onclick="() => FieldBuilderState.Move(_s.Properties, r, 1)">↓</button>
                     <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove"]" title="@L["Remove"]" @onclick="() => _s.Properties.Remove(r)">✕</button>
                   </span>
-                </div>
-                @if (r.Open)
+                </div>                @if (r.Open)
                 {
                   var id = $"fb-p-{_s.Properties.IndexOf(r)}";
                   <div class="df-row-body">
+                    <div class="df-parts" role="tablist" aria-label="@L["Steps of {0}", r.Label]">
+                      @foreach (var part in Enum.GetValues<FieldBuilderState.ValuePart>())
+                      {
+                        var pt = part;
+                        <button type="button" role="tab" id="@($"{id}-part-{pt}")" aria-selected="@(r.Part == pt ? "true" : "false")" aria-controls="@($"{id}-panel")"
+                                tabindex="@(r.Part == pt ? "0" : "-1")" class="df-part @(r.Part == pt ? "df-part-on" : "")"
+                                @onclick="() => r.Part = pt" @onkeydown="e => PartKey(e, r)">@PartLabel(pt)</button>
+                      }
+                    </div>
+                    <div id="@($"{id}-panel")" role="tabpanel" aria-labelledby="@($"{id}-part-{r.Part}")" class="df-part-panel">
+                    @switch (r.Part)
+                    {
+                      case FieldBuilderState.ValuePart.Kind:
                     <div class="df-grid">
                       <div class="mud-input-control">
                         <label class="mud-input-label" for="@($"{id}-label")">@L["Label *"]</label>
@@ -320,11 +350,12 @@
                       {
                         <label class="mn-check" title="@L["Off for text that is not language, such as a code or a slug."]"><input type="checkbox" @bind="r.Translatable" /> @L["Translated per language"]</label>
                       }
-                    </div>
-                    <div class="mud-input-control">
-                      <label class="mud-input-label" for="@($"{id}-help")">@L["Help text"]</label>
-                      <div class="mud-input-wrapper"><input id="@($"{id}-help")" class="mud-input-slot" @bind="r.HelpText" @bind:event="oninput" maxlength="500" /></div>
-                    </div>
+                    </div>                        break;
+                      case FieldBuilderState.ValuePart.Settings:
+                        @if (!HasSettings(r))
+                        {
+                          <p class="mud-typography mud-typography-body2 mn-muted">@L["This kind has no settings."]</p>
+                        }
                     @if (r.IsText)
                     {
                       <div class="df-grid">
@@ -394,7 +425,33 @@
                     @if (r.IsLookup)
                     {
                       <LookupBindingEditor Row="r" Others="_s.Properties" Id="@id" />
+                    }                        break;
+                      case FieldBuilderState.ValuePart.Widget:
+                        <ValueWidgetPart Row="r" Id="@id" />
+                        break;
+                      case FieldBuilderState.ValuePart.Help:
+                        <div class="mud-input-control">
+                          <label class="mud-input-label" for="@($"{id}-help")">@L["Help text"]</label>
+                          <div class="mud-input-wrapper"><input id="@($"{id}-help")" class="mud-input-slot" @bind="r.HelpText" @bind:event="oninput" maxlength="500" aria-describedby="@($"{id}-help-note")" /></div>
+                          <div id="@($"{id}-help-note")" class="mud-input-helper-text">@L["Shown under the value in the editor, with its limits (length, range) and its schema.org property. Messages for a wrong value come from the checks, in the editor's language."]</div>
+                        </div>
+                        break;
                     }
+                    </div>
+                    <div class="mn-row-actions df-part-nav">
+                      @if (r.Part != FieldBuilderState.ValuePart.Kind)
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => r.Part = r.Part - 1">@L["Back"]</button>
+                      }
+                      @if (r.Part != FieldBuilderState.ValuePart.Help)
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => r.Part = r.Part + 1">@L["Next: {0}", PartLabel(r.Part + 1)]</button>
+                      }
+                      else
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => r.Open = false">@L["Done"]</button>
+                      }
+                    </div>
                   </div>
                 }
               </div>
@@ -432,12 +489,9 @@
                   <li class="mn-muted">@(string.IsNullOrWhiteSpace(_propertyFilter) ? L["Every property of {0} is already used.", _s.SchemaType] : L["Every property of {0} matching the filter is already used.", _s.SchemaType])</li>
                 }
               </ul>
-            </div>
-          </section>
+            </div>            break;
 
-          @* 3. Style *@
-          <section class="mud-paper mud-elevation-1 mn-card df-section">
-            <h2 class="mud-typography mud-typography-h6 df-section-title" tabindex="-1" @ref="_sections[2]">@L["3. Style"] <span class="mn-muted df-count">@_s.Style.Count</span></h2>
+          case StepId.Style:
             <p class="mud-typography mud-typography-body2 mn-muted">@L["Choices from the theme's tokens, never free CSS. A responsive one can differ per screen size."]</p>
             @foreach (var row in _s.Style)
             {
@@ -530,12 +584,9 @@
                         title="@string.Join(", ", pr.Values)">＋ @pr.Label</button>
               }
               <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddCustomStyle">@L["Add a custom style"]</button>
-            </div>
-          </section>
+            </div>            break;
 
-          @* 4. Children *@
-          <section class="mud-paper mud-elevation-1 mn-card df-section">
-            <h2 class="mud-typography mud-typography-h6 df-section-title" tabindex="-1" @ref="_sections[3]">@L["4. What it can contain"] <span class="mn-muted df-count">@_s.Children.Count</span></h2>
+          case StepId.Structure:
             <p class="mud-typography mud-typography-body2 mn-muted">
               @L["The fields an author can add inside it, and how many: a post holds paragraphs and images, a gallery holds images. Publishing pins each to its newest published version."]
             </p>
@@ -584,18 +635,58 @@
             else if (_s.Children.Count == 0)
             {
               <p class="mud-typography mud-typography-body2 mn-muted">@L["No other fields yet. Create some, or install the starter library from the Fields page."]</p>
-            }
-          </section>
+            }            break;
 
-          <details class="mud-paper mud-elevation-1 mn-card df-section" open="@_advancedOpen">
-            <summary class="mud-typography mud-typography-subtitle2 df-section-title" tabindex="-1" @ref="_sections[4]" @onclick="() => _advancedOpen = !_advancedOpen" @onclick:preventDefault>@L["Advanced"]</summary>
-            <div class="mud-input-control">
-              <label class="mud-input-label" for="fb-dialog">@L["Editor dialog"]</label>
-              <div class="mud-input-wrapper"><input id="fb-dialog" class="mud-input-slot" @bind="_s.EditorDialog" maxlength="128" placeholder="@L["Module.Media/edit-image"]" /></div>
-              <div class="mud-input-helper-text">@L["Another module's dialog that edits this field instead of the generic editor. Empty: the generic one."]</div>
-            </div>
-          </details>
+          case StepId.Modes:
+            <FormModesStep State="_s" />
+            break;
+
+          case StepId.Find:
+            <FindFilterStep State="_s" />
+            break;
+
+          case StepId.Review:
+            <p class="mud-typography mud-typography-body2 mn-muted">@(IsNew ? L["Check the summary, then create the field. It is saved as a draft; publish it when it is ready."] : L["Check the summary, then save the draft or publish it as a new version."])</p>
+            <dl class="df-review">
+              <dt>@L["Field"]</dt><dd><strong>@(_s.Title.Trim().Length > 0 ? _s.Title : L["(no title)"])</strong> <code>@(_s.Key.Trim().Length > 0 ? _s.Key : "—")</code></dd>
+              <dt>@L["schema.org type"]</dt><dd>@_s.SchemaType</dd>
+              @if (_s.CanBeRoot) { <dt>@L["URL prefix"]</dt><dd dir="ltr">/@(_s.UrlPrefix)/…</dd> }
+              <dt>@L["Values"]</dt><dd>@L["{0}, {1} required", _s.Properties.Count, _s.Properties.Count(p => p.Required)]</dd>
+              <dt>@L["Style"]</dt><dd>@_s.Style.Count</dd>
+              <dt>@L["What it can contain"]</dt><dd>@_s.Children.Count</dd>
+              <dt>@L["Form modes"]</dt><dd>@L["the whole form, and {0} more; editors open with {1}", _s.FormModes.Count, DefaultModeLabel]</dd>
+              <dt>@L["Find and filter"]</dt><dd>@L["{0} of {1} values indexed", _s.Indexed.Count(), FieldBuilderState.MaxIndexedValues]</dd>
+            </dl>
+            @if (Attention().ToList() is { Count: > 0 } attention)
+            {
+              <h3 class="mud-typography mud-typography-subtitle2">@L["Needs attention"]</h3>
+              <ul class="df-attention">
+                @foreach (var (at, text) in attention)
+                {
+                  var target = at;
+                  <li><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoToAsync(target)">@StepLabel(target)</button> @text</li>
+                }
+              </ul>
+            }
+            else
+            {
+              <p class="mud-typography mud-typography-body2 df-ok-text" role="status">@L["Nothing needs attention."]</p>
+            }
+            <div class="mn-row-actions">@SaveButtons</div>
+            break;
         }
+
+        <div class="mn-row-actions df-step-nav">
+          @if (_step != StepId.Basics)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-medium" @onclick="() => GoToAsync(_step - 1)">@L["Back"]</button>
+          }
+          @if (_step != StepId.Review)
+          {
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => GoToAsync(_step + 1)">@L["Next: {0}", StepLabel(_step + 1)]</button>
+          }
+        </div>
+      </section>
 
         @if (_tried is not null)
         {
@@ -612,26 +703,7 @@
               <pre class="mn-result">@_translated</pre>
             }
           </section>
-        }
-      </div>
-
-      <aside class="df-builder-preview" aria-label="@L["Preview"]">
-        <section class="mud-paper mud-elevation-2 mn-card df-preview-card">
-          <h2 class="mud-typography mud-typography-h6 df-preview-title">@L["Preview"] <span class="df-live" aria-hidden="true">@L["Live"]</span></h2>
-          <p class="mud-typography mud-typography-body2 mn-muted">@L["The editor as authors will see it. Try it: values you type here are not saved."]</p>
-          @* The form updates its own state; these let the page re-render too, so the schema.org data below follows. *@
-          <div class="df-editor df-preview" @oninput="PreviewChanged" @onchange="PreviewChanged" @onclick="PreviewChanged">
-            <ContentEditorForm State="Preview" Issues="_previewIssues" StyleOpen="true" />
-          </div>
-          <div class="mn-row-actions">
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CheckPreview">@L["Check required values"]</button>
-          </div>
-          <h3 class="mud-typography mud-typography-subtitle2">@L["As schema.org data"]</h3>
-          <p class="mud-typography mud-typography-body2 mn-muted">@L["What search engines and AI read from it (JSON-LD), as the server builds it; ‹…› marks a value not filled in."]</p>
-          <pre class="mn-result df-jsonld">@(_jsonLd ?? L["Building…"])</pre>
-        </section>
-      </aside>
-    </div>
+        }    </div>
     }
   }
 </div>
@@ -653,12 +725,44 @@
 
   private sealed record Family(string Name, IReadOnlyList<SchemaTypeDto> Types);
 
-  // ───────────── the section bar ─────────────
+  // ───────────── the steps ─────────────
 
-  private readonly ElementReference[] _sections = new ElementReference[5];
+  /// <summary>The builder's steps, in order (the design's stepper: Basics … Review and publish).</summary>
+  private enum StepId { Basics, Type, Values, Style, Structure, Modes, Find, Review }
+
+  private static readonly int StepCount = Enum.GetValues<StepId>().Length;
+
+  private StepId _step;
+  private bool _focusHeading;
+  private ElementReference _heading;
+  private readonly ElementReference[] _stepButtons = new ElementReference[Enum.GetValues<StepId>().Length];
   private bool _advancedOpen;
 
-  private sealed record Step(int Index, string Label, int? Count, bool Done, bool Warn);
+  private sealed record Step(StepId Id, string Label, int? Count, bool Done, bool Warn);
+
+  private string StepLabel(StepId step) => step switch
+  {
+    StepId.Basics => L["Basics"],
+    StepId.Type => L["Schema.org type"],
+    StepId.Values => L["Values"],
+    StepId.Style => L["Style"],
+    StepId.Structure => L["What it can contain"],
+    StepId.Modes => L["Form modes"],
+    StepId.Find => L["Find and filter"],
+    _ => L["Review and publish"]
+  };
+
+  private string PartLabel(FieldBuilderState.ValuePart part) => part switch
+  {
+    FieldBuilderState.ValuePart.Kind => L["Kind"],
+    FieldBuilderState.ValuePart.Settings => L["Settings"],
+    FieldBuilderState.ValuePart.Widget => L["Widget and picker"],
+    _ => L["Help"]
+  };
+
+  /// <summary>Whether a value's kind has settings of its own (lengths, range, options, files, list, people).</summary>
+  private static bool HasSettings(FieldBuilderState.PropertyRow r) =>
+    r.IsText || r.IsNumber || r.IsLookup || r.Kind is PropertyKind.Choice or PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User;
 
   /// <summary>
   /// A value an author or a search engine would miss: no label, or no schema.org property. A User value needs none:
@@ -667,31 +771,114 @@
   private static bool NeedsAttention(FieldBuilderState.PropertyRow row) =>
     row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind != PropertyKind.User);
 
+  private bool BasicsDone => _s is not null && _s.Title.Trim().Length > 0 && (!IsNew || _s.Key.Trim().Length > 0)
+    && (!_s.CanBeRoot || (_s.UrlPrefixIsValid && !string.IsNullOrWhiteSpace(_s.UrlPrefix)));
+
+  private bool ChildrenWarn => _s!.Children.Any(c => _fields.FirstOrDefault(f => f.Key == c.FieldKey) is not { LatestVersion: > 0 });
+
+  /// <summary>Form modes the builder would not send as they are: no key, a wrong or repeated key, no label, no value.</summary>
+  private int ModeProblems => _s!.FormModes.Count(m =>
+    m.Key.Trim().Length == 0 || m.Key.Trim() == FormModeView.Full || m.Label.Trim().Length == 0
+    || !System.Text.RegularExpressions.Regex.IsMatch(m.Key.Trim(), "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+    || _s.FormModes.Count(x => x.Key.Trim() == m.Key.Trim()) > 1
+    || !m.Values.Any(v => _s.Properties.Any(p => p.Key == v.Key)));
+
   private IEnumerable<Step> Steps()
   {
     if (_s is null) yield break;
-    var basics = _s.Title.Trim().Length > 0 && (!IsNew || _s.Key.Trim().Length > 0)
-      && (!_s.CanBeRoot || (_s.UrlPrefixIsValid && !string.IsNullOrWhiteSpace(_s.UrlPrefix)));
-    yield return new(0, L["What it is"], null, basics, false);
-    yield return new(1, L["Values"], _s.Properties.Count, _s.Properties.Count > 0, _s.Properties.Any(NeedsAttention));
-    yield return new(2, L["Style"], _s.Style.Count, _s.Style.Count > 0, false);
-    yield return new(3, L["What it can contain"], _s.Children.Count, _s.Children.Count > 0,
-      _s.Children.Any(c => _fields.FirstOrDefault(f => f.Key == c.FieldKey) is not { LatestVersion: > 0 }));
-    yield return new(4, L["Advanced"], null, !string.IsNullOrWhiteSpace(_s.EditorDialog), false);
+    yield return new(StepId.Basics, StepLabel(StepId.Basics), null, BasicsDone, false);
+    yield return new(StepId.Type, StepLabel(StepId.Type), null, TypeOf(_s.SchemaType) is not null, false);
+    yield return new(StepId.Values, StepLabel(StepId.Values), _s.Properties.Count, _s.Properties.Count > 0, _s.Properties.Any(NeedsAttention));
+    yield return new(StepId.Style, StepLabel(StepId.Style), _s.Style.Count, _s.Style.Count > 0, false);
+    yield return new(StepId.Structure, StepLabel(StepId.Structure), _s.Children.Count, _s.Children.Count > 0, ChildrenWarn);
+    yield return new(StepId.Modes, StepLabel(StepId.Modes), _s.FormModes.Count, _s.FormModes.Count > 0, ModeProblems > 0);
+    yield return new(StepId.Find, StepLabel(StepId.Find), _s.Indexed.Count(), _s.Indexed.Any(), _s.IndexProblems().Count > 0);
+    yield return new(StepId.Review, StepLabel(StepId.Review), null, false, false);
   }
 
-  /// <summary>Brings a section into view: focusing its heading scrolls to it (below the sticky header) and reads it out.</summary>
-  private async Task GoToAsync(int index)
+  /// <summary>What still needs attention, by step, for the Review step.</summary>
+  private IEnumerable<(StepId Step, string Text)> Attention()
   {
-    if (index == 4 && !_advancedOpen)
-    {
-      _advancedOpen = true;
-      StateHasChanged();
-      await Task.Yield();
-    }
-    try { await _sections[index].FocusAsync(preventScroll: false); }
-    catch (InvalidOperationException) { } // not rendered yet
+    if (_s is null) yield break;
+    if (_s.Title.Trim().Length == 0) yield return (StepId.Basics, L["The field needs a title."]);
+    if (IsNew && _s.Key.Trim().Length == 0) yield return (StepId.Basics, L["The field needs a key."]);
+    if (_s.CanBeRoot && (!_s.UrlPrefixIsValid || string.IsNullOrWhiteSpace(_s.UrlPrefix)))
+      yield return (StepId.Basics, L["A post field needs a valid URL prefix before it is published."]);
+    if (_s.Properties.Count == 0) yield return (StepId.Values, L["The field has no values yet."]);
+    foreach (var row in _s.Properties.Where(NeedsAttention))
+      yield return (StepId.Values, row.Label.Trim().Length == 0 ? L["A value ({0}) has no label.", row.Key] : L["{0} has no schema.org property.", row.Label]);
+    if (ChildrenWarn) yield return (StepId.Structure, L["A field it can contain is not published yet; publish it first."]);
+    if (ModeProblems > 0) yield return (StepId.Modes, L["{0} form mode(s) need a key, a label or a value.", ModeProblems]);
+    foreach (var (_, problem) in _s.IndexProblems()) yield return (StepId.Find, problem);
   }
+
+  private string DefaultModeLabel =>
+    _s!.DefaultFormMode is { } d && _s.FormModes.FirstOrDefault(m => m.Key == d) is { } mode ? mode.Label : L["the whole form"];
+
+  /// <summary>Goes to a step and moves the focus to its heading, so a screen reader reads where it is.</summary>
+  private Task GoToAsync(StepId step)
+  {
+    if (step < StepId.Basics || step > StepId.Review) return Task.CompletedTask;
+    _step = step;
+    _focusHeading = true;
+    return Task.CompletedTask;
+  }
+
+  /// <summary>
+  /// Arrow keys move between the steps when they are tabs (an existing field): Right/Left (mirrored in Arabic), Home,
+  /// End; the step opens with the move, as tabs do.
+  /// </summary>
+  private async Task StepKeyAsync(KeyboardEventArgs e)
+  {
+    if (IsNew) return;
+    var rtl = System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+    var next = e.Key switch
+    {
+      "ArrowRight" => rtl ? _step - 1 : _step + 1,
+      "ArrowLeft" => rtl ? _step + 1 : _step - 1,
+      "Home" => StepId.Basics,
+      "End" => StepId.Review,
+      _ => (StepId?)null
+    };
+    if (next is not { } to || to < StepId.Basics || to > StepId.Review) return;
+    _step = to;
+    StateHasChanged();
+    await Task.Yield();
+    try { await _stepButtons[(int)to].FocusAsync(); } catch (InvalidOperationException) { }
+  }
+
+  /// <summary>Arrow keys between a value's parts (tabs).</summary>
+  private static void PartKey(KeyboardEventArgs e, FieldBuilderState.PropertyRow row)
+  {
+    var rtl = System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+    var last = FieldBuilderState.ValuePart.Help;
+    row.Part = e.Key switch
+    {
+      "ArrowRight" when (rtl ? row.Part > 0 : row.Part < last) => rtl ? row.Part - 1 : row.Part + 1,
+      "ArrowLeft" when (rtl ? row.Part < last : row.Part > 0) => rtl ? row.Part + 1 : row.Part - 1,
+      "Home" => FieldBuilderState.ValuePart.Kind,
+      "End" => last,
+      _ => row.Part
+    };
+  }
+
+  /// <summary>The Create / Save / Publish / Try buttons (in the header for an existing field, and on the Review step).</summary>
+  private RenderFragment SaveButtons => __builder =>
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync"
+            disabled="@(Busy || (!IsNew && !Dirty))">@(IsNew ? L["Create"] : L["Save draft"])</button>
+    @if (_detail is { } detail)
+    {
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PublishAsync"
+              disabled="@(Busy || (!Dirty && !detail.HasDraftChanges))">@(Dirty ? L["Save and publish"] : L["Publish version {0}", detail.LatestVersion + 1])</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="TryEditorAsync"
+              disabled="@(Busy || detail.LatestVersion == 0)" title="@L["Opens the edit-content dialog with the newest published version"]">@L["Try the editor"]</button>
+      @if (detail.LatestVersion == 0)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+      }
+    }
+  };
 
   private static SchemaOrgCatalogDto? _catalog; // the same for every tenant: loaded once
   private FieldBuilderState? _s;
@@ -708,9 +895,6 @@
   private string? _tried;
   private string? _translated;
 
-  private ContentEditorState? _preview;
-  private string? _previewSignature;
-  private Dictionary<string, string> _previewIssues = [];
 
   private bool IsNew => _detail is null;
   private bool Dirty => _s is not null && Signature() != _savedSignature;
@@ -719,6 +903,7 @@
   {
     if (_s is not null && FieldKey is not null && FieldKey == _detail?.Key) return; // we just created it and moved here
     if (_tab == Tab.Json) _tab = Tab.Builder;
+    _step = StepId.Basics;
     _tried = null;
     _translated = null;
     await RunAsync(async () =>
@@ -736,7 +921,6 @@
         _s = FieldBuilderState.From(_detail.Key, _detail.Draft);
       }
       _savedSignature = Signature();
-      _preview = null;
     }, toast: false);
   }
 
@@ -883,75 +1067,74 @@
     _ => kind.ToString()
   }];
 
-  // ------------------------------------------------------------------ preview
+  // ------------------------------------------------------------------ preview window
 
-  /// <summary>The preview's form, rebuilt when the draft changes; values typed in it carry over.</summary>
-  private ContentEditorState Preview
+  /// <summary>The live link to the preview window (FieldPreviewHub); the window is open while <see cref="_previewWindow"/> is set.</summary>
+  private readonly FieldPreviewSession _previewSession = FieldPreviewHub.Open();
+  private CancellationTokenSource? _previewWindow;
+  private string? _publishedSignature;
+
+  private bool PreviewOpen => _previewWindow is not null;
+
+  /// <summary>
+  /// Opens the preview as a non-modal MudTail window that follows the draft, or closes it. The page stays usable; leaving
+  /// the page closes it.
+  /// </summary>
+  private async Task TogglePreviewAsync()
   {
-    get
+    if (_previewWindow is { } open)
     {
-      var snapshot = _s!.ToSnapshot();
-      var signature = JsonSerializer.Serialize(snapshot, Json);
-      if (_preview is null || signature != _previewSignature)
-      {
-        JsonElement? content = _preview is null ? null : JsonSerializer.SerializeToElement(_preview.Content());
-        JsonElement? style = _preview is null ? null : JsonSerializer.SerializeToElement(_preview.Style());
-        _preview = new ContentEditorState(snapshot, content, style);
-        _previewSignature = signature;
-        _previewIssues = [];
-      }
-      return _preview;
+      open.Cancel();
+      return;
+    }
+    PublishPreview(force: true);
+    var window = _previewWindow = new CancellationTokenSource();
+    StateHasChanged();
+    try
+    {
+      await ModuleDialogs.ShowAsync("Module.DynamicFields/field-preview", new { session = _previewSession.Id },
+        new DialogOptions { Title = L["Preview: {0}", _s?.Title is { Length: > 0 } t ? t : L["New field"]], Window = new WindowOptions { Width = "560px", Height = "80vh" } },
+        window.Token);
+    }
+    catch (ModuleDialogException ex)
+    {
+      Error = L["The preview could not open: {0}", ex.Message];
+    }
+    catch (OperationCanceledException) { }
+    finally
+    {
+      if (_previewWindow == window) _previewWindow = null;
+      window.Dispose();
+      StateHasChanged();
     }
   }
 
-  private static void PreviewChanged() { } // the event alone re-renders the page
-
-  private void CheckPreview() => _previewIssues = Preview.MissingRequired().ToDictionary(i => i.Path, i => i.Message);
-
-  /// <summary>
-  /// The preview's values as schema.org JSON-LD, built by the server (POST /content/jsonld) from the draft as it is now,
-  /// with ‹label› for what is empty. Asked again a moment after the draft or the values stop changing.
-  /// </summary>
-  private string? _jsonLd;
-  private string? _jsonLdSignature;
-  private CancellationTokenSource? _jsonLdWait;
+  /// <summary>Sends the draft to the preview window when it changed (and the window is open).</summary>
+  private void PublishPreview(bool force = false)
+  {
+    if (_s is null || (!force && !PreviewOpen)) return;
+    var snapshot = _s.ToSnapshot();
+    var signature = JsonSerializer.Serialize(snapshot, Json);
+    if (!force && signature == _publishedSignature) return;
+    _publishedSignature = signature;
+    _previewSession.Publish(snapshot, _s.ToDraft());
+  }
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    if (_s is null || _catalog is null) return;
-    var state = Preview;
-    var draft = _s.ToDraft();
-    var content = state.Content();
-    var signature = JsonSerializer.Serialize(draft, Json) + "|" + content.ToJsonString();
-    if (signature == _jsonLdSignature) return;
-    _jsonLdSignature = signature;
+    PublishPreview();
+    if (_focusHeading)
+    {
+      _focusHeading = false;
+      try { await _heading.FocusAsync(preventScroll: false); }
+      catch (InvalidOperationException) { } // not rendered yet
+    }
+  }
 
-    _jsonLdWait?.Cancel();
-    var wait = _jsonLdWait = new CancellationTokenSource();
-    try
-    {
-      await Task.Delay(_jsonLd is null ? 0 : 400, wait.Token);
-      var report = await Api.BuildJsonLdAsync(new JsonLdRequest
-      {
-        Root = new ContentNode
-        {
-          Field = _s.Key.Trim().Length > 0 ? _s.Key.Trim() : "new-field",
-          FieldVersion = 0,
-          Content = JsonSerializer.SerializeToElement(content),
-          Style = JsonSerializer.SerializeToElement(state.Style())
-        },
-        Draft = draft,
-        Placeholders = true
-      }, wait.Token);
-      if (wait.IsCancellationRequested) return;
-      _jsonLd = JsonSerializer.Serialize(report.JsonLd, Json);
-    }
-    catch (OperationCanceledException) { return; }
-    catch (Exception ex)
-    {
-      _jsonLd = L["The schema.org data could not be built: {0}", Describe(ex)];
-    }
-    StateHasChanged();
+  public void Dispose()
+  {
+    _previewWindow?.Cancel();
+    FieldPreviewHub.Close(_previewSession);
   }
 
   // ------------------------------------------------------------------ JSON tab

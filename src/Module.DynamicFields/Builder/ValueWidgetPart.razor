@@ -1,0 +1,91 @@
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inject IModuleDialogs ModuleDialogs
+@inject IStringLocalizer<ValueWidgetPart> L
+
+@*
+  "Widget and picker", one part of a value's own flow in the builder's Values step: the control the value is edited with
+  in the whole form (form modes may choose another), and for an Asset, Keyword or Term value the picker dialog it
+  prefers. Pickers are offered from the user's catalog: the dialogs that provide the kind's picker capability, then the
+  ones known by id. A preferred picker that is not installed falls back to that list in the editor.
+*@
+
+@{
+  var widgets = FormModeView.WidgetsFor(Row.Kind, Row.Multiple);
+  var usable = widgets.Where(w => FormModeView.Fits(w, Row.Kind, Row.Multiple, Row.Minimum, Row.Maximum)).ToList();
+}
+@if (widgets.Count > 1)
+{
+  <fieldset class="df-widgets">
+    <legend class="mud-input-label">@L["Widget"]</legend>
+    @foreach (var w in widgets)
+    {
+      var widget = w;
+      var fits = usable.Contains(widget);
+      var on = Current == widget;
+      <label class="mn-check df-widget-choice @(fits ? "" : "df-disabled")">
+        <input type="radio" name="@($"{Id}-widget")" checked="@on" disabled="@(!fits)" @onchange="() => Row.Widget = widget == widgets[0] ? null : widget"
+               aria-describedby="@(fits ? null : $"{Id}-widget-note")" />
+        @L[FormModeView.WidgetLabel(widget)]@(widget == widgets[0] ? $" ({L["default"]})" : "")
+      </label>
+    }
+    @if (usable.Count < widgets.Count)
+    {
+      <p id="@($"{Id}-widget-note")" class="mud-input-helper-text">@L["A slider needs a minimum and a maximum (Settings)."]</p>
+    }
+  </fieldset>
+}
+else
+{
+  <p class="mud-typography mud-typography-body2 mn-muted">@(Row.Kind switch
+  {
+    PropertyKind.Lookup => L["A list value's control comes from its list settings: an autocomplete, a picker or a cascade (Settings)."],
+    PropertyKind.User => L["People are picked with the user picker (the Organization module's when it is installed)."],
+    PropertyKind.RichText => L["Formatted text has one editor."],
+    _ when Row.Multiple => L["A list of these has one control: a line per item, with Add."],
+    _ => L["This kind has one control."]
+  })</p>
+}
+
+@if (Capability is { } capability)
+{
+  var options = PickerOptions(capability);
+  <div class="mud-input-control">
+    <label class="mud-input-label" for="@($"{Id}-picker")">@L["Picker"]</label>
+    <div class="mud-input-wrapper mud-input-wrapper--select">
+      <select id="@($"{Id}-picker")" class="mud-input-slot" value="@(Row.Picker ?? "")" @onchange="e => Row.Picker = string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString()"
+              aria-describedby="@($"{Id}-picker-help")">
+        <option value="">@L["Automatic: the first installed ({0})", AutomaticName(capability)]</option>
+        @foreach (var (id, installed) in options)
+        {
+          <option value="@id">@id@(installed ? "" : $" ({L["not installed"]})")</option>
+        }
+      </select>
+    </div>
+    <div id="@($"{Id}-picker-help")" class="mud-input-helper-text">@L["The dialog authors choose the value with. When it is not installed, the first installed picker is used; with none, the id is typed."]</div>
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public FieldBuilderState.PropertyRow Row { get; set; } = default!;
+
+  /// <summary>The id prefix of the row's controls.</summary>
+  [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+  private string? Current => FormModeView.Fits(Row.Widget, Row.Kind, Row.Multiple, Row.Minimum, Row.Maximum)
+    ? Row.Widget : FormModeView.WidgetsFor(Row.Kind, Row.Multiple).FirstOrDefault();
+
+  private string? Capability => Pickers.Capability(Row.Kind);
+
+  /// <summary>The picker dialogs to offer: by capability, then known by id, then the row's own when neither lists it.</summary>
+  private List<(string Id, bool Installed)> PickerOptions(string capability)
+  {
+    var ids = new List<(string, bool)>();
+    foreach (var provider in ModuleDialogs.FindProviders(capability)) ids.Add((provider.Id, true));
+    foreach (var known in Pickers.Known(Row.Kind))
+      if (ids.All(i => i.Item1 != known)) ids.Add((known, ModuleDialogs.IsAvailable(known)));
+    if (Row.Picker is { Length: > 0 } own && ids.All(i => i.Item1 != own)) ids.Add((own, ModuleDialogs.IsAvailable(own)));
+    return ids;
+  }
+
+  private string AutomaticName(string capability) => Pickers.For(ModuleDialogs, Row.Kind)?.Id ?? L["none: the id is typed"];
+}

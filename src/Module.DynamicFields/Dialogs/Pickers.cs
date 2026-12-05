@@ -32,11 +32,15 @@ public static class Pickers
     };
 
     /// <summary>
-    /// The picker for a kind: the first dialog in the user's catalog that provides its capability, else the first known
+    /// The picker for a value: its own preferred dialog when the catalog has it (P3), else the first dialog in the user's catalog that provides its capability, else the first known
     /// dialog the catalog has, else null (the id is typed).
     /// </summary>
-    public static Picker? For(IModuleDialogs dialogs, PropertyKind kind)
+    public static Picker? For(IModuleDialogs dialogs, PropertyKind kind, string? preferred = null)
     {
+        // The value's own picker (P3), when the user's catalog has it; it takes the platform's shape when it provides the
+        // kind's capability.
+        if (preferred is { Length: > 0 } && Capability(kind) is not null && dialogs.IsAvailable(preferred))
+            return new Picker(preferred, ByCapability: dialogs.FindProviders(Capability(kind)!).Any(d => d.Id == preferred));
         if (Capability(kind) is { } capability && dialogs.FindProvider(capability) is { } provider)
             return new Picker(provider, ByCapability: true);
         return Known(kind).FirstOrDefault(dialogs.IsAvailable) is { } id ? new Picker(id, ByCapability: false) : null;

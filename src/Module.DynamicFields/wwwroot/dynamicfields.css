@@ -41,10 +41,7 @@
 .df-head { position: sticky; top: 0; z-index: 5; margin-inline: -16px; padding: 12px 16px;
   background: color-mix(in srgb, var(--mud-palette-background) 90%, transparent); backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3)); }
-.df-builder { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 20px; align-items: start; }
-.df-builder-preview { position: sticky; top: calc(var(--df-head-h) + 12px); }
-.df-builder-preview .df-preview { max-height: 52vh; padding-inline-end: 4px; }
-@media (max-width: 960px) { .df-builder { grid-template-columns: minmax(0, 1fr); } .df-builder-preview { position: static; } }
+.df-builder { display: block; }
 
 /* Builder / JSON: a segmented control. */
 .df-tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 12px; border: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3));
@@ -57,7 +54,7 @@
 
 /* The section bar: each section with its count; done (✓) or needing attention (!). */
 .df-rail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.df-rail-step { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3));
+.df-rail-step { display: inline-flex; align-items: center; gap: 8px; padding-block: 5px; padding-inline: 5px 12px; border: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3));
   border-radius: 999px; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); font: inherit; font-size: 0.875rem; cursor: pointer;
   transition: border-color .15s, box-shadow .15s; }
 .df-rail-step:hover { border-color: var(--mud-palette-primary); box-shadow: var(--mud-elevation-2); }
@@ -331,3 +328,92 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-type-set { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0 0; padding: 0; border: 0; }
 .df-type-set legend { padding: 0; margin-block-end: 4px; }
 .df-type-set label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ───────────── DynamicFields v2 P3: stepper, value parts, form modes, find and filter, preview window ───────────── */
+
+/* The step bar: steps (a stepper for a new field, tabs for an existing one) and the Preview button. */
+.df-stepbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin-bottom: 12px; }
+.df-steps-nav { flex: 1; min-width: 0; }
+.df-rail { list-style: none; padding: 0; }
+.df-rail-item { display: contents; }
+.df-rail-on { border-color: var(--mud-palette-primary); box-shadow: inset 0 0 0 1px var(--mud-palette-primary); font-weight: 600; }
+.df-preview-toggle { flex: none; }
+.df-preview-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent); }
+.df-step-nav { justify-content: space-between; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.2)); }
+.df-advanced { margin-top: 12px; }
+
+/* A value's own flow: Kind, Settings, Widget and picker, Help. */
+.df-parts { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3)); }
+.df-part { padding: 6px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mud-palette-text-secondary); font: inherit; font-size: 0.875rem; cursor: pointer; }
+.df-part:hover { color: var(--mud-palette-text-primary); }
+.df-part:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.df-part-on { border-bottom-color: var(--mud-palette-primary); color: var(--mud-palette-text-primary); font-weight: 600; }
+.df-part-nav { justify-content: flex-end; }
+.df-widgets { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; padding: 0; margin: 0 0 12px; }
+.df-widgets legend { width: 100%; }
+.df-disabled { opacity: .6; }
+
+/* Widgets in the editor. */
+.df-radios { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; padding: 0; margin: 0; }
+.df-choice-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.df-choice-button { cursor: pointer; font: inherit; }
+.df-choice-button[aria-pressed="true"] { background: var(--mud-palette-primary); border-color: var(--mud-palette-primary); color: var(--mud-palette-primary-contrast, #fff); }
+.df-choice-button:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.df-slider { display: flex; align-items: center; gap: 12px; }
+.df-slider input[type="range"] { flex: 1; accent-color: var(--mud-palette-primary); }
+.df-slider-value { min-width: 3em; font-variant-numeric: tabular-nums; text-align: end; }
+.df-switch { position: relative; }
+.df-switch input { position: absolute; opacity: 0; width: 36px; height: 20px; margin: 0; cursor: pointer; }
+.df-switch-track { display: inline-block; position: relative; width: 36px; height: 20px; border-radius: 999px; flex: none;
+  background: color-mix(in srgb, var(--mud-palette-text-secondary) 45%, transparent); transition: background-color .15s; }
+.df-switch-track::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--mud-palette-surface, #fff); transition: inset-inline-start .15s; }
+.df-switch input:checked + .df-switch-track { background: var(--mud-palette-primary); }
+.df-switch input:checked + .df-switch-track::after { inset-inline-start: 18px; }
+.df-switch input:focus-visible + .df-switch-track { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.df-hidden-required { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: 6px;
+  border-inline-start: 3px solid var(--mud-palette-warning); background: color-mix(in srgb, var(--mud-palette-warning) 10%, transparent); }
+
+/* The editor's header: the form mode switcher. */
+.df-editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.df-mode-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.df-mode-switch .mud-input-wrapper { min-width: 12rem; }
+
+/* Form modes step. */
+.df-mode-default { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.df-mode-default legend, .df-mode-default .mud-input-helper-text { width: 100%; }
+.df-mode-values, .df-mode-groups { border: 0; padding: 0; margin: 12px 0; }
+.df-mode-list { list-style: none; padding: 0; margin: 4px 0; }
+.df-mode-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--mud-palette-lines-default, rgba(127,127,127,.2)); }
+.df-mode-item .df-row-tools { margin-inline-start: auto; }
+.df-mode-widget { min-width: 11rem; }
+
+/* Find and filter step. */
+.df-index-meter { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-weight: 600; }
+.df-index-meter meter { width: 10rem; }
+.df-index-why { margin-bottom: 12px; }
+.df-index-table { width: 100%; border-collapse: collapse; }
+.df-index-table th, .df-index-table td { padding: 6px 8px; text-align: start; vertical-align: middle; border-bottom: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.2)); }
+.df-index-table thead th { font-size: 0.8125rem; color: var(--mud-palette-text-secondary); }
+.df-index-table tbody th { font-weight: 400; }
+.df-index-note { display: block; }
+.df-index-problems td { border-bottom: 0; padding-top: 0; }
+@media (max-width: 720px) { .df-index-table thead { display: none; } .df-index-table tr { display: grid; grid-template-columns: 1fr 1fr; } }
+
+/* Review step. */
+.df-review { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; }
+.df-review dt { color: var(--mud-palette-text-secondary); }
+.df-review dd { margin: 0; }
+.df-attention { padding-inline-start: 1.2em; }
+.df-ok-text { color: var(--mud-palette-success); }
+
+/* The preview window. */
+.df-preview-window { display: flex; flex-direction: column; gap: 8px; }
+.df-jsonld-box summary { cursor: pointer; }
+
+/* Contrast (P3 accessibility pass): warning texts mix the warning color with the text color, so they keep at least
+   4.5:1 on the surface in the light and the dark theme; the color alone stays on borders and backgrounds. */
+.df-warn-text, .df-warn, .df-head .mn-chip.df-warn, .df-builder .mn-chip.df-warn {
+  color: color-mix(in srgb, var(--mud-palette-warning) 45%, var(--mud-palette-text-primary)); }
+.df-ok-text, .df-ok, .df-builder .mn-chip.df-ok { color: color-mix(in srgb, var(--mud-palette-success) 55%, var(--mud-palette-text-primary)); }
+@media (prefers-reduced-motion: reduce) { .df-switch-track, .df-switch-track::after, .df-part { transition: none; } }

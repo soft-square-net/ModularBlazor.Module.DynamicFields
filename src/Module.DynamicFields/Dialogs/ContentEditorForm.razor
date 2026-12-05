@@ -22,6 +22,10 @@
   A caller's Suggestions (value key → names, e.g. an AI's keywords) go to that value's picker as { suggestions: [names] }:
   the picker shows them as chips to search and match; nothing is chosen with them.
   Without one, the id is typed.
+  Form modes (P3): Mode names one of the field's form modes (FormModeView): the values it shows, in its order, under its
+  groups, each with its widget (a text line or area, a slider, a switch, radio buttons, buttons, ...), and whether the
+  style shows. Values the mode leaves out keep what they hold; a required one that is empty is named above the form with
+  a button to the whole form (ModeChanged).
   Lookup values use the platform's lookup controls (the module that owns the lookup answers): an autocomplete (chips
   when multiple, filtered by its parent property's value when dependent), a picker with filter chips, or a cascade of
   autocompletes for a recursive lookup.
@@ -38,6 +42,16 @@
 {
   <p class="mud-typography mud-typography-body2 mn-muted">@L["This field has no values or style yet."]</p>
 }
+@if (MissingHidden is { Count: > 0 } missing)
+{
+  <div class="df-hidden-required" role="status">
+    <span>@L["Required but not in this form: {0}.", string.Join(", ", missing.Select(p => p.Label))]</span>
+    @if (ModeChanged.HasDelegate)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ModeChanged.InvokeAsync(FormModeView.Full)">@L["Show the whole form"]</button>
+    }
+  </div>
+}
 
 @foreach (var section in Sections)
 {
@@ -49,7 +63,7 @@
       <p class="mud-typography mud-typography-body2 mn-muted df-group-help">@groupHelp</p>
     }
   }
-@foreach (var value in section.Values)
+@foreach (var (value, widget) in section.Values)
 {
   var p = value.Property;
   var id = $"df-{_uid}-{p.Key}";
@@ -93,9 +107,21 @@
                    Value="@(value.Text.Trim().Length > 0 ? value.Text : null)" ValueChanged="id => value.Text = id ?? string.Empty" />
       }
     }
+    else if (p.Kind == PropertyKind.Boolean && !value.Multiple && widget == "radios")
+    {
+      <fieldset class="df-radios" id="@id">
+        <legend class="mud-input-label">@p.Label@(value.Required ? " *" : "")</legend>
+        <label class="mn-check"><input type="radio" name="@id" checked="@value.Flag" @onchange="() => value.Flag = true" /> @L["Yes"]</label>
+        <label class="mn-check"><input type="radio" name="@id" checked="@(!value.Flag)" @onchange="() => value.Flag = false" /> @L["No"]</label>
+      </fieldset>
+    }
     else if (p.Kind == PropertyKind.Boolean && !value.Multiple)
     {
-      <label class="mn-check"><input id="@id" type="checkbox" @bind="value.Flag" /> @p.Label</label>
+      <label class="mn-check @(widget == "switch" ? "df-switch" : "")">
+        <input id="@id" type="checkbox" role="@(widget == "switch" ? "switch" : null)" @bind="value.Flag" />
+        @if (widget == "switch") { <span class="df-switch-track" aria-hidden="true"></span> }
+        @p.Label
+      </label>
     }
     else
     {
@@ -109,7 +135,31 @@
         <SuggestedConceptChips Items="chips" Busy="_chipsBusy" CanCreate="CanCreateConcept" Note="@(_chipNoteKey == p.Key ? _chipNote : null)"
                                Add="s => AddSuggested(value, s)" Dismiss="s => DismissSuggestedAsync(value, s)" Create="s => CreateSuggestedAsync(value, s)" />
       }
-      @if (value.IsChoice && value.Multiple)
+      @if (value.IsChoice && widget == "buttons")
+      {
+        <div class="df-choice-buttons" id="@id" role="group" aria-label="@p.Label">
+          @foreach (var option in p.Options ?? [])
+          {
+            var on = value.Multiple ? value.Items.Contains(option) : value.Text == option;
+            <button type="button" class="mn-chip df-choice-button" aria-pressed="@(on ? "true" : "false")"
+                    @onclick="() => PressOption(value, option)">@option</button>
+          }
+        </div>
+      }
+      else if (value.IsChoice && !value.Multiple && widget == "radios")
+      {
+        <div class="df-radios" id="@id" role="radiogroup" aria-label="@p.Label">
+          @if (!value.Required)
+          {
+            <label class="mn-check"><input type="radio" name="@id" checked="@(value.Text.Length == 0)" @onchange="() => value.Text = string.Empty" /> —</label>
+          }
+          @foreach (var option in p.Options ?? [])
+          {
+            <label class="mn-check"><input type="radio" name="@id" value="@option" checked="@(value.Text == option)" @onchange="() => value.Text = option" /> @option</label>
+          }
+        </div>
+      }
+      else if (value.IsChoice && value.Multiple)
       {
         <div class="df-choices" id="@id">
           @foreach (var option in p.Options ?? [])
@@ -139,7 +189,7 @@
         }
         <div class="df-item-actions">
           <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => value.Items.Add(string.Empty)">@L["Add"]</button>
-          @if (PickerFor(p.Kind) is { } picker)
+          @if (widget != "id" && PickerFor(p) is { } picker)
           {
             <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => PickAsync(value, picker)">@L["Choose…"]</button>
           }
@@ -157,6 +207,21 @@
           </select>
         </div>
       }
+      else if (p.Kind == PropertyKind.Text && widget == "textarea")
+      {
+        <div class="mud-input-wrapper">
+          <textarea id="@id" class="mud-input-slot" rows="3" maxlength="@p.MaxLength" @bind="value.Text" @bind:event="oninput"></textarea>
+        </div>
+      }
+      else if (p.Kind is PropertyKind.Integer or PropertyKind.Decimal && widget == "slider" && p.Minimum is { } low && p.Maximum is { } high)
+      {
+        <div class="df-slider">
+          <input id="@id" type="range" min="@low" max="@high" step="@(Step(p.Kind) is "1" ? "1" : "any")"
+                 value="@(value.Text.Length > 0 ? value.Text : low.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                 @oninput="e => value.Text = e.Value?.ToString() ?? string.Empty" aria-valuetext="@value.Text" />
+          <output for="@id" class="df-slider-value" dir="ltr">@(value.Text.Length > 0 ? value.Text : "—")</output>
+        </div>
+      }
       else if (p.Kind == PropertyKind.RichText)
       {
         <div class="mud-input-wrapper">
@@ -170,7 +235,7 @@
             <input id="@id" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
                    min="@p.Minimum" max="@p.Maximum" @bind="value.Text" placeholder="@Placeholder(p.Kind)" />
           </div>
-          @if (PickerFor(p.Kind) is { } picker)
+          @if (widget != "id" && PickerFor(p) is { } picker)
           {
             <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => PickAsync(value, picker)">@L["Choose…"]</button>
           }
@@ -379,26 +444,34 @@
     }
   }
 
-  private bool ShowStyle => Group is null;
+  /// <summary>
+  /// The form mode shown (one of the field's <c>formModes</c>, or <see cref="FormModeView.Full"/>); null or unknown: the
+  /// whole form. The caller resolves the user's choice and the field's default (<see cref="FormModeView.Resolve"/>).
+  /// </summary>
+  [Parameter] public string? Mode { get; set; }
 
-  /// <summary>The values to show, by group (one section without a heading when the field has no groups).</summary>
-  private IEnumerable<(PropertyGroup? Group, IReadOnlyList<ContentEditorState.ValueState> Values)> Sections
+  /// <summary>Asked to show another mode (the "Show the whole form" button); without it the button is not shown.</summary>
+  [Parameter] public EventCallback<string> ModeChanged { get; set; }
+
+  private FormModeView.Layout Layout => FormModeView.For(State.Field, Mode ?? FormModeView.Full, Group);
+
+  private bool ShowStyle => Layout.Style;
+
+  /// <summary>Required values this mode leaves out that have nothing in them.</summary>
+  private IReadOnlyList<FieldProperty> MissingHidden =>
+    [.. Layout.Hidden.Where(p => p.Required == true && State.Values.FirstOrDefault(v => v.Property.Key == p.Key) is { HasValue: false })];
+
+  /// <summary>The values to show, by section (a root field's groups), each with its widget in the mode.</summary>
+  private IEnumerable<(PropertyGroup? Group, IReadOnlyList<(ContentEditorState.ValueState Value, string? Widget)> Values)> Sections =>
+    Layout.Sections.Select(section => (section.Group, (IReadOnlyList<(ContentEditorState.ValueState, string?)>)
+      [.. section.Items.Select(i => (State.Values.FirstOrDefault(v => v.Property.Key == i.Property.Key), i.Widget))
+          .Where(x => x.Item1 is not null).Select(x => (x.Item1!, x.Widget))]));
+
+  /// <summary>A choice's button: one value toggles (a list) or is chosen, a second press on it clears it unless required.</summary>
+  private static void PressOption(ContentEditorState.ValueState value, string option)
   {
-    get
-    {
-      var groups = State.Field.Groups;
-      if (groups is not { Count: > 0 })
-      {
-        yield return (null, State.Values);
-        yield break;
-      }
-      foreach (var g in groups)
-      {
-        if (Group is not null && g.Key != Group) continue;
-        var values = State.Values.Where(v => (v.Property.Group ?? groups[0].Key) == g.Key).ToList();
-        if (values.Count > 0) yield return (Group is null ? g : null, values);
-      }
-    }
+    if (value.Multiple) Toggle(value, option, !value.Items.Contains(option));
+    else value.Text = value.Text == option && !value.Required ? string.Empty : option;
   }
 
   /// <summary>
@@ -475,7 +548,7 @@
 
   /// <summary>The picker dialogs of a kind, the preferred first: a media module's asset picker before Storage's files.</summary>
   /// <summary>The picker for a kind in the user's catalog, or null (the id is typed).</summary>
-  private Pickers.Picker? PickerFor(PropertyKind kind) => Pickers.For(ModuleDialogs, kind);
+  private Pickers.Picker? PickerFor(FieldProperty p) => Pickers.For(ModuleDialogs, p.Kind, p.Picker);
 
   private static string InputType(PropertyKind kind) => kind switch
   {
