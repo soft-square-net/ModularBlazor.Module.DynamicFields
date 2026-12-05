@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts;
+using soft.square.net.WebApi.Contracts.Providers;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Packs;
 using soft.square.net.WebApi.Modules.DynamicFields.Web.Configurations;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Web;
@@ -29,7 +31,9 @@ public sealed class DynamicFieldsModule : IRuntimeModule
             ["DynamicFields:DisplayCacheSize"] = "2000",
             ["DynamicFields:DisplayCacheSeconds"] = "300"
         },
-        Permissions = DynamicFieldsPermissions.All
+        Permissions = DynamicFieldsPermissions.All,
+        // Fields and displays in configuration packs.
+        Providers = [new ModuleProvider(ProviderContracts.ConfigurationPack, FieldPackContributor.ModuleKey)]
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

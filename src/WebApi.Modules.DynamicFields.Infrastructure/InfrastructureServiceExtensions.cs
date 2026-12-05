@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data;
+using soft.square.net.WebApi.Modules.DynamicFields.Core;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure;
 
@@ -17,6 +18,7 @@ public static class InfrastructureServiceExtensions
     {
         services.AddTenantDbContext<DynamicFieldsDbContext>();
         services.AddIntegrationEvents<DynamicFieldsDbContext>(o => o.Source = "dynamicfields"); // the outbox
+        services.AddScoped<IPackTransaction, PackTransaction>(); // a configuration pack's part, all or nothing
         return services;
     }
 }

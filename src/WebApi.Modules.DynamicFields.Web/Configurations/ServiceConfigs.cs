@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Contracts.Packs;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Packs;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Configurations;
 
@@ -29,6 +31,9 @@ public static class ServiceConfigs
                 sp.GetService<TimeProvider>() ?? TimeProvider.System);
         });
         services.AddScoped<DisplayEvents>(); // dynamicfields.display-published.v1, into the outbox
+
+        // Configuration packs: this module's fields and displays (the manifest declares the provider).
+        services.AddScoped<IConfigurationPackContributor, FieldPackContributor>();
 
         services.AddMediatorSourceGen();
         return services;
