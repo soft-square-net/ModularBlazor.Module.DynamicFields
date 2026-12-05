@@ -15,7 +15,7 @@
   Read only when the host says so (the user may not change the content now): the values show, disabled, with the reason.
 *@
 
-<section class="df-node-editor" aria-label="@L["Values"]" @oninput="Touched" @onchange="Touched">
+<section class="df-node-editor" aria-label="@L["Values"]" @oninput="Touched">
   @if (_request is null)
   {
     <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["Select a content to edit its values."]</p>
@@ -35,7 +35,7 @@
     }
     <ContentEditorForm State="_state" Issues="Issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Suggestions="null" RichTextReadOnly="_request.RichTextReadOnly" RichTextReason="@_request.RichTextReason"
                        PostId="@_request.PostId" Culture="@_request.Culture" Mode="@_mode" ModeChanged="m => _mode = m"
-                       Focus="@_request.Focus" ReadOnly="_request.ReadOnly" FocusOnIssues="true" />
+                       Focus="@_request.Focus" ReadOnly="_request.ReadOnly" FocusOnIssues="true" Rendered="FormRendered" />
     @if (!_request.ReadOnly)
     {
       @if (!OnlyLockedRichText) @* rich text is all there is, and not theirs: no Apply *@
@@ -70,6 +70,9 @@
   private string _mode = FormModeView.Full;
   private string? _modeFor;
   private string _loaded = "";
+  private string _seen = "";
+  private IReadOnlyDictionary<string, string>? _merged;
+  private (object? Host, object? Own) _mergedFrom;
   private Dictionary<string, string> _issues = [];
   private List<string> _otherIssues = [];
   private bool _styleOpen;
@@ -78,8 +81,21 @@
   private string? _draftSent;
   private static long _answers;
 
-  private IReadOnlyDictionary<string, string> Issues =>
-    _request?.Issues is { Count: > 0 } host ? host.Concat(_issues.Where(i => !host.ContainsKey(i.Key))).ToDictionary() : _issues;
+  /// <summary>The host's issues and the panel's own. The same object while neither changes: the form moves the focus to
+  /// the first issue each time it is handed a new set, and the panel renders while the user types.</summary>
+  private IReadOnlyDictionary<string, string> Issues
+  {
+    get
+    {
+      if (_request?.Issues is not { Count: > 0 } host) return _issues;
+      if (_merged is null || !ReferenceEquals(_mergedFrom.Host, host) || !ReferenceEquals(_mergedFrom.Own, _issues))
+      {
+        _mergedFrom = (host, _issues);
+        _merged = host.Concat(_issues.Where(i => !host.ContainsKey(i.Key))).ToDictionary();
+      }
+      return _merged;
+    }
+  }
 
   private IReadOnlyList<string> OtherIssues => Error is null ? _otherIssues : [Error, .. _otherIssues];
 
@@ -123,7 +139,7 @@
     }
     if (_request?.Token != request.Token) return; // another node was selected while the field loaded
     _state = new ContentEditorState(field, request.Content, request.Style);
-    _loaded = Snapshot(_state);
+    _loaded = _seen = Snapshot(_state);
     _styleOpen = request.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
     // The mode: kept while the same field is shown (the user's switch), else the host's, the user's own, the field's default.
     if (_modeFor != field.Key)
@@ -137,6 +153,19 @@
   }
 
   private static string Snapshot(ContentEditorState state) => state.Content().ToJsonString() + "|" + state.Style().ToJsonString();
+
+  /// <summary>
+  /// The form rendered: when its values changed (typed, chosen, picked), the panel renders too, so the note, the lock
+  /// and the draft follow. No event on the section tells this (Blazor does not bubble a field's change event).
+  /// </summary>
+  private void FormRendered()
+  {
+    if (_state is null) return;
+    var now = Snapshot(_state);
+    if (now == _seen) return;
+    _seen = now;
+    StateHasChanged();
+  }
 
   /// <summary>A change made through a picker or a lookup raises no input event here: the values differing tells too.</summary>
   protected override void OnAfterRender(bool firstRender)
@@ -171,7 +200,7 @@
     _issues = [];
     _otherIssues = [];
     _state = new ContentEditorState(_state.Field, _request.Content, _request.Style);
-    _loaded = Snapshot(_state);
+    _loaded = _seen = Snapshot(_state);
   }
 
   private async Task ApplyAsync()

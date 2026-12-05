@@ -194,8 +194,7 @@ public sealed class NodeEditorTests : BunitContext
     public void ApplyAnswersTheCheckedValuesForTheRequest()
     {
         var cut = Panel(Request());
-        cut.Find(".df-value input").Change("New");
-        cut.Render(); // the browser bubbles the change to the panel's section; bUnit re-renders it here instead
+        cut.Find(".df-value input").Input("New");
         _context.Get(NodeEditorKeys.Editing).ShouldBe("t1"); // the host may take the lock now
         cut.Find(".df-node-editor__actions [aria-live]").TextContent.ShouldBe("Not applied yet.");
 
@@ -219,7 +218,7 @@ public sealed class NodeEditorTests : BunitContext
     public void ARequiredValueLeftEmptyIsNotApplied()
     {
         var cut = Panel(Request());
-        cut.Find(".df-value input").Change("");
+        cut.Find(".df-value input").Input("");
         cut.Find(".df-node-editor__actions button").Click();
         cut.WaitForAssertion(() => cut.Find(".df-value.mud-input-error").ShouldNotBeNull());
         _context.Get(NodeEditorKeys.Apply).ShouldBeNull();
@@ -233,7 +232,7 @@ public sealed class NodeEditorTests : BunitContext
         cut.Find(".df-readonly-note").TextContent.ShouldBe("The post is read only now.");
         cut.Find("fieldset.df-form-set").HasAttribute("disabled").ShouldBeTrue();
         cut.FindAll(".df-node-editor__actions").ShouldBeEmpty();
-        cut.Find(".df-value input").Change("x");
+        cut.Find(".df-value input").Input("x");
         _context.Get(NodeEditorKeys.Editing).ShouldBeNull();
     }
 
@@ -241,7 +240,7 @@ public sealed class NodeEditorTests : BunitContext
     public void ANewTokenShowsTheHostsValuesAgain()
     {
         var cut = Panel(Request());
-        cut.Find(".df-value input").Change("Typed");
+        cut.Find(".df-value input").Input("Typed");
         var next = Request("t2") with { Content = JsonSerializer.SerializeToElement(new { caption = "Saved" }) };
         cut.Render(p => p.Add(x => x.Context, new ContributionContext("Module.DynamicFields:node-editor", NodeEditorKeys.Request, next.ToJson())));
         cut.WaitForAssertion(() => cut.Find(".df-value input").GetAttribute("value").ShouldBe("Saved"));
@@ -253,8 +252,7 @@ public sealed class NodeEditorTests : BunitContext
         var cut = Panel(Request());
         _context.Get(NodeEditorKeys.Draft).ShouldBeNull();
 
-        cut.Find(".df-value input").Change("New");
-        cut.Render(); // as above: the section re-renders after the change bubbles to it
+        cut.Find(".df-value input").Input("New");
         var draft = NodeEditorDraft.Parse(_context.Get(NodeEditorKeys.Draft))!;
         draft.Token.ShouldBe("t1");
         draft.Content.GetProperty("caption").GetString().ShouldBe("New");
@@ -265,11 +263,40 @@ public sealed class NodeEditorTests : BunitContext
     }
 
     [Fact]
+    public void TheDraftHoldsTheValuesAsTheyAreTyped()
+    {
+        var cut = Panel(Request());
+        var drafts = new List<string?>();
+        _context.Changed += () => drafts.Add(NodeEditorDraft.Parse(_context.Get(NodeEditorKeys.Draft))?.Content.GetProperty("caption").GetString());
+
+        cut.Find(".df-value input").Input("ab"); // no change event, no blur: the user rests
+        drafts.Last().ShouldBe("ab");
+        cut.Find(".df-value input").Input("abc");
+        drafts.Last().ShouldBe("abc");
+        cut.Find(".df-node-editor__actions [aria-live]").TextContent.ShouldBe("Not applied yet.");
+
+        cut.Find(".df-value input").Input("Old"); // back to the saved value: nothing left to check
+        _context.Get(NodeEditorKeys.Draft).ShouldBeNull();
+    }
+
+    [Fact]
+    public void AChosenValueIsInTheDraftAtOnce()
+    {
+        // A checkbox, a list of choices, a picker: only a change event, which Blazor does not bubble to the panel.
+        var cut = Panel(Request(focus: "credit"));
+        cut.Find(".df-mode-switch select").GetAttribute("value").ShouldBe(FormModeView.Full);
+        cut.FindAll(".df-value input")[2].Change("file-7"); // the asset's id, taken when committed
+
+        var draft = NodeEditorDraft.Parse(_context.Get(NodeEditorKeys.Draft)).ShouldNotBeNull();
+        draft.Content.GetProperty("image").ToString().ShouldContain("file-7");
+        _context.Get(NodeEditorKeys.Editing).ShouldBe("t1");
+    }
+
+    [Fact]
     public void ANewTokenClearsTheDraft()
     {
         var cut = Panel(Request());
-        cut.Find(".df-value input").Change("Typed");
-        cut.Render();
+        cut.Find(".df-value input").Input("Typed");
         _context.Get(NodeEditorKeys.Draft).ShouldNotBeNull();
 
         var next = Request("t2") with { Content = JsonSerializer.SerializeToElement(new { caption = "Saved" }) };
