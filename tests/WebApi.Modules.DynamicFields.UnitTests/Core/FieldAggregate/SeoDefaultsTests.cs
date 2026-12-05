@@ -1,5 +1,6 @@
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.JsonLd;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.SeoDefaults;
 using static soft.square.net.WebApi.Modules.DynamicFields.UnitTests.Samples;
 
@@ -86,5 +87,29 @@ public class SeoDefaultsTests
 
         (await new ResolveSeoDefaultsHandler(read).Handle(new ResolveSeoDefaultsQuery(Post() with { FieldVersion = 7 }), Ct))
             .Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task The_rich_result_check_counts_the_kinds_fallback_image()
+    {
+        var read = Substitute.For<IReadRepository<FieldDefinition>>();
+        var paragraph = FieldDefinition.Create("block.paragraph", Paragraph(), "author-1", Now);
+        paragraph.Publish(new Dictionary<string, int>(), "author-1", Now);
+        var image = FieldDefinition.Create("block.image", Image(), "author-1", Now);
+        image.Publish(new Dictionary<string, int>(), "author-1", Now);
+        var post = FieldDefinition.Create("post.news", WithUrlPrefix("post.news", NewsPost()), "author-1", Now);
+        var children = new Dictionary<string, int> { ["block.paragraph"] = 1, ["block.image"] = 1 };
+        post.Publish(children, "author-1", Now);
+        read.ListAsync(Arg.Any<FieldsByKeysSpec>(), Ct).Returns([paragraph, image, post]);
+        var bare = Post() with { Children = [] }; // no image of its own, none in its contents
+
+        (await new CheckRichResultHandler(read).Handle(new CheckRichResultQuery(bare), Ct)).Value.Missing
+            .ShouldContain(g => g.Property == "image");
+
+        post.EditDraft(post.Draft with { SeoDefaults = new SeoDefaults(Image: "asset_default") }, Now);
+        post.Publish(children, "author-1", Now);
+        var withDefault = bare with { FieldVersion = 2 };
+        (await new CheckRichResultHandler(read).Handle(new CheckRichResultQuery(withDefault), Ct)).Value.Missing
+            .ShouldNotContain(g => g.Property == "image");
     }
 }

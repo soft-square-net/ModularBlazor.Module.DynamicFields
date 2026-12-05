@@ -49,6 +49,10 @@ renders empty is skipped, as if it were not set.
 
 X's own values (`xTitle`, `xDescription`, `xImage`) fall back to the share values, as before.
 
+The page's JSON-LD uses the fallback share image as `image` when the post has no image of its own or in its contents,
+so the rich-result check (`POST /content/rich-result`) does not report a missing image that the page has. A default
+that resolves too long still gets Module.Seo's usual length warnings, and the message names the template.
+
 ## For other modules
 
 - **Rendering** (`soft.square.net.DynamicFields.Rendering`): `PageHead.Build` applies the defaults.

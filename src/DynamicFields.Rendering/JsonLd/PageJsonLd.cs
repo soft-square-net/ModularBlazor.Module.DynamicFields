@@ -87,6 +87,9 @@ public static class PageJsonLd
             if (ld[name] is JsonValue own && own.TryGetValue<string>(out var lead) && lead.Length > 0) body.Insert(0, lead);
             ld[name] = string.Join("\n\n", body);
         }
+        // W9 P2: a post with no image of its own (nor in its contents) has its kind's fallback image, as the head's og:image.
+        if (ld["image"] is null && field.SeoDefaults?.Image is { Length: > 0 } kindImage && walk.KindImage(kindImage) is { } fallback)
+            ld["image"] = fallback;
         return ld;
     }
 
@@ -204,6 +207,17 @@ public static class PageJsonLd
                 if (target[name] is not null) foreach (var item in items) Add(target, name, item);
                 else target[name] = p.Multiple ? new JsonArray([.. items]) : items[0];
             }
+        }
+
+        /// <summary>The kind's fallback image (W9 P2): its crops like a lead image, else one ImageObject; null when Storage has no such image.</summary>
+        public JsonNode? KindImage(string id)
+        {
+            if (LeadImage(System.Text.Json.JsonSerializer.SerializeToElement(id)) is { Count: > 0 } crops)
+                return crops.Count == 1 ? crops[0] : new JsonArray([.. crops]);
+            if (sources.Image(id) is not { Path.Length: > 0 } image || Original(image) is not { } original) return null;
+            var obj = new JsonObject { ["@type"] = "ImageObject", ["url"] = original.Url, ["width"] = original.Width, ["height"] = original.Height };
+            Credit(obj, image);
+            return obj;
         }
 
         /// <summary>The lead image as the three Article crops (16:9, 4:3, 1:1) at 1200 px or more, when Storage serves them.</summary>

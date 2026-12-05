@@ -123,6 +123,7 @@ public sealed class SeoDefaultsTests
         head.Meta("og:image")!.ShouldContain("/img-og/1200x630/");
         head.Meta("og:image:alt").ShouldBe("The metro train"); // the host's text for the kind's image
         head.JsonLd!["headline"]!.GetValue<string>().ShouldBe("Metro opens");
+        head.JsonLd!["image"]!.ToJsonString().ShouldContain("img-og"); // the kind's image in the page's data too
     }
 
     [Fact]
@@ -141,6 +142,7 @@ public sealed class SeoDefaultsTests
         head.Meta("og:title").ShouldBe("Own share");
         head.Meta("og:description").ShouldBe("Own share text");
         head.Meta("og:image")!.ShouldContain("/img-metro/"); // the main image before the kind's
+        head.JsonLd!["image"]!.ToJsonString().ShouldNotContain("img-og");
     }
 
     [Fact]
