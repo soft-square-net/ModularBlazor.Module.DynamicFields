@@ -133,7 +133,7 @@ public sealed class InheritedTextsTests : BunitContext
 
         var alt = cut.FindAll("input").Single(i => i.Id?.EndsWith("-alt") == true);
         alt.GetAttribute("placeholder").ShouldBe("A crowded platform");
-        var note = cut.Find($"#{alt.GetAttribute("aria-describedby")}");
+        var note = cut.Find($"#{alt.GetAttribute("aria-describedby")!.Split(' ')[^1]}"); // after the help text's id
         note.ClassList.ShouldContain("df-inherited");
         note.TextContent.ShouldContain("From Media:");
         media.Calls.ShouldBe(1);

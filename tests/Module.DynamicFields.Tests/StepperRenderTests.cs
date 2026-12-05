@@ -224,8 +224,8 @@ public sealed class StepperRenderTests : BunitContext
             session.Publish(state.ToSnapshot(), state.ToDraft());
             cut.WaitForAssertion(() => cut.FindAll(".df-value").Count.ShouldBe(3));
 
-            cut.FindAll("button").First(b => b.TextContent.Contains("Check required")).Click();
-            cut.Find(".mn-row-actions [role=status]").TextContent.ShouldContain("1 required value(s) missing");
+            cut.FindAll("button").First(b => b.TextContent.Contains("Check the values")).Click();
+            cut.Find(".mn-row-actions [role=status]").TextContent.ShouldContain("1 value(s) to fix");
 
             FieldPreviewHub.Close(session);
             cut.WaitForAssertion(() => cut.Markup.ShouldContain("is closed"));

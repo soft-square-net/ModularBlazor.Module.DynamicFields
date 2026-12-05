@@ -813,6 +813,37 @@
         }
       }
     },
+    "/api/dynamicfields/content/rich-result": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "What a post lacks for its kind's Google rich result: the required and recommended schema.org properties its JSON-LD misses.",
+        "operationId": "DynamicFields_CheckRichResult",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RichResultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RichResultReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/catalog/schema-org": {
       "get": {
         "tags": [
@@ -827,6 +858,30 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SchemaOrgCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/rich-results": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Google's rich-result requirements per schema.org type: the required and recommended properties.",
+        "operationId": "DynamicFields_ListRichResults",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RichResultRequirement"
+                  }
                 }
               }
             }
@@ -2940,6 +2995,106 @@
             ]
           },
           "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RichResultGap": {
+        "required": [
+          "property",
+          "required",
+          "valueKey",
+          "valueLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "property": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "valueKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valueLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RichResultReport": {
+        "required": [
+          "requirement",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "requirement": {
+            "$ref": "#/components/schemas/RichResultRequirement"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RichResultGap"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RichResultRequest": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/ContentNode"
+          }
+        }
+      },
+      "RichResultRequirement": {
+        "required": [
+          "schemaType",
+          "feature",
+          "required",
+          "recommended",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaType": {
+            "type": "string"
+          },
+          "feature": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommended": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
             "type": [
               "null",
               "string"

@@ -136,3 +136,30 @@ public class TypedStyleTests
             .ShouldBeEmpty();
     }
 }
+
+/// <summary>
+/// P4 (rescoped): a contrast check belongs only where DynamicFields still allows a custom color. It allows none: a
+/// color style offers theme tokens only (each with its dark-mode and contrast partner in the theme), so the builder and
+/// the editor need no contrast warning of their own. This guard fails the day a raw color gets in.
+/// </summary>
+public class NoCustomColorTests
+{
+    [Theory]
+    [InlineData("#ff0000")]
+    [InlineData("ff0000")]
+    [InlineData("rgb(0,0,0)")]
+    [InlineData("red")]
+    public void AColorStyleRefusesAnythingButAThemeToken(string value)
+    {
+        var draft = Paragraph() with { Style = [StylePresets.Foreground with { Values = [value] }] };
+        Should.Throw<DomainException>(() => Publish("block.custom", draft, new Dictionary<string, int>()));
+    }
+
+    [Fact]
+    public void EveryColorTokenIsAThemeNameNotAColorValue()
+    {
+        foreach (var token in StyleVocabulary.Colors)
+            token.ShouldMatch("^[a-z][a-z0-9-]*$");
+        StyleVocabulary.Colors.ShouldNotContain(c => c.StartsWith('#') || c.StartsWith("rgb") || c.StartsWith("hsl"));
+    }
+}

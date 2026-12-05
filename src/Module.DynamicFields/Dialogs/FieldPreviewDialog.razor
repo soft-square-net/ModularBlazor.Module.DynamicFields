@@ -33,10 +33,10 @@
     </div>
     <p class="mud-typography mud-typography-body2 mn-muted">@L["The editor as authors will see it, following the draft as you edit it. Values you type here are not saved."]</p>
     <div @oninput="Changed" @onchange="Changed" @onclick="Changed">
-      <ContentEditorForm State="state" Issues="_issues" StyleOpen="true" Mode="@Mode" ModeChanged="m => _mode = m" />
+      <ContentEditorForm State="state" Issues="_issues" StyleOpen="true" Mode="@Mode" ModeChanged="m => _mode = m" ShowSummary="false" FocusOnIssues="true" />
     </div>
     <div class="mn-row-actions">
-      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Check">@L["Check required values"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Check">@L["Check the values"]</button>
       <span class="mud-typography mud-typography-body2 mn-muted" role="status" aria-live="polite">@_checkNote</span>
     </div>
     <details class="df-jsonld-box" @ontoggle="ToggledAsync">
@@ -115,12 +115,12 @@
   private void Check()
   {
     if (State is not { } state) return;
-    _issues = state.MissingRequired().ToDictionary(i => i.Path, i => i.Message);
+    _issues = state.Checks().ToDictionary(i => i.Path, i => L[i.Text, i.Args].Value);
     var hidden = FormModeView.For(state.Field, Mode).Hidden.Select(p => p.Key).ToHashSet();
     var notShown = _issues.Keys.Count(k => k.StartsWith("/content/", StringComparison.Ordinal) && hidden.Contains(k["/content/".Length..]));
-    _checkNote = _issues.Count == 0 ? L["Every required value is filled in."]
-      : notShown > 0 ? L["{0} required value(s) missing, {1} of them not in this form.", _issues.Count, notShown]
-      : L["{0} required value(s) missing.", _issues.Count];
+    _checkNote = _issues.Count == 0 ? L["Every value passes the browser's checks."]
+      : notShown > 0 ? L["{0} value(s) to fix, {1} of them not in this form.", _issues.Count, notShown]
+      : L["{0} value(s) to fix.", _issues.Count];
   }
 
   private async Task ToggledAsync()
