@@ -50,11 +50,15 @@ public sealed class ContentEditorState
     /// <summary>The file id a slot's file value holds now, or null (not a slot, or no file set).</summary>
     public string? FileOfSlot(ValueState value) =>
         SlotOf(value.Property.Key) is { } slot && Values.FirstOrDefault(v => v.Property.Key == slot.Asset) is { } asset
-        && asset.Text.Trim() is { Length: > 0 } id ? id : null;
+        && asset.Text.Trim() is { Length: > 0 } id && !IsWithdrawn(asset) ? id : null;
 
     /// <summary>The file ids set in values that have slots: whose Media texts the form needs.</summary>
     public IReadOnlyList<string> FilesWithSlots() =>
-        [.. AssetSlots.Keys.Select(k => Values.FirstOrDefault(v => v.Property.Key == k)?.Text.Trim()).OfType<string>().Where(id => id.Length > 0).Distinct()];
+        [.. AssetSlots.Keys.Select(k => Values.FirstOrDefault(v => v.Property.Key == k)).OfType<ValueState>().Where(v => !IsWithdrawn(v))
+            .Select(v => v.Text.Trim()).Where(id => id.Length > 0).Distinct()];
+
+    /// <summary>MD3: whether a file value holds a withdrawn file's placeholder.</summary>
+    private static bool IsWithdrawn(ValueState value) => value.Property.Kind == PropertyKind.Asset && WithdrawnAsset.FromText(value.Text) is not null;
 
     /// <summary>
     /// What an empty slot shows: Media's text for its file in <see cref="Language"/> (or its parent language), or null
@@ -76,7 +80,9 @@ public sealed class ContentEditorState
     /// set and Media has the text, or Media's texts are unknown here (Content checks it at publish, when it knows them).
     /// </summary>
     public bool SatisfiedByMedia(ValueState value) =>
-        FileOfSlot(value) is { } file && (!MediaTexts.ContainsKey(file) || Inherited(value) is not null);
+        FileOfSlot(value) is { } file ? !MediaTexts.ContainsKey(file) || Inherited(value) is not null
+        // MD3: the texts of a withdrawn file are dropped with it; the editor is asked to replace the file, not to retype them.
+        : SlotOf(value.Property.Key) is { } slot && Values.FirstOrDefault(v => v.Property.Key == slot.Asset) is { } asset && IsWithdrawn(asset);
 
     public FieldSnapshot Field { get; }
     public IReadOnlyList<ValueState> Values { get; }
@@ -241,6 +247,8 @@ public sealed class ContentEditorState
             var t = Property.Kind is PropertyKind.RichText ? text : text.Trim();
             return Property.Kind switch
             {
+                // MD3: a withdrawn file's placeholder travels back as the object it is.
+                PropertyKind.Asset when WithdrawnAsset.FromText(t) is not null => JsonNode.Parse(t),
                 PropertyKind.Integer when long.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) => n,
                 PropertyKind.Decimal when decimal.TryParse(t, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) => d,
                 PropertyKind.Boolean when bool.TryParse(t, out var b) => b,

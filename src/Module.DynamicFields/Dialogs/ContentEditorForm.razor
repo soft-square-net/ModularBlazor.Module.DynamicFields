@@ -1,4 +1,5 @@
 @using Microsoft.JSInterop
+@using soft.square.net.DynamicFields.Rendering
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @using soft.square.net.ModularBlazor.Abstractions.Users
@@ -188,6 +189,16 @@
         @for (var i = 0; i < value.Items.Count; i++)
         {
           var index = i;
+          if (p.Kind == PropertyKind.Asset && WithdrawnAsset.FromText(value.Items[index]) is { } removed)
+          {
+            <div class="df-item df-withdrawn" id="@(index == 0 ? id : null)" tabindex="-1">
+              @WithdrawnBox(p, removed)
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                      aria-label="@L["Replace the withdrawn file of {0}", p.Label]" @onclick="() => ReplaceAsync(value, widget, index)">@L["Replace…"]</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove"]" @onclick="() => value.Items.RemoveAt(index)">✕</button>
+            </div>
+            continue;
+          }
           <div class="df-item">
             <div class="mud-input-wrapper mud-input-wrapper--dense">
               <input id="@(index == 0 ? id : null)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" aria-label="@(index == 0 ? null : $"{p.Label} {index + 1}")" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
@@ -241,6 +252,15 @@
         <div class="mud-input-wrapper">
           <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text"
                     placeholder="@State.Inherited(value)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)"></textarea>
+        </div>
+      }
+      else if (p.Kind == PropertyKind.Asset && WithdrawnAsset.FromText(value.Text) is { } gone)
+      {
+        <div class="df-item df-withdrawn" id="@id" tabindex="-1">
+          @WithdrawnBox(p, gone)
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                  aria-label="@L["Replace the withdrawn file of {0}", p.Label]" @onclick="() => ReplaceAsync(value, widget, null)">@L["Replace…"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => value.Text = string.Empty">@L["Remove"]</button>
         </div>
       }
       else
@@ -672,7 +692,9 @@
 
   private async Task PickAsync(ContentEditorState.ValueState value, Pickers.Picker picker)
   {
-    var selected = value.Multiple ? value.Items.Where(i => i.Trim().Length > 0).ToArray() : value.Text.Trim().Length > 0 ? [value.Text.Trim()] : [];
+    // A withdrawn file's placeholder (MD3) is not a file the picker can show as chosen.
+    var selected = (value.Multiple ? value.Items : [value.Text]).Select(i => i.Trim())
+      .Where(i => i.Length > 0 && WithdrawnAsset.FromText(i) is null).ToArray();
     var accept = value.Property.Kind == PropertyKind.Asset ? value.Property.Accept : null;
     var suggestions = value.Property.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(value.Property.Key) is { Count: > 0 } names
       ? names : null;
@@ -683,20 +705,65 @@
       : new { multiple = value.Multiple, selected, accept, suggestions };
     var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
     if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
-    foreach (var file in picked.Files ?? [])
-      if (file.Id is { Length: > 0 }) PickedFiles[file.Id] = file;
-    if (value.Property.Kind == PropertyKind.Asset && picked.Files is null)
-      foreach (var item in picked.Items ?? [])
-        if (item.Id is { Length: > 0 }) PickedFiles[item.Id] = new PickedFile(item.Id, item.Text, PublicUrl: item.Url);
+    Remember(value, picked);
 
     if (value.Multiple)
     {
+      // Withdrawn files not replaced yet stay: the picker never showed them as chosen.
+      var withdrawn = value.Items.Where(i => WithdrawnAsset.FromText(i) is not null).ToList();
       value.Items.Clear();
+      value.Items.AddRange(withdrawn);
       value.Items.AddRange(ids);
       if (value.Items.Count == 0) value.Items.Add("");
     }
     else value.Text = ids.FirstOrDefault() ?? "";
   }
+
+  /// <summary>The picked files, by id: what an Asset value shows beside its id.</summary>
+  private void Remember(ContentEditorState.ValueState value, Picked picked)
+  {
+    foreach (var file in picked.Files ?? [])
+      if (file.Id is { Length: > 0 }) PickedFiles[file.Id] = file;
+    if (value.Property.Kind == PropertyKind.Asset && picked.Files is null)
+      foreach (var item in picked.Items ?? [])
+        if (item.Id is { Length: > 0 }) PickedFiles[item.Id] = new PickedFile(item.Id, item.Text, PublicUrl: item.Url);
+  }
+
+  /// <summary>
+  /// MD3 "Replace…": one new file in place of a withdrawn one (a list's item <paramref name="index"/>). Without a picker
+  /// the placeholder is cleared, so the file's id can be typed.
+  /// </summary>
+  private async Task ReplaceAsync(ContentEditorState.ValueState value, string? widget, int? index)
+  {
+    if (widget == "id" || PickerFor(value.Property) is not { } picker)
+    {
+      if (index is { } at) value.Items[at] = string.Empty;
+      else value.Text = string.Empty;
+      return;
+    }
+    var accept = value.Property.Accept;
+    object parameters = picker.ByCapability
+      ? new { multiple = false, selected = Array.Empty<string>(), accept = accept is { Count: > 0 } ? string.Join(",", accept) : null }
+      : new { multiple = false, selected = Array.Empty<string>(), accept };
+    var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
+    if (result.Canceled || result.As<Picked>() is not { Ids: [var id, ..] } picked) return;
+    Remember(value, picked);
+    if (index is { } item) value.Items[item] = id;
+    else value.Text = id;
+  }
+
+  /// <summary>
+  /// MD3: what an editor sees for a withdrawn file: the same words as the published page, why, and that it has to be
+  /// replaced before the next publish.
+  /// </summary>
+  private RenderFragment WithdrawnBox(FieldProperty p, WithdrawnAsset asset) => __builder =>
+  {
+    <div class="df-withdrawn-box">
+      <strong>@WithdrawnAsset.Label(System.Globalization.CultureInfo.CurrentUICulture.Name)</strong>
+      <span>@(asset.Reason switch { "legal" => L["Withdrawn for a legal reason."], "rights" => L["Withdrawn: the rights to use it ended."], _ => L["Withdrawn by an editorial decision."] })</span>
+      <span>@L["Replace it before publishing again."]</span>
+    </div>
+  };
 
   /// <summary>A multiple User value's ids, as the user field answers them (in the order picked).</summary>
   private static void SetPeople(ContentEditorState.ValueState value, IReadOnlyList<string> ids)

@@ -201,6 +201,10 @@ public static class ContentTreeValidator
                 if (!String(value, out var choice) || p.Options?.Contains(choice) != true)
                     issues.Add(new(at, $"{p.Label} is one of: {string.Join(", ", p.Options ?? [])}."));
                 return;
+            case PropertyKind.Asset when WithdrawnAssets.Is(value):
+                // MD3: a withdrawn file's placeholder is a valid value (replacing it before publishing is checked apart).
+                WithdrawnAssets.Check(p, value, at, issues);
+                return;
             case PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term:
                 if (!String(value, out var id) || id.Trim().Length is 0 or > MaxIdLength)
                     issues.Add(new(at, $"{p.Label} is an id of 1 to {MaxIdLength} characters."));

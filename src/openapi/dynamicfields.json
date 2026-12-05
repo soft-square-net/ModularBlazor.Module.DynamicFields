@@ -663,8 +663,18 @@
         "tags": [
           "Content"
         ],
-        "summary": "Check a content tree against its published fields; every problem comes back with a JSON Pointer.",
+        "summary": "Check a content tree against its published fields; every problem comes back with a JSON Pointer. publish=true: as before a publish (a withdrawn file must be replaced).",
         "operationId": "DynamicFields_ValidateContent",
+        "parameters": [
+          {
+            "name": "publish",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

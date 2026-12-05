@@ -199,6 +199,9 @@ public static partial class JsonLdBuilder
         /// </summary>
         private void AddMedia(JsonObject ld, string name, FieldSnapshot field, ContentNode node)
         {
+            // MD3: a media content whose file was withdrawn is left out as a whole.
+            if (field.Properties.Any(p => p.SchemaProperty == "contentUrl" && p.Kind == PropertyKind.Asset
+                && node.Content.ValueKind == JsonValueKind.Object && node.Content.TryGetProperty(p.Key, out var file) && WithdrawnAssets.Is(file))) return;
             var media = new JsonObject { ["@type"] = field.SchemaType };
             Values(media, field, node.Content, contentFile: true);
             if (media["contentUrl"] is null && !options.Placeholders) return;
@@ -213,6 +216,8 @@ public static partial class JsonLdBuilder
                 // A User value is never published as JSON-LD (no user ids in public data, not even as a placeholder).
                 if (p.SchemaProperty is not { } name || p.Kind == PropertyKind.User) continue;
                 var value = content.ValueKind == JsonValueKind.Object && content.TryGetProperty(p.Key, out var v) ? v : default;
+                // MD3: a withdrawn file is left out (never a placeholder text, even in a preview).
+                if (p.Kind == PropertyKind.Asset && WithdrawnAssets.Is(value)) continue;
 
                 if (contentFile && name == "contentUrl" && p.Kind == PropertyKind.Asset)
                 {
@@ -222,7 +227,8 @@ public static partial class JsonLdBuilder
 
                 List<JsonNode> items = value.ValueKind switch
                 {
-                    JsonValueKind.Array => [.. value.EnumerateArray().Select(i => Convert(p, name, i)).OfType<JsonNode>()],
+                    JsonValueKind.Array => [.. value.EnumerateArray().Where(i => p.Kind != PropertyKind.Asset || !WithdrawnAssets.Is(i))
+                        .Select(i => Convert(p, name, i)).OfType<JsonNode>()],
                     JsonValueKind.Undefined or JsonValueKind.Null => [],
                     _ => Convert(p, name, value) is { } one ? [one] : []
                 };

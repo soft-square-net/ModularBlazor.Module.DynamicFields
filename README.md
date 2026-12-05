@@ -380,6 +380,8 @@ a published post shows what it went live with until it is republished. Existing 
 migrated. The edit form shows Media's text greyed under an empty slot ("From Media") and a "Use Media's" button beside
 a filled one. Details: [docs/asset-texts.md](docs/asset-texts.md) ([العربية](docs/asset-texts.ar.md)).
 
+A withdrawn file (MD3) renders as a sized placeholder: [docs/withdrawn-assets.md](docs/withdrawn-assets.md) ([العربية](docs/withdrawn-assets.ar.md)).
+
 ### JSON-LD
 
 `JsonLdBuilder` (Core) turns a post into schema.org JSON-LD from its kind and each content's schema.org mapping;

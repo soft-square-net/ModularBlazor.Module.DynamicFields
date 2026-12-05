@@ -476,3 +476,6 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-inherited { color: var(--mud-palette-text-secondary); font-style: italic; }
 .df-inherited-label { font-style: normal; margin-inline-end: 2px; }
 .df-inherited-override { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* MD3: a withdrawn file in the editor: a dashed box in text colors (contrast), with Replace… beside it. */
+.df-withdrawn { flex-wrap: wrap; align-items: center; gap: 6px; }
+.df-withdrawn-box { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px dashed var(--mud-palette-text-secondary); border-radius: 6px; color: var(--mud-palette-text-primary); overflow-wrap: anywhere; }

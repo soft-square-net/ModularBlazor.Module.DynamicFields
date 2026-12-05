@@ -1,4 +1,5 @@
 using System.Globalization;
+using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
 
 namespace soft.square.net.Module.DynamicFields.Dialogs;
@@ -63,6 +64,8 @@ public static class ContentChecks
     private static ContentCheck? Item(FieldProperty p, string raw, string at, IReadOnlyDictionary<string, PickedFile>? files)
     {
         var text = p.Kind == PropertyKind.RichText ? raw : raw.Trim();
+        // MD3: a withdrawn file's placeholder is not an id to check; it is saved back until it is replaced.
+        if (p.Kind == PropertyKind.Asset && WithdrawnAsset.FromText(text) is not null) return null;
         switch (p.Kind)
         {
             case PropertyKind.Text or PropertyKind.RichText:
