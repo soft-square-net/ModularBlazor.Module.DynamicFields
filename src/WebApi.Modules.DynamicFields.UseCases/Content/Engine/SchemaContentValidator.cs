@@ -270,9 +270,16 @@ public sealed class SchemaContentValidator : IContentValidator
                     return;
                 case ["content"] when keyword == "required":
                     var content = node.Content;
-                    foreach (var p in field.Properties.Where(p => p.Required && !content.TryGetProperty(p.Key, out _)))
+                    // MD2: an empty caption, alt or credit of a set file inherits Media's text (checked at publish).
+                    var inheriting = ContentAssetTexts.Inheriting(field, content);
+                    foreach (var p in field.Properties.Where(p => p.Required && !content.TryGetProperty(p.Key, out _) && !inheriting.Contains(p.Key)))
                         Add($"{path}/content/{Escape(p.Key)}", $"{p.Label} is required.");
                     return;
+                case ["content", ContentAssetTexts.PinsKey, ..]:
+                    return; // a published content's pins (MD2), not a value
+                case ["content", var slot, ..] when keyword is "minLength" or "pattern" && ContentAssetTexts.Inheriting(field, node.Content).Contains(slot)
+                    && At(node.Content, [slot]) is { ValueKind: JsonValueKind.String } empty && empty.GetString()!.Trim().Length == 0:
+                    return; // an empty slot inherits Media's text
                 case ["content", var key, .. var rest]:
                     if (field.Properties.FirstOrDefault(p => p.Key == key) is not { } property)
                         Add(here, $"'{field.Key}' has no value '{key}'.");

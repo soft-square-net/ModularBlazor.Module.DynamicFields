@@ -706,5 +706,11 @@
   "The schema content made with each side is checked against (the DynamicFields dialect). JSON reads left to right in both languages; Alt+F1 in the editor lists its keyboard commands.": "المخطط الذي يُتحقق به من المحتوى المصنوع بكل جانب (لهجة DynamicFields). يُقرأ JSON من اليسار إلى اليمين في اللغتين؛ يعرض Alt+F1 في المحرر أوامر لوحة المفاتيح.",
   "Each side as it is stored. JSON reads left to right in both languages; Alt+F1 in the editor lists its keyboard commands.": "كل جانب كما هو مخزّن. يُقرأ JSON من اليسار إلى اليمين في اللغتين؛ يعرض Alt+F1 في المحرر أوامر لوحة المفاتيح.",
   "{0}: {1} against {2}": "{0}: {1} مقابل {2}",
-  "{0} differences in the JSON": "{0} فروق في JSON"
+  "{0} differences in the JSON": "{0} فروق في JSON",
+  "From Media:": "من الوسائط:",
+  "Media's:": "نص الوسائط:",
+  "Empty: Media has no text for this file in this language yet.": "فارغ: لا نص لهذا الملف في الوسائط بهذه اللغة بعد.",
+  "Empty: the published post takes Media's text for this file.": "فارغ: يأخذ المنشور المنشور نص الوسائط لهذا الملف.",
+  "Use Media's {0} instead of this text": "استخدم {0} من الوسائط بدلا من هذا النص",
+  "Use Media's": "استخدم نص الوسائط"
 }

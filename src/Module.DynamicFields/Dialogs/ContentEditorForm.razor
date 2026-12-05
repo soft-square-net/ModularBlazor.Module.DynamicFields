@@ -217,7 +217,8 @@
       else if (p.Kind == PropertyKind.Text && widget == "textarea")
       {
         <div class="mud-input-wrapper">
-          <textarea id="@id" class="mud-input-slot" rows="3" maxlength="@p.MaxLength" @bind="value.Text" @bind:event="oninput"></textarea>
+          <textarea id="@id" class="mud-input-slot" rows="3" maxlength="@p.MaxLength" @bind="value.Text" @bind:event="oninput"
+                    placeholder="@State.Inherited(value)" aria-describedby="@MediaNoteId(value, id)"></textarea>
         </div>
       }
       else if (p.Kind is PropertyKind.Integer or PropertyKind.Decimal && widget == "slider" && p.Minimum is { } low && p.Maximum is { } high)
@@ -232,7 +233,8 @@
       else if (p.Kind == PropertyKind.RichText)
       {
         <div class="mud-input-wrapper">
-          <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text"></textarea>
+          <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text"
+                    placeholder="@State.Inherited(value)" aria-describedby="@MediaNoteId(value, id)"></textarea>
         </div>
       }
       else
@@ -240,7 +242,8 @@
         <div class="df-item">
           <div class="mud-input-wrapper">
             <input id="@id" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
-                   min="@p.Minimum" max="@p.Maximum" @bind="value.Text" placeholder="@Placeholder(p.Kind)" />
+                   min="@p.Minimum" max="@p.Maximum" @bind="value.Text" placeholder="@(State.Inherited(value) ?? Placeholder(p.Kind))"
+                   aria-describedby="@MediaNoteId(value, id)" />
           </div>
           @if (widget != "id" && PickerFor(p) is { } picker)
           {
@@ -251,6 +254,36 @@
         {
           <FileChip File="file" />
         }
+      }
+    }
+    @if (State.FileOfSlot(value) is not null)
+    {
+      @* MD2: an empty caption, alt or credit shows (greyed) and publishes Media's text for the file; a filled one overrides it. *@
+      var inherited = State.Inherited(value);
+      @if (!value.HasValue)
+      {
+        <div id="@($"{id}-media")" class="mud-input-helper-text df-inherited" dir="auto">
+          @if (inherited is not null)
+          {
+            <span class="df-inherited-label">@L["From Media:"]</span> <bdi>@inherited</bdi>
+          }
+          else if (MediaKnown(value))
+          {
+            @L["Empty: Media has no text for this file in this language yet."]
+          }
+          else
+          {
+            @L["Empty: the published post takes Media's text for this file."]
+          }
+        </div>
+      }
+      else if (inherited is not null)
+      {
+        <div class="df-inherited-override">
+          <span class="mud-input-helper-text df-inherited" dir="auto"><span class="df-inherited-label">@L["Media's:"]</span> <bdi>@inherited</bdi></span>
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                  aria-label="@L["Use Media's {0} instead of this text", p.Label]" @onclick="() => value.Text = string.Empty">@L["Use Media's"]</button>
+        </div>
       }
     }
     @if (IssueFor($"/content/{p.Key}") is { } issue)
@@ -373,6 +406,31 @@
 
   [Inject] private IServiceProvider Services { get; set; } = default!;
 
+  /// <summary>Where Media's texts come from (MD2); null: one from the container, else Media's API (<see cref="MediaApiAssetTexts"/>).</summary>
+  [Parameter] public IMediaAssetTexts? MediaTextSource { get; set; }
+
+  private IMediaAssetTexts? MediaSource => MediaTextSource ?? Services.GetService<IMediaAssetTexts>()
+    ?? (Services.GetService<IHttpClientFactory>() is { } factory ? new MediaApiAssetTexts(factory.CreateClient(HttpClientNames.WebApi)) : null);
+
+  /// <summary>The files whose Media texts were asked for (once each; a file Media does not answer for stays unknown).</summary>
+  private readonly HashSet<string> _mediaAsked = new(StringComparer.OrdinalIgnoreCase);
+
+  private bool MediaKnown(ContentEditorState.ValueState value) => State.FileOfSlot(value) is { } file && State.MediaTexts.ContainsKey(file);
+
+  /// <summary>The note an empty slot's control is described by, or null (it has none).</summary>
+  private string? MediaNoteId(ContentEditorState.ValueState value, string id) =>
+    !value.HasValue && State.FileOfSlot(value) is not null ? $"{id}-media" : null;
+
+  /// <summary>After every render: Media's texts of a file set since (picked or typed) that are not known yet (MD2).</summary>
+  private async Task LoadMediaTextsAsync()
+  {
+    var wanted = State.FilesWithSlots().Where(_mediaAsked.Add).ToList();
+    if (wanted.Count == 0 || MediaSource is not { } source) return;
+    var found = await source.GetAsync(wanted);
+    foreach (var (file, texts) in found) State.MediaTexts[file] = texts;
+    if (found.Count > 0) StateHasChanged();
+  }
+
   private IReadOnlyList<SuggestedConcept> _suggested = [];
   private string? _suggestedFor;
   private bool _chipsBusy;
@@ -384,6 +442,7 @@
 
   protected override async Task OnParametersSetAsync()
   {
+    if (!string.IsNullOrWhiteSpace(Culture)) State.Language = Culture.Trim();
     var post = string.IsNullOrWhiteSpace(PostId) ? null : PostId.Trim();
     var at = post is null ? null : $"{post}|{Culture}";
     if (at == _suggestedFor) return;
@@ -506,6 +565,12 @@
   private string? _focused;
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    await FocusAskedAsync();
+    await LoadMediaTextsAsync();
+  }
+
+  private async Task FocusAskedAsync()
   {
     // Once per value asked for: a later render (typing) must not pull the focus back.
     if (Focus is not { } focus || focus == _focused || !_rows.TryGetValue(focus, out var row) || row.Context is null) return;

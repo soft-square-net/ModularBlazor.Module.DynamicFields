@@ -80,6 +80,9 @@ public static partial class JsonLdBuilder
         ArgumentNullException.ThrowIfNull(rootField);
         ArgumentNullException.ThrowIfNull(root);
         options ??= new JsonLdOptions();
+        // A published content's empty caption, alt or credit is Media's, pinned at publish (MD2).
+        root = ContentAssetTexts.Resolve(root, (key, version) => key == root.Field && version == root.FieldVersion ? rootField : resolve(key, version),
+            options.Language);
         var walk = new Walk(resolve, options);
 
         var ld = new JsonObject { ["@context"] = Context, ["@type"] = rootField.SchemaType };
