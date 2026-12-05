@@ -287,4 +287,43 @@ public sealed class NodeEditorTests : BunitContext
         NodeEditorRequest.Parse("{\"token\":\"\"}").ShouldBeNull();
         NodeEditorRequest.Parse("not json").ShouldBeNull();
     }
+
+    // ───────────── rich text the caller may not change (E1b) ─────────────
+
+    private static ContentEditorState RichState(bool withTitle)
+    {
+        var field = Field();
+        field.FormModes = [];
+        field.DefaultFormMode = null;
+        var text = new FieldProperty { Key = "text", Label = "Text", Kind = PropertyKind.RichText };
+        field.Properties = withTitle ? [new FieldProperty { Key = "title", Label = "Title", Kind = PropertyKind.Text }, text] : [text];
+        return new ContentEditorState(field, JsonSerializer.SerializeToElement(new { text = "<p>Hello</p>" }), null);
+    }
+
+    [Fact]
+    public void RichTextTheCallerMayNotChangeIsReadOnlyWithTheReason()
+    {
+        var cut = Render<ContentEditorForm>(p => p.Add(x => x.State, RichState(withTitle: true))
+            .Add(x => x.RichTextReadOnly, true).Add(x => x.RichTextReason, "Not yours to format"));
+        var rich = cut.Find("textarea");
+        rich.HasAttribute("readonly").ShouldBeTrue();
+        rich.GetAttribute("value").ShouldBe("<p>Hello</p>");
+        cut.Find(".df-readonly-rich").TextContent.ShouldBe("Not yours to format");
+        cut.Find("input").HasAttribute("readonly").ShouldBeFalse(); // the other values stay editable
+        cut.Find("fieldset.df-form-set").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RichTextStaysEditableWithTheRight()
+    {
+        var cut = Render<ContentEditorForm>(p => p.Add(x => x.State, RichState(withTitle: false)));
+        cut.Find("textarea").HasAttribute("readonly").ShouldBeFalse();
+        cut.FindAll(".df-readonly-rich").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ThereIsNothingToApplyOnlyWhenRichTextIsAll(bool withTitle, bool onlyRichText) =>
+        RichState(withTitle).OnlyRichText.ShouldBe(onlyRichText);
 }

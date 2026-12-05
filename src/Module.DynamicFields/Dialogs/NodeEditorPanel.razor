@@ -33,18 +33,21 @@
     {
       <p class="df-readonly-note" role="status">@(_request.Reason ?? L["You can read these values, not change them."])</p>
     }
-    <ContentEditorForm State="_state" Issues="Issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Suggestions="null"
+    <ContentEditorForm State="_state" Issues="Issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Suggestions="null" RichTextReadOnly="_request.RichTextReadOnly" RichTextReason="@_request.RichTextReason"
                        PostId="@_request.PostId" Culture="@_request.Culture" Mode="@_mode" ModeChanged="m => _mode = m"
                        Focus="@_request.Focus" ReadOnly="_request.ReadOnly" FocusOnIssues="true" />
     @if (!_request.ReadOnly)
     {
-      <div class="df-node-editor__actions">
-        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
-                disabled="@(Busy || _request.Busy || _applied)" aria-describedby="@_noteId" @onclick="ApplyAsync">@L["Apply"]</button>
-        <button type="button" class="mud-button-root mud-button-text mud-button-small"
-                disabled="@(Busy || _request.Busy || _applied)" @onclick="Reload">@L["Cancel"]</button>
-        <span id="@_noteId" class="mud-typography mud-typography-caption mn-muted" aria-live="polite">@Note</span>
-      </div>
+      @if (!OnlyLockedRichText) @* rich text is all there is, and not theirs: no Apply *@
+      {
+        <div class="df-node-editor__actions">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+                  disabled="@(Busy || _request.Busy || _applied)" aria-describedby="@_noteId" @onclick="ApplyAsync">@L["Apply"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                  disabled="@(Busy || _request.Busy || _applied)" @onclick="Reload">@L["Cancel"]</button>
+          <span id="@_noteId" class="mud-typography mud-typography-caption mn-muted" aria-live="polite">@Note</span>
+        </div>
+      }
     }
   }
 </section>
@@ -81,6 +84,8 @@
   private IReadOnlyList<string> OtherIssues => Error is null ? _otherIssues : [Error, .. _otherIssues];
 
   private string? Note => _request?.Busy == true || _applied ? L["Saving…"].Value : Dirty ? L["Not applied yet."].Value : null;
+
+  private bool OnlyLockedRichText => _request?.RichTextReadOnly == true && _state?.OnlyRichText == true;
 
   private bool Dirty => _state is not null && Snapshot(_state) != _loaded;
 

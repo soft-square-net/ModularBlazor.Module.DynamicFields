@@ -66,7 +66,9 @@ public sealed record NodeEditorRequest(
     bool ReadOnly = false,
     string? Reason = null,
     bool Busy = false,
-    Dictionary<string, string>? Issues = null)
+    Dictionary<string, string>? Issues = null,
+    bool RichTextReadOnly = false,
+    string? RichTextReason = null)
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
