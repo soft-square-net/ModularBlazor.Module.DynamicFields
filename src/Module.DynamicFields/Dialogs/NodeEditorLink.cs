@@ -37,6 +37,12 @@ public static class NodeEditorKeys
     /// the content's lock then, as it does when text is edited in place.
     /// </summary>
     public const string Editing = "dynamicfields.node.editing";
+
+    /// <summary>
+    /// Set by the panel while its values differ from the request's (a <see cref="NodeEditorDraft"/>, again on each
+    /// change) and cleared when they no longer do: the host may check or show what is not applied yet. Never saved.
+    /// </summary>
+    public const string Draft = "dynamicfields.node.draft";
 }
 
 /// <summary>
@@ -73,6 +79,21 @@ public sealed record NodeEditorRequest(
             var request = JsonSerializer.Deserialize<NodeEditorRequest>(json, Web);
             return request is { Token.Length: > 0, Field.Length: > 0 } ? request : null;
         }
+        catch (JsonException) { return null; }
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, Web);
+}
+
+/// <summary>The values the panel holds, not applied and not checked, for the request <see cref="Token"/>.</summary>
+public sealed record NodeEditorDraft(string Token, JsonElement Content, JsonElement Style)
+{
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    public static NodeEditorDraft? Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<NodeEditorDraft>(json, Web); }
         catch (JsonException) { return null; }
     }
 
