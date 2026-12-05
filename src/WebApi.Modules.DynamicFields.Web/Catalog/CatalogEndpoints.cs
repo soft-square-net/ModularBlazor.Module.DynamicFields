@@ -73,3 +73,21 @@ public sealed class UpgradeStarterPostsToBody : IEndpoint
     private static async Task<Results<Ok<BodyUpgradeReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, bool dryRun = false) =>
         (await sender.Send(new UpgradeStarterPostsToBodyCommand(dryRun), ct)).ToOkResult();
 }
+
+/// <summary>
+/// GET /catalog/rich-results: Google's rich-result requirements per schema.org type (required and recommended
+/// properties), the one table Module.Seo's rich-result rule reads. A type without its own entry takes its nearest
+/// ancestor's.
+/// </summary>
+public sealed class RichResultTable : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder catalog) =>
+        catalog.MapGet("/rich-results", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_ListRichResults")
+            .WithSummary("Google's rich-result requirements per schema.org type: the required and recommended properties.");
+
+    private static async Task<Results<Ok<IReadOnlyList<soft.square.net.WebApi.Modules.DynamicFields.Core.JsonLd.RichResultRequirement>>, ProblemHttpResult>> HandleAsync(
+        ISender sender, CancellationToken ct) =>
+        (await sender.Send(new soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.JsonLd.ListRichResultsQuery(), ct)).ToOkResult();
+}

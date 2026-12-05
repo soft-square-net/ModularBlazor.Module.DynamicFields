@@ -257,9 +257,12 @@
             }            @foreach (var row in _s.Properties)
             {
               var r = row;
-              <div class="df-row @(r.Open ? "df-row-open" : "") @(NeedsAttention(r) ? "df-row-warn" : r.Required ? "df-row-required" : "")" @key="r">
+              var problem = _valueProblems.GetValueOrDefault(r);
+              var problemId = $"fb-p-{_s.Properties.IndexOf(r)}-problem";
+              <div class="df-row @(r.Open ? "df-row-open" : "") @(problem is not null || NeedsAttention(r) ? "df-row-warn" : r.Required ? "df-row-required" : "")" @key="r">
                 <div class="df-row-head">
-                  <button type="button" class="df-row-toggle" aria-expanded="@r.Open" @onclick="() => r.Open = !r.Open">
+                  <button type="button" class="df-row-toggle" aria-expanded="@r.Open" @onclick="() => r.Open = !r.Open"
+                          aria-describedby="@(problem is null ? null : problemId)" @ref="_rowToggles[r]">
                     <span class="df-caret" aria-hidden="true">▸</span>
                     <strong>@(r.Label.Length > 0 ? r.Label : "(no label)")</strong>
                     <span class="mn-chip">@KindLabel(r.Kind)@(r.Multiple ? " · " + L["list"] : "")</span>
@@ -274,7 +277,12 @@
                     <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move down"]" title="@L["Move down"]" @onclick="() => FieldBuilderState.Move(_s.Properties, r, 1)">↓</button>
                     <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove"]" title="@L["Remove"]" @onclick="() => _s.Properties.Remove(r)">✕</button>
                   </span>
-                </div>                @if (r.Open)
+                </div>
+                @if (problem is not null)
+                {
+                  <p id="@problemId" class="mud-input-helper-text mn-error df-row-problem">@problem</p>
+                }
+                @if (r.Open)
                 {
                   var id = $"fb-p-{_s.Properties.IndexOf(r)}";
                   <div class="df-row-body">
@@ -788,7 +796,7 @@
     if (_s is null) yield break;
     yield return new(StepId.Basics, StepLabel(StepId.Basics), null, BasicsDone, false);
     yield return new(StepId.Type, StepLabel(StepId.Type), null, TypeOf(_s.SchemaType) is not null, false);
-    yield return new(StepId.Values, StepLabel(StepId.Values), _s.Properties.Count, _s.Properties.Count > 0, _s.Properties.Any(NeedsAttention));
+    yield return new(StepId.Values, StepLabel(StepId.Values), _s.Properties.Count, _s.Properties.Count > 0, _s.Properties.Any(NeedsAttention) || _s.ValueProblems().Count > 0);
     yield return new(StepId.Style, StepLabel(StepId.Style), _s.Style.Count, _s.Style.Count > 0, false);
     yield return new(StepId.Structure, StepLabel(StepId.Structure), _s.Children.Count, _s.Children.Count > 0, ChildrenWarn);
     yield return new(StepId.Modes, StepLabel(StepId.Modes), _s.FormModes.Count, _s.FormModes.Count > 0, ModeProblems > 0);
@@ -810,6 +818,8 @@
     if (ChildrenWarn) yield return (StepId.Structure, L["A field it can contain is not published yet; publish it first."]);
     if (ModeProblems > 0) yield return (StepId.Modes, L["{0} form mode(s) need a key, a label or a value.", ModeProblems]);
     foreach (var (_, problem) in _s.IndexProblems()) yield return (StepId.Find, problem);
+    foreach (var problem in _s.ValueProblems().Where(p => p.Text != "A value ({0}) has no label."))
+      yield return (StepId.Values, L[problem.Text, problem.Args]);
   }
 
   private string DefaultModeLabel =>
@@ -1144,6 +1154,15 @@
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
     PublishPreview();
+    if (_focusRow is { } row)
+    {
+      _focusRow = null;
+      if (_rowToggles.TryGetValue(row, out var toggle))
+      {
+        try { await toggle.FocusAsync(preventScroll: false); }
+        catch (InvalidOperationException) { } // not rendered yet
+      }
+    }
     if (_focusHeading)
     {
       _focusHeading = false;
@@ -1184,9 +1203,35 @@
 
   // ------------------------------------------------------------------ saving
 
+  /// <summary>The values whose settings the browser's check refused at the last Save, with the message to show beside them.</summary>
+  private Dictionary<FieldBuilderState.PropertyRow, string> _valueProblems = [];
+
+  private readonly Dictionary<FieldBuilderState.PropertyRow, ElementReference> _rowToggles = [];
+  private FieldBuilderState.PropertyRow? _focusRow;
+
+  /// <summary>
+  /// Checks the values' settings (<see cref="FieldBuilderState.ValueProblems"/>). With problems: says how many above the
+  /// builder (an alert), goes to the Values step, opens the first value with one and moves the focus to it; false.
+  /// </summary>
+  private bool CheckValues()
+  {
+    var problems = _s!.ValueProblems();
+    _valueProblems = problems.ToDictionary(p => p.Row, p => L[p.Text, p.Args].Value);
+    if (problems.Count == 0) return true;
+    var first = problems[0];
+    Error = L["{0} value(s) need a fix before saving. First: {1}", problems.Count, _valueProblems[first.Row]];
+    _step = StepId.Values;
+    first.Row.Open = true;
+    _focusRow = first.Row;
+    return false;
+  }
+
   private async Task<bool> SaveAsync()
   {
     if (_s is null) return false;
+    // The values' settings first, in the browser (P4): a slip the server would refuse opens its value, says what to fix
+    // beside it and takes the focus there, without a round trip. The server still checks the whole draft.
+    if (!CheckValues()) return false;
     if (_s.CanBeRoot && !_s.UrlPrefixIsValid)
     {
       Error = L["A URL prefix is lowercase letters, digits and single hyphens, with \"/\" between its parts and none at either end."];

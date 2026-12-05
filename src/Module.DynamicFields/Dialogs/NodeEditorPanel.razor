@@ -33,7 +33,7 @@
     }
     <ContentEditorForm State="_state" Issues="Issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Suggestions="null"
                        PostId="@_request.PostId" Culture="@_request.Culture" Mode="@_mode" ModeChanged="m => _mode = m"
-                       Focus="@_request.Focus" ReadOnly="_request.ReadOnly" />
+                       Focus="@_request.Focus" ReadOnly="_request.ReadOnly" FocusOnIssues="true" />
     @if (!_request.ReadOnly)
     {
       <div class="df-node-editor__actions">

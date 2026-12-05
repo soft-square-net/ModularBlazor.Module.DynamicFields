@@ -213,6 +213,61 @@ public sealed partial class FieldBuilderState
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*$")]
     private static partial Regex UrlPrefixPattern();
 
+    // ───────────── The values' settings, checked in the browser before saving (P4) ─────────────
+
+    /// <summary>
+    /// One value's setting the server would refuse: the row, and the message as an English template with its arguments
+    /// (the keys of <c>i18n/ar.json</c>), localized by the page with <c>L[Text, Args]</c>.
+    /// </summary>
+    public sealed record ValueProblem(PropertyRow Row, string Text, params object[] Args);
+
+    /// <summary>
+    /// The values' settings the server's rules (<c>FieldRules</c>) refuse, at most one per value, in the values' order,
+    /// so Save can stop before the round trip and open the value: a key that is not camelCase or is used twice, a missing
+    /// label, length or number limits the wrong way round, a choice without options, a file type that is not one. The
+    /// server still checks the whole draft; this only saves a round trip for the common slips.
+    /// </summary>
+    public IReadOnlyList<ValueProblem> ValueProblems()
+    {
+        var problems = new List<ValueProblem>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in Properties)
+        {
+            var key = row.Key.Trim();
+            var label = row.Label.Trim().Length > 0 ? row.Label.Trim() : key;
+            ValueProblem? problem =
+                key.Length is 0 or > ValueKeyMaxLength || !ValueKeyPattern().IsMatch(key)
+                    ? new(row, "A value's key is camelCase (e.g. headline), at most {0} characters: '{1}'.", ValueKeyMaxLength, row.Key)
+                : !seen.Add(key) ? new(row, "Two values have the key '{0}'.", key)
+                : row.Label.Trim().Length == 0 ? new(row, "A value ({0}) has no label.", key)
+                : row.IsText && (row.MinLength is < 0 || row.MaxLength is < 1 || row.MinLength > row.MaxLength)
+                    ? new(row, "{0}: the length limits are 0 ≤ minimum ≤ maximum, and the maximum at least 1.", label)
+                : row.IsNumber && row.Minimum > row.Maximum ? new(row, "{0}: the minimum is above the maximum.", label)
+                : row.Kind == PropertyKind.Choice && SplitList(row.OptionsText) is var options
+                  && (options.Count is 0 or > MaxChoiceOptions || options.Any(o => o.Length > ChoiceOptionMaxLength))
+                    ? new(row, "{0} needs 1 to {1} options of 1 to {2} characters.", label, MaxChoiceOptions, ChoiceOptionMaxLength)
+                : row.Kind == PropertyKind.Asset && row.AcceptList.Count > MaxAcceptEntries
+                    ? new(row, "{0} accepts at most {1} file types.", label, MaxAcceptEntries)
+                : row.Kind == PropertyKind.Asset && row.AcceptList.FirstOrDefault(a => a.Length > 100 || !AcceptEntryPattern().IsMatch(a)) is { } bad
+                    ? new(row, "{0}: a file type is a content type (image/png), a family (image/*) or an extension (.pdf): '{1}'.", label, bad)
+                : null;
+            if (problem is not null) problems.Add(problem);
+        }
+        return problems;
+    }
+
+    // The server's limits (FieldRules): keep them in step.
+    public const int ValueKeyMaxLength = 64;
+    public const int MaxChoiceOptions = 200;
+    public const int ChoiceOptionMaxLength = 100;
+    public const int MaxAcceptEntries = 20;
+
+    [GeneratedRegex("^[a-z][A-Za-z0-9]*$")]
+    private static partial Regex ValueKeyPattern();
+
+    [GeneratedRegex(@"^(?:[a-z0-9][a-z0-9!#$&^_.+-]*/(?:\*|[a-z0-9][a-z0-9!#$&^_.+-]*)|\.[a-z0-9][a-z0-9_-]*)$")]
+    private static partial Regex AcceptEntryPattern();
+
     /// <summary>Whether the typed URL prefix is blank (none yet) or keeps the rule.</summary>
     public bool UrlPrefixIsValid =>
         string.IsNullOrWhiteSpace(UrlPrefix) || (UrlPrefix.Trim().Length <= 200 && UrlPrefixPattern().IsMatch(UrlPrefix.Trim()));
