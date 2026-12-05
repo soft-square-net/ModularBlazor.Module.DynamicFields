@@ -17,6 +17,16 @@ public sealed record WithdrawnAsset(string Reason, DateTimeOffset? At, string? M
     /// <summary>The box's colors: theme variables with fallbacks of 8.3:1 contrast (gray-700 on gray-200).</summary>
     public const string Background = "var(--df-withdrawn-bg,#e5e7eb)", Foreground = "var(--df-withdrawn-fg,#374151)";
 
+    /// <summary>The box's centering, spacing and colors.</summary>
+    internal const string Look = "display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;"
+        + "background:" + Background + ";color:" + Foreground;
+
+    /// <summary>
+    /// The AMP box's rule. An AMP page takes no <c>style</c> attribute, so it belongs in <c>&lt;style amp-custom&gt;</c>:
+    /// <see cref="PageDocument"/> adds it when the page holds a box; a host writing its own head adds it itself.
+    /// </summary>
+    public const string AmpCss = "amp-layout[data-df-withdrawn]>div{position:absolute;top:0;right:0;bottom:0;left:0;" + Look + "}";
+
     /// <summary>The fallback colors themselves, for contrast checks.</summary>
     public const string BackgroundFallback = "#e5e7eb", ForegroundFallback = "#374151";
 

@@ -61,7 +61,9 @@ public static partial class PageDocument
         if (page.Amp)
         {
             html.Append(Boilerplate).Append('\n');
-            if (options?.AmpCss is { Length: > 0 } css)
+            var css = options?.AmpCss ?? "";
+            if (page.Html.Contains("data-df-withdrawn", StringComparison.Ordinal)) css = WithdrawnAsset.AmpCss + css;
+            if (css.Length > 0)
                 html.Append("<style amp-custom>").Append(css.Replace("</", "<\\/", StringComparison.Ordinal)).Append("</style>\n");
         }
         else

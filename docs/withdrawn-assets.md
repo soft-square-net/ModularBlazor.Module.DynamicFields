@@ -36,6 +36,9 @@ The box says "Image withdrawn" or "صورة محجوبة" (video, audio and down
 `dir`, and holds no link and no file address. Images and videos are `role="img"` with an `aria-label`. The colors are the
 variables `--df-withdrawn-bg` and `--df-withdrawn-fg`, with fallbacks of at least 7:1 contrast.
 
+An AMP page takes no `style` attribute, so the AMP box is styled by `WithdrawnAsset.AmpCss` in `<style amp-custom>`.
+`PageDocument` adds it when the page holds a box; a host that writes its own AMP head adds it itself.
+
 The renderer does not hide caption, alt or credit values next to the file: Content removes them when it writes the
 placeholder.
 

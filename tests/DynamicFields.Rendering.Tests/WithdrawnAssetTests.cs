@@ -126,6 +126,9 @@ public sealed class WithdrawnAssetTests
     {
         var document = Page("en", Device.Amp).Document(new DocumentOptions());
         document.ShouldContain("<amp-layout");
+        // AMP takes no style attribute: the box is styled by the page's custom CSS.
+        document.ShouldNotContain(" style=\"");
+        document.ShouldContain("<style amp-custom>" + WithdrawnAsset.AmpCss);
         document.ShouldNotContain("amp-layout-0.1.js");
         document.ShouldNotContain("<amp-img src=\"\"");
     }

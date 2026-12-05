@@ -566,8 +566,6 @@ public sealed class DisplayView : ComponentBase
         /// </summary>
         private void Withdrawn(DisplayNode node, Scope scope, string shownAs, WithdrawnAsset asset, Dictionary<string, object> attributes)
         {
-            const string look = "display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:1rem;"
-                + "background:" + WithdrawnAsset.Background + ";color:" + WithdrawnAsset.Foreground;
             var label = WithdrawnAsset.Label(_culture, shownAs);
             var sized = shownAs is "image" or "video";
             var aspect = node.Option("aspect") ?? node.Token("aspect") ?? StyleToken(scope.Content.Style, "aspect");
@@ -595,13 +593,12 @@ public sealed class DisplayView : ComponentBase
                 Common(node, NodeKinds.Value, box);
                 b.OpenElement(_seq++, "div");
                 b.AddAttribute(_seq++, "aria-hidden", "true");
-                b.AddAttribute(_seq++, "style", "position:absolute;top:0;right:0;bottom:0;left:0;" + look);
                 b.AddContent(_seq++, label);
                 b.CloseElement();
                 b.CloseElement();
                 return;
             }
-            box["style"] = (sized ? string.Create(CultureInfo.InvariantCulture, $"width:100%;aspect-ratio:{w}/{h};") : "") + look;
+            box["style"] = (sized ? string.Create(CultureInfo.InvariantCulture, $"width:100%;aspect-ratio:{w}/{h};") : "") + WithdrawnAsset.Look;
             b.OpenElement(_seq++, "div");
             Common(node, NodeKinds.Value, box);
             b.OpenElement(_seq++, "span");
