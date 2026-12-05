@@ -1,0 +1,208 @@
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inject IStringLocalizer<FormModesStep> L
+
+@*
+  The field builder's "Form modes" step (DynamicFields v2 P3): named editor layouts besides the whole form. Each mode
+  chooses the values it shows, their order and widget, a root field's groups, and whether the style shows; one mode is
+  the default editors open with. Each editor's own choice is kept for that user (the switcher in the editor's header),
+  never set by shift roles.
+*@
+
+<p class="mud-typography mud-typography-body2 mn-muted">
+  @L["A form mode is a smaller or rearranged editor for the same field: a quick edit with the headline and image, a Studio panel, an SEO form. Content always keeps every value; a mode only chooses what an editor shows."]
+</p>
+
+<fieldset class="df-mode-default">
+  <legend class="mud-input-label">@L["Editors open with"]</legend>
+  <label class="mn-check"><input type="radio" name="df-default-mode" checked="@(State.DefaultFormMode is null)" @onchange="() => State.DefaultFormMode = null" /> @L["The whole form"]</label>
+  @foreach (var mode in State.FormModes.Where(m => m.Key.Trim().Length > 0))
+  {
+    var m = mode;
+    <label class="mn-check"><input type="radio" name="df-default-mode" checked="@(State.DefaultFormMode == m.Key)" @onchange="() => State.DefaultFormMode = m.Key" /> @(m.Label.Trim().Length > 0 ? m.Label : m.Key)</label>
+  }
+  <p class="mud-input-helper-text">@L["Until an editor chooses another mode in the editor's header; their choice is kept for them, per field."]</p>
+</fieldset>
+
+@foreach (var mode in State.FormModes)
+{
+  var m = mode;
+  var index = State.FormModes.IndexOf(m);
+  var id = $"fb-m-{index}";
+  <div class="df-row @(m.Open ? "df-row-open" : "") @(Problem(m) is not null ? "df-row-warn" : "")" @key="m">
+    <div class="df-row-head">
+      <button type="button" class="df-row-toggle" aria-expanded="@(m.Open ? "true" : "false")" aria-controls="@($"{id}-body")" @onclick="() => m.Open = !m.Open">
+        <span class="df-caret" aria-hidden="true">▸</span>
+        <strong>@(m.Label.Trim().Length > 0 ? m.Label : L["(no label)"])</strong>
+        <code>@m.Key</code>
+        <span class="mn-chip">@L["{0} of {1} values", m.Values.Count(v => State.Properties.Any(p => p.Key == v.Key)), State.Properties.Count]</span>
+        @if (State.DefaultFormMode == m.Key) { <span class="mn-chip df-ok">@L["default"]</span> }
+        @if (Problem(m) is { } problem) { <span class="df-schema df-warn-text">@problem</span> }
+      </button>
+      <span class="df-row-tools">
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move up"]" title="@L["Move up"]" @onclick="() => FieldBuilderState.Move(State.FormModes, m, -1)">↑</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move down"]" title="@L["Move down"]" @onclick="() => FieldBuilderState.Move(State.FormModes, m, 1)">↓</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove {0}", m.Label]" title="@L["Remove"]" @onclick="() => Remove(m)">✕</button>
+      </span>
+    </div>
+    @if (m.Open)
+    {
+      <div class="df-row-body" id="@($"{id}-body")">
+        <div class="df-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="@($"{id}-label")">@L["Label *"]</label>
+            <div class="mud-input-wrapper"><input id="@($"{id}-label")" class="mud-input-slot" @bind="m.Label" @bind:event="oninput" maxlength="120" /></div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="@($"{id}-key")">@L["Key *"]</label>
+            <div class="mud-input-wrapper"><input id="@($"{id}-key")" class="mud-input-slot" dir="ltr" value="@m.Key" @onchange="e => Rekey(m, e.Value?.ToString())" maxlength="@FormModeView.KeyMaxLength" aria-describedby="@($"{id}-key-help")" /></div>
+            <div id="@($"{id}-key-help")" class="mud-input-helper-text">@L["Lowercase words joined by \"-\": quick, studio-panel. \"full\" is the whole form."]</div>
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="@($"{id}-help")">@L["When to use it"]</label>
+          <div class="mud-input-wrapper"><input id="@($"{id}-help")" class="mud-input-slot" @bind="m.Description" @bind:event="oninput" maxlength="500" /></div>
+        </div>
+
+        <fieldset class="df-mode-values">
+          <legend class="mud-input-label">@L["Values shown, in this order"]</legend>
+          <ol class="df-mode-list">
+            @foreach (var shown in m.Values.Where(v => State.Properties.Any(p => p.Key == v.Key)).ToList())
+            {
+              var v = shown;
+              var p = State.Properties.First(x => x.Key == v.Key);
+              var widgets = FormModeView.WidgetsFor(p.Kind, p.Multiple).Where(w => FormModeView.Fits(w, p.Kind, p.Multiple, p.Minimum, p.Maximum)).ToList();
+              <li class="df-mode-item" @key="v">
+                <label class="mn-check"><input type="checkbox" checked @onchange="() => m.Toggle(v.Key, false)" /> @Label(p)</label>
+                @if (p.Required) { <span class="mn-chip df-required">@L["required"]</span> }
+                @if (widgets.Count > 1)
+                {
+                  <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-mode-widget">
+                    <select class="mud-input-slot" aria-label="@L["Widget of {0} in {1}", Label(p), m.Label]" value="@(v.Widget ?? "")" @onchange="e => v.Widget = Blank(e.Value?.ToString())">
+                      <option value="">@L["Its own ({0})", L[FormModeView.WidgetLabel(OwnWidget(p))]]</option>
+                      @foreach (var w in widgets) { <option value="@w">@L[FormModeView.WidgetLabel(w)]</option> }
+                    </select>
+                  </div>
+                }
+                <span class="df-row-tools">
+                  <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move {0} up", Label(p)]" @onclick="() => FieldBuilderState.Move(m.Values, v, -1)">↑</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move {0} down", Label(p)]" @onclick="() => FieldBuilderState.Move(m.Values, v, 1)">↓</button>
+                </span>
+              </li>
+            }
+          </ol>
+          @if (State.Properties.Where(p => !m.Shows(p.Key)).ToList() is { Count: > 0 } notShown)
+          {
+            <p class="mud-typography mud-typography-body2 mn-muted">@L["Not shown (they keep their values):"]</p>
+            <ul class="df-mode-list">
+              @foreach (var hidden in notShown)
+              {
+                var p = hidden;
+                <li class="df-mode-item">
+                  <label class="mn-check"><input type="checkbox" @onchange="() => m.Toggle(p.Key, true)" /> @Label(p)</label>
+                  @if (p.Required) { <span class="mn-chip df-warn" title="@L["Editors are told when it is empty, with a button to the whole form."]">@L["required"]</span> }
+                </li>
+              }
+            </ul>
+          }
+        </fieldset>
+
+        @if (State.Grouped)
+        {
+          <fieldset class="df-mode-groups">
+            <legend class="mud-input-label">@L["Groups shown"]</legend>
+            <label class="mn-check"><input type="checkbox" checked="@(m.Groups is null)" @onchange="e => m.Groups = e.Value is true ? null : [.. State.Groups.Select(g => g.Key.Trim())]" /> @L["Every group, in the field's order"]</label>
+            @if (m.Groups is { } chosen)
+            {
+              <ol class="df-mode-list">
+                @foreach (var key in chosen.ToList())
+                {
+                  var k = key;
+                  <li class="df-mode-item">
+                    <span>@GroupLabel(k)</span>
+                    <span class="df-row-tools">
+                      <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move {0} up", GroupLabel(k)]" @onclick="() => FieldBuilderState.Move(chosen, k, -1)">↑</button>
+                      <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Move {0} down", GroupLabel(k)]" @onclick="() => FieldBuilderState.Move(chosen, k, 1)">↓</button>
+                      <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Hide {0} and its values", GroupLabel(k)]" @onclick="() => HideGroup(m, k)">✕</button>
+                    </span>
+                  </li>
+                }
+              </ol>
+              @foreach (var g in State.Groups.Where(g => !chosen.Contains(g.Key.Trim())))
+              {
+                var gk = g.Key.Trim();
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => chosen.Add(gk)">＋ @GroupLabel(gk)</button>
+              }
+            }
+          </fieldset>
+        }
+
+        <label class="mn-check"><input type="checkbox" @bind="m.Style" /> @L["Show the style section"]</label>
+      </div>
+    }
+  </div>
+}
+
+<div class="mn-row-actions">
+  @if (State.FormModes.Count < FormModeView.MaxFormModes)
+  {
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddQuick">@L["Add a quick edit (required values)"]</button>
+    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddEmpty">@L["Add a form mode"]</button>
+  }
+  else
+  {
+    <span class="mud-typography mud-typography-body2 mn-muted">@L["A field has at most {0} form modes besides the whole form.", FormModeView.MaxFormModes]</span>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+  private string Label(FieldBuilderState.PropertyRow p) => p.Label.Trim().Length > 0 ? p.Label : p.Key;
+
+  private string GroupLabel(string key) => State.Groups.FirstOrDefault(g => g.Key.Trim() == key) is { Label: { Length: > 0 } label } ? label : key;
+
+  private static string OwnWidget(FieldBuilderState.PropertyRow p) =>
+    FormModeView.Fits(p.Widget, p.Kind, p.Multiple, p.Minimum, p.Maximum) ? p.Widget! : FormModeView.WidgetsFor(p.Kind, p.Multiple)[0];
+
+  /// <summary>What the server would refuse about a mode, or null.</summary>
+  private string? Problem(FieldBuilderState.FormModeRow m)
+  {
+    var key = m.Key.Trim();
+    if (key.Length == 0) return L["needs a key"];
+    if (key == FormModeView.Full) return L["\"full\" is the whole form"];
+    if (!System.Text.RegularExpressions.Regex.IsMatch(key, "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")) return L["the key is lowercase words joined by \"-\""];
+    if (State.FormModes.Count(x => x.Key.Trim() == key) > 1) return L["another mode has this key"];
+    if (m.Label.Trim().Length == 0) return L["needs a label"];
+    if (!m.Values.Any(v => State.Properties.Any(p => p.Key == v.Key))) return L["shows no value (it is not saved)"];
+    return null;
+  }
+
+  private void Rekey(FieldBuilderState.FormModeRow m, string? key)
+  {
+    var old = m.Key;
+    m.Key = (key ?? "").Trim();
+    if (State.DefaultFormMode == old) State.DefaultFormMode = m.Key.Length > 0 ? m.Key : null;
+  }
+
+  private void Remove(FieldBuilderState.FormModeRow m)
+  {
+    State.FormModes.Remove(m);
+    if (State.DefaultFormMode == m.Key) State.DefaultFormMode = null;
+  }
+
+  private static void HideGroup(FieldBuilderState.FormModeRow m, string group) => m.Groups?.Remove(group);
+
+  /// <summary>A quick edit: the required values, in the field's order.</summary>
+  private void AddQuick()
+  {
+    var mode = new FieldBuilderState.FormModeRow { Key = State.FreeModeKey("quick"), Label = L["Quick edit"], Open = true, Style = false };
+    foreach (var p in State.Properties.Where(p => p.Required)) mode.Toggle(p.Key, true);
+    if (mode.Values.Count == 0 && State.Properties.FirstOrDefault() is { } first) mode.Toggle(first.Key, true);
+    State.FormModes.Add(mode);
+  }
+
+  private void AddEmpty() =>
+    State.FormModes.Add(new FieldBuilderState.FormModeRow { Key = State.FreeModeKey("mode"), Label = L["New form mode"], Open = true });
+}

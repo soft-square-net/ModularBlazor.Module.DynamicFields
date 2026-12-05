@@ -883,6 +883,36 @@
   },
   "components": {
     "schemas": {
+      "BodyUpgradedKind": {
+        "required": [
+          "key",
+          "fromVersion",
+          "version",
+          "bodyVersion",
+          "schemaProperty"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bodyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemaProperty": {
+            "type": "string"
+          }
+        }
+      },
       "BodyUpgradeReport": {
         "required": [
           "dryRun",
@@ -933,36 +963,6 @@
             "type": "string"
           },
           "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "BodyUpgradedKind": {
-        "required": [
-          "key",
-          "fromVersion",
-          "version",
-          "bodyVersion",
-          "schemaProperty"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "fromVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "bodyVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "schemaProperty": {
             "type": "string"
           }
         }
@@ -1716,6 +1716,21 @@
               "null",
               "string"
             ]
+          },
+          "formModes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FormMode"
+            }
+          },
+          "defaultFormMode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1868,6 +1883,18 @@
               "null",
               "string"
             ]
+          },
+          "widget": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "picker": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1948,6 +1975,21 @@
             ]
           },
           "dialect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formModes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FormMode"
+            }
+          },
+          "defaultFormMode": {
             "type": [
               "null",
               "string"
@@ -2053,6 +2095,64 @@
           },
           "publishedBy": {
             "type": "string"
+          }
+        }
+      },
+      "FormMode": {
+        "required": [
+          "key",
+          "label",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormModeValue"
+            }
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "style": {
+            "type": "boolean",
+            "default": true
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FormModeValue": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "widget": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2859,6 +2959,42 @@
           }
         }
       },
+      "StyleType": {
+        "enum": [
+          "Token",
+          "Color",
+          "Font",
+          "Scale",
+          "Count"
+        ],
+        "type": "string",
+        "default": "Token"
+      },
+      "StyleTypeDto": {
+        "required": [
+          "type",
+          "values",
+          "picker"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/StyleType"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "picker": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TranslatedValue": {
         "required": [
           "value",
@@ -3080,40 +3216,6 @@
           "sort": {
             "type": "boolean",
             "default": false
-          }
-        }
-      },
-      "StyleType": {
-        "enum": [
-          "Token",
-          "Color",
-          "Font",
-          "Scale",
-          "Count"
-        ],
-        "type": "string"
-      },
-      "StyleTypeDto": {
-        "required": [
-          "type",
-          "values"
-        ],
-        "type": "object",
-        "properties": {
-          "type": {
-            "$ref": "#/components/schemas/StyleType"
-          },
-          "values": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "picker": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       }

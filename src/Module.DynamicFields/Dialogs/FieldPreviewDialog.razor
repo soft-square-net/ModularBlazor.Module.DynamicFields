@@ -1,0 +1,176 @@
+@attribute [ClientDialog("Module.DynamicFields/field-preview", Title = "Preview", Window = true, WindowWidth = "560px", WindowHeight = "80vh")]
+@implements IDisposable
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@using System.Text.Encodings.Web
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inherits DynamicFieldsPageBase
+
+@*
+  Window "Module.DynamicFields/field-preview": the field builder's preview on demand (DynamicFields v2 P3). The builder
+  opens it, non-modal, from its step bar; it stays open while the builder is edited and rebuilds from the draft on each
+  change (FieldPreviewHub), keeping the values typed in it. It is the edit-content form exactly as authors will see it,
+  in any of the draft's form modes, with Check for the draft's rules and the schema.org data the values become. Nothing
+  typed here is saved.
+    parameters  { session: "<id>" }   (FieldPreviewHub.Open; only the builder of the same tab opens it)
+    result      none: it is closed with its ✕ or by the builder
+*@
+
+<div class="mud-dialog-content df-editor df-preview-window">
+  @if (_session is null || _session.Ended)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["The builder that opened this preview is closed. Open the preview again from the builder."]</p>
+  }
+  else if (State is not { } state)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["Waiting for the draft…"]</p>
+  }
+  else
+  {
+    <div class="df-editor-head">
+      <FormModeSwitcher Field="state.Field" Mode="@Mode" ModeChanged="m => _mode = m" />
+      <span class="df-live" aria-hidden="true">@L["Live"]</span>
+    </div>
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["The editor as authors will see it, following the draft as you edit it. Values you type here are not saved."]</p>
+    <div @oninput="Changed" @onchange="Changed" @onclick="Changed">
+      <ContentEditorForm State="state" Issues="_issues" StyleOpen="true" Mode="@Mode" ModeChanged="m => _mode = m" />
+    </div>
+    <div class="mn-row-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Check">@L["Check required values"]</button>
+      <span class="mud-typography mud-typography-body2 mn-muted" role="status" aria-live="polite">@_checkNote</span>
+    </div>
+    <details class="df-jsonld-box" @ontoggle="ToggledAsync">
+      <summary class="mud-typography mud-typography-subtitle2">@L["As schema.org data"]</summary>
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["What search engines and AI read from it (JSON-LD), as the server builds it; ‹…› marks a value not filled in."]</p>
+      <pre class="mn-result df-jsonld" dir="ltr">@(_jsonLd ?? L["Building…"])</pre>
+    </details>
+  }
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(string? Session);
+
+  private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+  {
+    WriteIndented = true,
+    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    Converters = { new JsonStringEnumConverter() },
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+  };
+
+  private FieldPreviewSession? _session;
+  private ContentEditorState? _state;
+  private string? _signature;
+  private string? _mode;
+  private Dictionary<string, string> _issues = [];
+  private string? _checkNote;
+  private bool _jsonLdOpen;
+  private string? _jsonLd;
+  private string? _jsonLdSignature;
+  private CancellationTokenSource? _jsonLdWait;
+
+  /// <summary>The mode shown: the one chosen here while the draft still has it, else the draft's default.</summary>
+  private string Mode => _state is null ? FormModeView.Full : FormModeView.Resolve(_state.Field, _mode);
+
+  protected override void OnInitialized()
+  {
+    _session = FieldPreviewHub.Find(Dialog.GetParameters<Parameters>()?.Session);
+    if (_session is not null) _session.Changed += DraftChanged;
+  }
+
+  /// <summary>The form, rebuilt when the draft changes; values typed in it carry over.</summary>
+  private ContentEditorState? State
+  {
+    get
+    {
+      if (_session?.Snapshot is not { } snapshot) return null;
+      var signature = JsonSerializer.Serialize(snapshot, Json);
+      if (_state is null || signature != _signature)
+      {
+        JsonElement? content = _state is null ? null : JsonSerializer.SerializeToElement(_state.Content());
+        JsonElement? style = _state is null ? null : JsonSerializer.SerializeToElement(_state.Style());
+        _state = new ContentEditorState(snapshot, content, style);
+        _signature = signature;
+        _issues = [];
+        _checkNote = null;
+      }
+      return _state;
+    }
+  }
+
+  private void DraftChanged() => _ = InvokeAsync(async () =>
+  {
+    StateHasChanged();
+    await RefreshJsonLdAsync();
+  });
+
+  private async Task Changed()
+  {
+    _checkNote = null;
+    await RefreshJsonLdAsync();
+  }
+
+  private void Check()
+  {
+    if (State is not { } state) return;
+    _issues = state.MissingRequired().ToDictionary(i => i.Path, i => i.Message);
+    var hidden = FormModeView.For(state.Field, Mode).Hidden.Select(p => p.Key).ToHashSet();
+    var notShown = _issues.Keys.Count(k => k.StartsWith("/content/", StringComparison.Ordinal) && hidden.Contains(k["/content/".Length..]));
+    _checkNote = _issues.Count == 0 ? L["Every required value is filled in."]
+      : notShown > 0 ? L["{0} required value(s) missing, {1} of them not in this form.", _issues.Count, notShown]
+      : L["{0} required value(s) missing.", _issues.Count];
+  }
+
+  private async Task ToggledAsync()
+  {
+    _jsonLdOpen = !_jsonLdOpen;
+    if (_jsonLdOpen) await RefreshJsonLdAsync();
+  }
+
+  /// <summary>
+  /// The values as schema.org JSON-LD, built by the server (POST /content/jsonld) from the draft as it is now, with
+  /// ‹label› for what is empty; only while that part is open, and a moment after the draft or the values stop changing.
+  /// </summary>
+  private async Task RefreshJsonLdAsync()
+  {
+    if (!_jsonLdOpen || _session?.Draft is not { } draft || State is not { } state) return;
+    var content = state.Content();
+    var signature = JsonSerializer.Serialize(draft, Json) + "|" + content.ToJsonString();
+    if (signature == _jsonLdSignature) return;
+    _jsonLdSignature = signature;
+    _jsonLdWait?.Cancel();
+    var wait = _jsonLdWait = new CancellationTokenSource();
+    try
+    {
+      await Task.Delay(_jsonLd is null ? 0 : 400, wait.Token);
+      var report = await Api.BuildJsonLdAsync(new JsonLdRequest
+      {
+        Root = new ContentNode
+        {
+          Field = state.Field.Key,
+          FieldVersion = 0,
+          Content = JsonSerializer.SerializeToElement(content),
+          Style = JsonSerializer.SerializeToElement(state.Style())
+        },
+        Draft = draft,
+        Placeholders = true
+      }, wait.Token);
+      if (wait.IsCancellationRequested) return;
+      _jsonLd = JsonSerializer.Serialize(report.JsonLd, Json);
+    }
+    catch (OperationCanceledException) { return; }
+    catch (Exception ex)
+    {
+      _jsonLd = L["The schema.org data could not be built: {0}", Describe(ex)];
+    }
+    StateHasChanged();
+  }
+
+  public void Dispose()
+  {
+    if (_session is not null) _session.Changed -= DraftChanged;
+    _jsonLdWait?.Cancel();
+  }
+}

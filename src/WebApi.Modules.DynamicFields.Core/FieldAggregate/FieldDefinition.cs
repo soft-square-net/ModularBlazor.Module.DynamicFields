@@ -112,7 +112,7 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
         var snapshot = new FieldSnapshot(Key, number, draft.Title, draft.Description, draft.SchemaType, draft.CanBeRoot,
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == Key ? number : publishedChildren[c.FieldKey], c.Min, c.Max, c.SchemaProperty))],
-            draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri);
+            draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri, draft.FormModes, draft.DefaultFormMode);
 
         var version = new FieldVersion(snapshot, publishedBy, now);
         _versions.Add(version);

@@ -82,6 +82,10 @@ public static partial class FieldRules
     [GeneratedRegex(@"^[a-z][A-Za-z0-9-]*(?:\.[a-z0-9][A-Za-z0-9-]*)*$")]
     private static partial Regex IndexNamePattern();
 
+    /// <summary>A form mode's key: lowercase words joined by '-': <c>quick</c>, <c>studio-panel</c>.</summary>
+    [GeneratedRegex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")]
+    private static partial Regex FormModeKey();
+
     /// <summary>What each kind can be indexed as (<see cref="ValueIndex.As"/>); a kind not listed is not indexed.</summary>
     public static IReadOnlyDictionary<PropertyKind, IReadOnlyList<IndexAs>> IndexableAs { get; } = new Dictionary<PropertyKind, IReadOnlyList<IndexAs>>
     {
@@ -220,8 +224,10 @@ public static partial class FieldRules
             throw new DomainException($"The editor dialog is a dialog id, \"{{module id}}/{{name}}\" (e.g. Module.Media/edit-image): '{dialog}'.");
 
         var urlPrefix = CheckUrlPrefix(draft.UrlPrefix, draft.CanBeRoot);
+        var (formModes, defaultFormMode) = CheckFormModes(draft.FormModes, draft.DefaultFormMode, properties, groups);
 
-        return new FieldDraft(title, draft.SchemaType!, draft.CanBeRoot, properties, style, children, description, dialog, groups, urlPrefix);
+        return new FieldDraft(title, draft.SchemaType!, draft.CanBeRoot, properties, style, children, description, dialog, groups, urlPrefix,
+            formModes, defaultFormMode);
     }
 
     /// <summary>A root field's value groups, trimmed; null when there are none.</summary>
@@ -319,10 +325,96 @@ public static partial class FieldRules
 
         var group = string.IsNullOrWhiteSpace(p.Group) ? null : p.Group.Trim();
         var index = p.Index is null ? null : CheckIndex(key, p.Kind, p.Index);
+        var widget = CheckWidget($"Property '{key}'", p with { Key = key }, p.Widget);
+
+        var picker = string.IsNullOrWhiteSpace(p.Picker) ? null : p.Picker.Trim();
+        if (picker is not null && p.Kind is not (PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term))
+            throw new DomainException($"Property '{key}': only an Asset, Keyword or Term value is chosen with a picker dialog.");
+        if (picker is not null && (picker.Length > DialogIdMaxLength || !DialogId().IsMatch(picker)))
+            throw new DomainException($"Property '{key}': a picker is a dialog id, \"{{module id}}/{{name}}\" (e.g. Module.Media/pick-asset): '{picker}'.");
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
-            UnitId = unitId };
+            UnitId = unitId, Widget = widget, Picker = picker };
+    }
+
+    /// <summary>
+    /// A widget for a value (<see cref="FormModes.WidgetsFor"/>), trimmed; null when blank. A slider needs the value's
+    /// minimum and maximum.
+    /// </summary>
+    private static string? CheckWidget(string where, FieldProperty p, string? widget)
+    {
+        widget = string.IsNullOrWhiteSpace(widget) ? null : widget.Trim();
+        if (widget is null) return null;
+        var allowed = FormModes.WidgetsFor(p.Kind, p.Multiple);
+        if (!allowed.Contains(widget))
+            throw new DomainException(allowed.Count == 0
+                ? $"{where}: a {(p.Multiple ? "list of " : "")}{p.Kind} value has one control, no widget to choose: '{widget}'."
+                : $"{where}: a {(p.Multiple ? "list of " : "")}{p.Kind} value is edited with {string.Join(", ", allowed)}, not '{widget}'.");
+        if (widget == FormModes.Slider && (p.Minimum is null || p.Maximum is null))
+            throw new DomainException($"{where}: a slider needs the value's minimum and maximum.");
+        return widget;
+    }
+
+    /// <summary>
+    /// A field's form modes, trimmed (null when none), and its default mode (null for the whole form). Every listed value
+    /// exists once, with a widget its kind has; every listed group exists, and holds the mode's values.
+    /// </summary>
+    private static (IReadOnlyList<FormMode>? Modes, string? Default) CheckFormModes(IReadOnlyList<FormMode>? modes, string? defaultMode,
+        IReadOnlyList<FieldProperty> properties, IReadOnlyList<PropertyGroup>? groups)
+    {
+        var checkedModes = new List<FormMode>();
+        if (modes is { Count: > 0 })
+        {
+            if (modes.Count > FormModes.MaxFormModes)
+                throw new DomainException($"A field has at most {FormModes.MaxFormModes} form modes besides the whole form.");
+            var byKey = properties.ToDictionary(p => p.Key, StringComparer.Ordinal);
+            var groupKeys = groups?.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+            foreach (var mode in modes)
+            {
+                if (mode is null) throw new DomainException("A form mode is missing.");
+                var key = mode.Key?.Trim() ?? "";
+                if (key.Length is 0 or > FormModes.KeyMaxLength || !FormModeKey().IsMatch(key))
+                    throw new DomainException($"A form mode's key is lowercase words joined by '-' (e.g. quick), at most {FormModes.KeyMaxLength} characters: '{mode.Key}'.");
+                if (key == FormModes.Full)
+                    throw new DomainException($"'{FormModes.Full}' is the whole form, which every field has; give the mode another key.");
+                var label = Text(mode.Label, $"Form mode '{key}' needs a label", LabelMaxLength, required: true)!;
+                var description = Text(mode.Description, $"The description of form mode '{key}'", HelpTextMaxLength, required: false);
+
+                var values = (mode.Values ?? []).Select(v =>
+                {
+                    if (v is null) throw new DomainException($"Form mode '{key}': a value is missing.");
+                    var valueKey = v.Key?.Trim() ?? "";
+                    if (!byKey.TryGetValue(valueKey, out var property))
+                        throw new DomainException($"Form mode '{key}': the field has no value '{v.Key}'.");
+                    return new FormModeValue(valueKey, CheckWidget($"Value '{valueKey}' in form mode '{key}'", property, v.Widget));
+                }).ToList();
+                if (values.Count == 0) throw new DomainException($"Form mode '{key}' shows no value; list at least one.");
+                Unique(values.Select(v => v.Key), $"value of form mode '{key}'");
+
+                IReadOnlyList<string>? modeGroups = null;
+                if (mode.Groups is { Count: > 0 })
+                {
+                    if (groupKeys is null) throw new DomainException($"Form mode '{key}' lists groups, but the field has no value groups.");
+                    modeGroups = [.. mode.Groups.Select(g => g?.Trim() ?? "")];
+                    foreach (var g in modeGroups)
+                        if (!groupKeys.Contains(g)) throw new DomainException($"Form mode '{key}': the field has no value group '{g}'.");
+                    Unique(modeGroups, $"group of form mode '{key}'");
+                    var hidden = values.FirstOrDefault(v => byKey[v.Key].Group is { } g && !modeGroups.Contains(g));
+                    if (hidden is not null)
+                        throw new DomainException($"Form mode '{key}' shows '{hidden.Key}' but not its group '{byKey[hidden.Key].Group}'.");
+                }
+
+                checkedModes.Add(new FormMode(key, label, values, modeGroups, mode.Style, description));
+            }
+            Unique(checkedModes.Select(m => m.Key), "form mode");
+        }
+
+        var def = string.IsNullOrWhiteSpace(defaultMode) ? null : defaultMode.Trim();
+        if (def == FormModes.Full) def = null;
+        if (def is not null && checkedModes.All(m => m.Key != def))
+            throw new DomainException($"The default form mode '{def}' is not one of the field's form modes.");
+        return (checkedModes.Count > 0 ? checkedModes : null, def);
     }
 
     /// <summary>One value's index setting, its name trimmed (null when blank: the default).</summary>

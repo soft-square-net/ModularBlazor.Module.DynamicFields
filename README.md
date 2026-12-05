@@ -188,20 +188,26 @@ another (`desk` beside `desk.author`); and the tenant's fields use at most `Dyna
 
 The **Fields** menu entry opens the Fields page (`/dynamicfields`): the fields a page at a time, a search box, a
 "posts only" filter, and the **Starter library** panel to install some or all of the starter fields. A row opens the
-field in the **builder** (`/dynamicfields/build?key=block.image`; "New field" opens an empty one):
+field in the **builder** (`/dynamicfields/build?key=block.image`; "New field" opens an empty one). The builder is a
+stepper for a new field and the same steps as tabs for an existing one; see
+[docs/stepper-builder.md](docs/stepper-builder.md) ([العربية](docs/stepper-builder.ar.md)):
 
-1. **What it is**: key, title, description, the schema.org type (grouped by family, with its description and path) and
-   whether a post can be made of it. Picking a type for a field without values adds the type's suggested values.
-2. **Values**: one row per value (label, key, kind, schema.org property, required, list, help, limits, options, and its
-   group when the field has groups), to reorder or remove; below, the type's other schema.org properties to add with one
-   click (filterable, suggested first), or a custom value. A post field can define its **value groups** here ("Add Story
-   and SEO groups" in one click, which also moves the summary and keywords to SEO).
-3. **Style**: the presets to add with one click, or a custom style; its type (tokens, theme color, theme font, type
+1. **Basics**: key, title, description, whether a post can be made of it.
+2. **Schema.org type** (grouped by family, with its description and path). Picking a type for a field without values
+   adds the type's suggested values.
+3. **Values**: one row per value, opened into its own flow (Kind, Settings, Widget and picker, Help), to reorder or
+   remove; below, the type's other schema.org properties to add with one click, or a custom value. A post field can
+   define its **value groups** here ("Add Story and SEO groups" in one click).
+4. **Style**: the presets to add with one click, or a custom style; its type (tokens, theme color, theme font, type
    scale, count), the values offered (ticks over the type's set, with swatches for colors), default, responsive.
-4. **What it can contain**: the tenant's fields to allow as children, with minimum and maximum counts.
+5. **What it can contain**: the tenant's fields to allow as children, with minimum and maximum counts.
+6. **Form modes**: named editor layouts (values, order, widgets, groups, style) and the default one; each editor's own
+   choice is kept per user and field.
+7. **Find and filter**: which values Search indexes (`x-index`: as, name, facet, sort), with the limits enforced.
+8. **Review and publish**: a summary and what still needs attention.
 
-Beside it, a live **preview** shows the edit form exactly as authors will see it (under its groups' headings), and the
-values as schema.org JSON-LD, built by the server from the unsaved draft (`POST /content/jsonld` with `draft`).
+**Preview** opens a non-modal window that follows the unsaved draft: the edit form exactly as authors will see it, and
+the values as schema.org JSON-LD, built by the server from the draft (`POST /content/jsonld` with `draft`).
 The draft's JSON stays available in the **JSON** tab. Save, Publish, "Try the editor" (the edit dialog on the newest
 version) and Delete (while never published) are at the top. Everything goes through `DynamicFieldsClient`, so what a
 user may do is what the API allows; its errors (403, 409 with the broken rule, ...) show as messages.

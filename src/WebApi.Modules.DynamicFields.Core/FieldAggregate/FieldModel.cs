@@ -74,6 +74,10 @@ public enum PropertyKind
 /// field has no groups). <see cref="Index"/>: whether and how Search indexes the value (<see cref="ValueIndex"/>; null: not
 /// indexed), published as the <c>x-index</c> keyword of the dialect's <c>index</c> vocabulary. <see cref="UnitId"/>: the
 /// organization unit a User property's picker starts in (that kind only; null: the picker's own start).
+/// <see cref="Widget"/>: the control the value is edited with in the whole form (<see cref="FormModes.WidgetsFor"/>: a text
+/// line or a text area, a select, radio buttons or buttons for a choice, ...; null: the kind's default).
+/// <see cref="Picker"/>: the dialog an Asset, Keyword or Term value is chosen with, before the kind's own list of pickers
+/// (e.g. <c>Module.Media/pick-asset</c>); when it is not installed, the editor falls back to that list (null: the list).
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -93,7 +97,9 @@ public sealed record FieldProperty(
     IReadOnlyList<string>? Accept = null,
     string? Group = null,
     ValueIndex? Index = null,
-    string? UnitId = null);
+    string? UnitId = null,
+    string? Widget = null,
+    string? Picker = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]
@@ -178,6 +184,11 @@ public sealed record ChildRule(string FieldKey, int Min = 0, int? Max = null, st
 /// or <c>ar/news</c> (see <see cref="FieldRules.CheckUrlPrefix"/>). Required to publish a root field, unique among the
 /// tenant's published root fields; not allowed on other fields.
 /// </param>
+/// <param name="FormModes">Named editor layouts besides the whole form (<see cref="FormMode"/>); null: only the whole form.</param>
+/// <param name="DefaultFormMode">
+/// The mode an editor opens with until the user chooses another (their choice is kept per user and field); null: the
+/// whole form (<see cref="FieldAggregate.FormModes.Full"/>).
+/// </param>
 public sealed record FieldDraft(
     string Title,
     string SchemaType,
@@ -188,7 +199,9 @@ public sealed record FieldDraft(
     string? Description = null,
     string? EditorDialog = null,
     IReadOnlyList<PropertyGroup>? Groups = null,
-    string? UrlPrefix = null);
+    string? UrlPrefix = null,
+    IReadOnlyList<FormMode>? FormModes = null,
+    string? DefaultFormMode = null);
 
 /// <summary>
 /// A child rule as published: the child field pinned to the version that was current then (a field that contains itself:
@@ -203,7 +216,8 @@ public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max
 /// prefixes existed; <see cref="FieldDefinition.PublishedUrlPrefix"/> holds the current one either way).
 /// <see cref="Dialect"/> is the dialect the version compiles to (<see cref="FieldDialect.Uri"/> when it was published), so
 /// a later dialect never changes an old version; null: published before versions recorded it, compiled with the
-/// 2026-12 dialect (<see cref="FieldDialect.Of"/>).
+/// 2026-12 dialect (<see cref="FieldDialect.Of"/>). <see cref="FormModes"/> and <see cref="DefaultFormMode"/>: the editor
+/// layouts as published (<see cref="FieldDraft"/>).
 /// </summary>
 public sealed record FieldSnapshot(
     string Key,
@@ -218,7 +232,9 @@ public sealed record FieldSnapshot(
     string? EditorDialog,
     IReadOnlyList<PropertyGroup>? Groups = null,
     string? UrlPrefix = null,
-    string? Dialect = null)
+    string? Dialect = null,
+    IReadOnlyList<FormMode>? FormModes = null,
+    string? DefaultFormMode = null)
 {
     /// <summary>The values of one group, in the field's order (the first group also has the values with no group).</summary>
     public IReadOnlyList<FieldProperty> PropertiesIn(string group) =>

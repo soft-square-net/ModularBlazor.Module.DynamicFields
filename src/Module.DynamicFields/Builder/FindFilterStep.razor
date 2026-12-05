@@ -1,0 +1,140 @@
+@inject IStringLocalizer<FindFilterStep> L
+
+@*
+  The field builder's "Find and filter" step (DynamicFields v2 P3): which values Search indexes, so Desk queues,
+  listings and filters can find posts by them. Edits each value's x-index { as, name, facet, sort } (the dialect's index
+  vocabulary, D1), with the limits enforced and explained here and checked again by the server:
+  - at most 20 indexed values per field, each Search name once, no name nested in another (a.b beside a.b.c);
+  - facet never on full text; sort only on keyword, number and date;
+  - per tenant, one type per shared name across fields, and at most MaxIndexedNames (200) names ever published: checked
+    when the field is published, since it depends on the other fields.
+*@
+
+<p class="mud-typography mud-typography-body2 mn-muted">
+  @L["Search keeps the values you mark here so posts can be found, filtered, counted and sorted by them: the Desk's queues, section listings, \"breaking news without an image\". Values not marked are still saved; Search just does not index them."]
+</p>
+
+<div class="df-index-meter" role="status" aria-live="polite">
+  <meter min="0" max="@FieldBuilderState.MaxIndexedValues" value="@Count" low="15" high="19" optimum="0" aria-hidden="true"></meter>
+  <span>@L["{0} of {1} values indexed", Count, FieldBuilderState.MaxIndexedValues]</span>
+</div>
+<details class="df-index-why">
+  <summary class="mud-typography mud-typography-body2">@L["Why there are limits"]</summary>
+  <ul class="mud-typography mud-typography-body2">
+    <li>@L["A field indexes at most {0} values: every indexed value is a column in the tenant's search index, and a small index stays fast.", FieldBuilderState.MaxIndexedValues]</li>
+    <li>@L["A Search name is shared: fields that index \"author\" share one Author filter. So a name has one type across all fields, and a name can't sit inside another (\"post\" and \"post.date\")."]</li>
+    <li>@L["A tenant uses at most {0} names across every version ever published; names are kept when a field changes, since old posts still carry them.", FieldBuilderState.DefaultMaxIndexedNames]</li>
+    <li>@L["Facets (counts per value) need exact values, so not full text; sorting needs a keyword, a number or a date."]</li>
+  </ul>
+</details>
+
+@if (State.IndexProblems().Where(p => p.Value is null).ToList() is { Count: > 0 } fieldProblems)
+{
+  <div class="mn-error" role="alert">@foreach (var p in fieldProblems) { <p>@p.Problem</p> }</div>
+}
+
+<table class="df-index-table">
+  <caption class="mn-sr-only">@L["How Search indexes each value"]</caption>
+  <thead>
+    <tr>
+      <th scope="col">@L["Value"]</th>
+      <th scope="col">@L["Indexed as"]</th>
+      <th scope="col">@L["Search name"]</th>
+      <th scope="col">@L["Facet"]</th>
+      <th scope="col">@L["Sort"]</th>
+    </tr>
+  </thead>
+  <tbody>
+    @foreach (var row in State.Properties)
+    {
+      var r = row;
+      var allowed = FieldBuilderState.IndexableAs(r.Kind);
+      var id = $"fb-x-{State.Properties.IndexOf(r)}";
+      var problems = State.IndexProblems().Where(p => p.Value == r.Key).Select(p => p.Problem).ToList();
+      <tr @key="r" class="@(problems.Count > 0 ? "df-row-warn" : "")">
+        <th scope="row">
+          @if (allowed.Count == 0)
+          {
+            <span>@Label(r)</span>
+            <span class="mud-typography mud-typography-caption mn-muted df-index-note">@L["Not indexable: {0}", KindNote(r.Kind)]</span>
+          }
+          else
+          {
+            <label class="mn-check">
+              <input type="checkbox" checked="@r.Indexed" disabled="@(!r.Indexed && Count >= FieldBuilderState.MaxIndexedValues)"
+                     aria-describedby="@(!r.Indexed && Count >= FieldBuilderState.MaxIndexedValues ? "df-index-full" : null)"
+                     @onchange="e => r.SetIndexed(e.Value is true)" />
+              @Label(r)
+            </label>
+          }
+        </th>
+        @if (r.Indexed)
+        {
+          <td>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["{0} indexed as", Label(r)]" value="@r.Index!.As" @onchange="e => r.SetIndexAs(Enum.Parse<IndexAs>(e.Value?.ToString() ?? allowed[0].ToString()))">
+                @foreach (var a in allowed) { <option value="@a">@L[AsLabel(a)]</option> }
+              </select>
+            </div>
+          </td>
+          <td>
+            <div class="mud-input-wrapper mud-input-wrapper--dense">
+              <input id="@($"{id}-name")" class="mud-input-slot" dir="ltr" maxlength="160" aria-label="@L["Search name of {0}", Label(r)]"
+                     placeholder="@State.IndexNameOf(new FieldBuilderState.PropertyRow { Key = r.Key })"
+                     value="@r.Index!.Name" @onchange="e => r.Index!.Name = string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString()!.Trim()"
+                     aria-invalid="@(problems.Count > 0 ? "true" : "false")" aria-describedby="@(problems.Count > 0 ? $"{id}-problems" : null)" />
+            </div>
+          </td>
+          <td>
+            <input type="checkbox" checked="@(r.Index!.Facet == true)" disabled="@(!FieldBuilderState.CanFacet(r.Index.As))"
+                   aria-label="@L["Facet on {0}", Label(r)]" title="@(FieldBuilderState.CanFacet(r.Index.As) ? L["Counts per value in filters"] : L["Not on full text"])"
+                   @onchange="e => r.Index!.Facet = e.Value is true" />
+          </td>
+          <td>
+            <input type="checkbox" checked="@(r.Index!.Sort == true)" disabled="@(!FieldBuilderState.CanSort(r.Index.As))"
+                   aria-label="@L["Sort by {0}", Label(r)]" title="@(FieldBuilderState.CanSort(r.Index.As) ? L["Results can be sorted by it"] : L["Only keywords, numbers and dates sort"])"
+                   @onchange="e => r.Index!.Sort = e.Value is true" />
+          </td>
+        }
+        else
+        {
+          <td colspan="4" class="mn-muted">@(allowed.Count == 0 ? "" : L["Not indexed"])</td>
+        }
+      </tr>
+      @if (problems.Count > 0)
+      {
+        <tr class="df-index-problems"><td colspan="5"><div id="@($"{id}-problems")" class="mud-input-helper-text mn-error" role="alert">@string.Join(" ", problems)</div></td></tr>
+      }
+    }
+  </tbody>
+</table>
+@if (Count >= FieldBuilderState.MaxIndexedValues)
+{
+  <p id="df-index-full" class="mud-typography mud-typography-body2 mn-muted">@L["The field indexes {0} values, the most it can; turn one off to index another.", FieldBuilderState.MaxIndexedValues]</p>
+}
+<p class="mud-typography mud-typography-body2 mn-muted">@L["An empty Search name uses {0}.{{value}}. Give values of different fields the same name (author, section) to filter them together.", State.Key.Trim().Length > 0 ? State.Key.Trim() : L["field key"]]</p>
+
+@code {
+  [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  private int Count => State.Indexed.Count();
+
+  private static string Label(FieldBuilderState.PropertyRow r) => r.Label.Trim().Length > 0 ? r.Label : r.Key;
+
+  public static string AsLabel(IndexAs a) => a switch
+  {
+    IndexAs.Keyword => "Exact value (filter, facet)",
+    IndexAs.Text => "Words (full-text search)",
+    IndexAs.Number => "Number (ranges, sort)",
+    IndexAs.Date => "Date (ranges, sort)",
+    IndexAs.Exists => "Only whether it is filled in",
+    _ => a.ToString()
+  };
+
+  private string KindNote(PropertyKind kind) => kind switch
+  {
+    PropertyKind.Boolean => L["a yes/no value (make it a choice to filter by it)"],
+    PropertyKind.Url => L["a web address"],
+    _ => L["this kind"]
+  };
+}
