@@ -30,6 +30,21 @@ public sealed class Get : IEndpoint
         (await sender.Send(new GetDisplayQuery(key, display, revision, draft), ct)).ToOkResult();
 }
 
+/// <summary>GET /fields/{key}/displays/{display}/compare?from=&amp;to=: what changed between two revisions (or the draft), read-only.</summary>
+public sealed class Compare : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapGet("/{key}/displays/{display}/compare", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_CompareDisplayRevisions")
+            .WithSummary("What changed from one display revision to another: from and to are a revision number, 'draft' or 'latest' (the default). " +
+                "Nodes are matched by id per device tree.");
+
+    private static async Task<Results<Ok<DisplayComparisonDto>, ProblemHttpResult>> HandleAsync(string key, string display, ISender sender,
+        CancellationToken ct, string? from = null, string? to = null) =>
+        (await sender.Send(new CompareDisplayRevisionsQuery(key, display, from, to), ct)).ToOkResult();
+}
+
 /// <summary>PUT /fields/{key}/displays/{display}/draft: save the draft (version 0 creates the display); checked.</summary>
 public sealed class SaveDraft : IEndpoint
 {

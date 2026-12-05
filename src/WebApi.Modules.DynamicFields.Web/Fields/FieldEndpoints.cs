@@ -1,5 +1,6 @@
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Fields;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Fields.Compare;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Fields.Create;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Fields.Delete;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Fields.EditDraft;
@@ -47,6 +48,21 @@ public sealed class GetVersion : IEndpoint
 
     private static async Task<Results<Ok<FieldVersionDto>, ProblemHttpResult>> HandleAsync(string key, int number, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetFieldVersionQuery(key, number), ct)).ToOkResult();
+}
+
+/// <summary>GET /fields/{key}/compare?from=&amp;to=: what changed between two versions (or the draft), read-only.</summary>
+public sealed class Compare : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapGet("/{key}/compare", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_CompareFieldVersions")
+            .WithSummary("What changed from one field version to another: from and to are a version number, 'draft' or 'latest' (the default). " +
+                "Each side carries its definition and its node schema; changes name values, widgets, x-index, validation and form modes.");
+
+    private static async Task<Results<Ok<FieldComparisonDto>, ProblemHttpResult>> HandleAsync(string key, ISender sender, CancellationToken ct,
+        string? from = null, string? to = null) =>
+        (await sender.Send(new CompareFieldVersionsQuery(key, from, to), ct)).ToOkResult();
 }
 
 /// <summary>POST /fields: define a new field as a draft; 201 with the field.</summary>
