@@ -658,6 +658,77 @@
         }
       }
     },
+    "/api/dynamicfields/displays/export": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "The displays named by field and key, with the child displays they use, as a 'dynamicfields.displays' bundle (published revisions; a draft-only display needs dynamicfields.displays).",
+        "operationId": "DynamicFields_ExportDisplays",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayExport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/displays/import": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Import a display bundle in one save: new keys are created (published when the file's were), colliding ones are kept unless named in 'replace' (then saved as drafts). dryRun only reports.",
+        "operationId": "DynamicFields_ImportDisplays",
+        "parameters": [
+          {
+            "name": "amp",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayImportResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/content/validate": {
       "post": {
         "tags": [
@@ -1130,6 +1201,44 @@
           }
         }
       },
+      "BundledDisplay": {
+        "required": [
+          "field",
+          "key",
+          "revision",
+          "title",
+          "fits",
+          "trees"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          }
+        }
+      },
       "ChangeArea": {
         "enum": [
           "Basics",
@@ -1294,6 +1403,29 @@
         "properties": {
           "root": {
             "$ref": "#/components/schemas/ContentNode"
+          }
+        }
+      },
+      "DisplayBundle": {
+        "required": [
+          "format",
+          "formatVersion",
+          "displays"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "formatVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundledDisplay"
+            }
           }
         }
       },
@@ -1519,6 +1651,80 @@
           }
         }
       },
+      "DisplayExport": {
+        "required": [
+          "bundle",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/DisplayBundle"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingDisplay"
+            }
+          }
+        }
+      },
+      "DisplayImportItem": {
+        "required": [
+          "field",
+          "key",
+          "action",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publish": {
+            "type": "boolean",
+            "default": false
+          },
+          "collision": {
+            "type": "boolean",
+            "default": false
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisplayImportResult": {
+        "required": [
+          "applied",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayImportItem"
+            }
+          }
+        }
+      },
       "DisplayIssue": {
         "required": [
           "path",
@@ -1669,6 +1875,21 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "DisplayRef": {
+        "required": [
+          "field",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
           }
         }
       },
@@ -1858,6 +2079,40 @@
           },
           "draft": {
             "$ref": "#/components/schemas/DisplayDraft"
+          }
+        }
+      },
+      "ExpectedDisplay": {
+        "required": [
+          "field",
+          "key",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ExportRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayRef"
+            }
           }
         }
       },
@@ -2484,6 +2739,39 @@
           }
         }
       },
+      "ImportRequest": {
+        "required": [
+          "bundle"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/DisplayBundle"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          },
+          "replace": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayRef"
+            }
+          },
+          "expected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ExpectedDisplay"
+            }
+          }
+        }
+      },
       "IndexAs": {
         "enum": [
           "Keyword",
@@ -2751,6 +3039,25 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "MissingDisplay": {
+        "required": [
+          "field",
+          "key",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
