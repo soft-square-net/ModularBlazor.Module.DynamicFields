@@ -68,6 +68,18 @@ public static class FormModeView
         return Full;
     }
 
+    /// <summary>
+    /// As <see cref="Resolve(FieldSnapshot, string?)"/>, for an editor opened on one value (<paramref name="focus"/>, a
+    /// value key): when the mode does not show that value, the whole form, so the value asked for is always there. An
+    /// unknown value key changes nothing.
+    /// </summary>
+    public static string Resolve(FieldSnapshot field, string? chosen, string? focus, string? group = null)
+    {
+        var mode = Resolve(field, chosen);
+        if (string.IsNullOrWhiteSpace(focus) || field.Properties.All(p => p.Key != focus)) return mode;
+        return For(field, mode, group).Shows(focus) ? mode : Full;
+    }
+
     /// <summary>One value as a mode shows it.</summary>
     public sealed record Item(FieldProperty Property, string? Widget);
 

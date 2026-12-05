@@ -26,6 +26,9 @@
   groups, each with its widget (a text line or area, a slider, a switch, radio buttons, buttons, ...), and whether the
   style shows. Values the mode leaves out keep what they hold; a required one that is empty is named above the form with
   a button to the whole form (ModeChanged).
+  Focus names a value to open on (a canvas double-click in the Content Designer): its row is outlined and takes the
+  focus once it shows, so the keyboard and screen readers start there. ReadOnly shows the values without letting them
+  change (one disabled fieldset around the values and the style: inputs, pickers and lookups alike).
   Lookup values use the platform's lookup controls (the module that owns the lookup answers): an autocomplete (chips
   when multiple, filtered by its parent property's value when dependent), a picker with filter chips, or a cascade of
   autocompletes for a recursive lookup.
@@ -53,6 +56,8 @@
   </div>
 }
 
+<fieldset class="df-form-set" disabled="@ReadOnly">
+<legend class="mn-sr-only">@State.Field.Title</legend>
 @foreach (var section in Sections)
 {
   @if (section.Group is { } group)
@@ -67,7 +72,9 @@
 {
   var p = value.Property;
   var id = $"df-{_uid}-{p.Key}";
-  <div class="mud-input-control df-value @(IssueFor($"/content/{p.Key}") is not null ? "mud-input-error" : "")" @key="value">
+  var focused = p.Key == Focus;
+  <div class="mud-input-control df-value @(IssueFor($"/content/{p.Key}") is not null ? "mud-input-error" : "") @(focused ? "df-value--focus" : "")" @key="value"
+       tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]">
     @if (value.IsLookup && value.Lookup is { } lookup)
     {
       <label class="mud-input-label" for="@id">@p.Label@(value.Required ? " *" : "")</label>
@@ -298,6 +305,8 @@
   </details>
 }
 
+</fieldset>
+
 @if (OtherIssues.Count > 0)
 {
   <div class="mn-error" role="alert">
@@ -486,6 +495,24 @@
   private PickedFile? FileOf(string? id) => id is { Length: > 0 } ? _files.GetValueOrDefault(id.Trim()) : null;
 
   private readonly string _uid = Guid.NewGuid().ToString("n")[..8];
+
+  /// <summary>A value to open on (a value key): outlined, and focused once it shows. Null: none.</summary>
+  [Parameter] public string? Focus { get; set; }
+
+  /// <summary>Shows the values without letting them change.</summary>
+  [Parameter] public bool ReadOnly { get; set; }
+
+  private readonly Dictionary<string, ElementReference> _rows = new(StringComparer.Ordinal);
+  private string? _focused;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    // Once per value asked for: a later render (typing) must not pull the focus back.
+    if (Focus is not { } focus || focus == _focused || !_rows.TryGetValue(focus, out var row) || row.Context is null) return;
+    _focused = focus;
+    try { await row.FocusAsync(); }
+    catch (Microsoft.JSInterop.JSException) { } // gone meanwhile: nothing to focus
+  }
 
   private string? IssueFor(string path) => Issues.GetValueOrDefault(path);
 

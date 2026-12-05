@@ -418,6 +418,16 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-ok-text, .df-ok, .df-builder .mn-chip.df-ok { color: color-mix(in srgb, var(--mud-palette-success) 55%, var(--mud-palette-text-primary)); }
 @media (prefers-reduced-motion: reduce) { .df-switch-track, .df-switch-track::after, .df-part { transition: none; } }
 
+/* ContentDesigner E2/E3: the editor opened on one value, read only, and inline in a host's pane (NodeEditorPanel). */
+.df-form-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.df-form-set:disabled .df-value { opacity: .85; }
+.df-value--focus { outline: 2px solid var(--mud-palette-primary, #2563eb); outline-offset: 4px; border-radius: 4px; }
+.df-value--focus:focus-visible { outline-width: 3px; }
+.df-readonly-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; font-size: .875rem;
+  background: var(--mud-palette-background-gray, rgba(127, 127, 127, .12)); }
+.df-node-editor { display: block; }
+.df-node-editor__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+
 /* The compare-versions window (R4, Dialogs/VersionCompareWindow.razor): fills its MudTail window; the panel scrolls.
    Changes are told by words, underline and strike-through, never by colour alone (as ContentDesigner's revision diff). */
 .df-cmp { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
