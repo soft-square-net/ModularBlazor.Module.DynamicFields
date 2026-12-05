@@ -53,7 +53,8 @@ public static class StyleSets
 
     /// <summary>
     /// The CSS color of a theme color token for a swatch: MudTail's <c>--mb-color-*</c> variable, falling back to the
-    /// MudBlazor palette color it maps to (so a swatch shows on an older stylesheet too). Follows the dark theme.
+    /// MudBlazor palette color MudTail maps it to (<c>_theme-tokens.scss</c>), so a swatch shows on an older stylesheet too.
+    /// Follows the dark theme.
     /// </summary>
     public static string Swatch(string color) => $"var(--mb-color-{color}, var({PaletteOf(color)}))";
 
@@ -67,10 +68,10 @@ public static class StyleSets
         "surface" => "--mud-palette-surface",
         "text" => "--mud-palette-text-primary",
         "muted" => "--mud-palette-text-secondary",
-        "accent" => "--mud-palette-tertiary",
-        "inverse" => "--mud-palette-dark",
-        "brand-1" => "--mud-palette-info",
-        "brand-2" => "--mud-palette-success",
+        "accent" => "--mud-palette-info",
+        "inverse" => "--mud-palette-text-primary",
+        "brand-1" => "--mud-palette-primary",
+        "brand-2" => "--mud-palette-secondary",
         _ => "--mud-palette-text-primary"
     };
 
