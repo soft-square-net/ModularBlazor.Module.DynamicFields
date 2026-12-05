@@ -471,3 +471,8 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-cmp-monaco { flex: 1; min-height: 240px; display: flex; flex-direction: column; }
 .df-cmp-monaco > .mud-tail-diff { flex: 1; min-height: 240px; }
 @media (max-width: 600px) { .df-cmp-select { min-inline-size: 0; inline-size: 100%; } .df-cmp-side { flex: 1 1 100%; } }
+/* MD2: Media's caption, alt or credit beside an empty (inherited) or filled (overriding) value. Secondary text, not
+   disabled: it stays readable (contrast) and is read with the control (aria-describedby). */
+.df-inherited { color: var(--mud-palette-text-secondary); font-style: italic; }
+.df-inherited-label { font-style: normal; margin-inline-end: 2px; }
+.df-inherited-override { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

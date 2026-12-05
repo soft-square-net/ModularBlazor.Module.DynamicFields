@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
 
@@ -19,7 +20,63 @@ public sealed class ContentEditorState
         Field = field;
         Values = field.Properties.Select(p => new ValueState(p, Read(content, p.Key))).ToList();
         Styles = field.Style.Select(s => new StyleState(s, Read(style, s.Key))).ToList();
+        AssetSlots = AssetTexts.Slots(field.SchemaType ?? "", [.. field.Properties.Select(p => new AssetTextProperty(p.Key,
+            p.Kind == PropertyKind.Asset, p.Multiple == true, p.Kind is PropertyKind.Text or PropertyKind.RichText, p.SchemaProperty))]);
+        foreach (var (asset, slots) in AssetSlots)
+            foreach (var (text, slot) in slots)
+                _slotOf[slot] = (asset, text);
     }
+
+    private readonly Dictionary<string, (string Asset, AssetText Text)> _slotOf = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// MD2: every single file value with its caption, alt and credit values ("slots"): file key → (text → slot key). An
+    /// empty slot shows, and publishes, Media's text for the file; a filled one overrides it.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<AssetText, string>> AssetSlots { get; }
+
+    /// <summary>
+    /// Media's texts of the files set in this form, by file id → language → name (<c>alt</c>, <c>caption</c>,
+    /// <c>credit</c>). A file that is not here is unknown (not loaded yet, or Media is not available to this user).
+    /// </summary>
+    public Dictionary<string, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> MediaTexts { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The language whose Media texts the form shows and counts (null: the user's UI culture).</summary>
+    public string? Language { get; set; }
+
+    /// <summary>The file and text a value overrides, when it is a slot.</summary>
+    public (string Asset, AssetText Text)? SlotOf(string key) => _slotOf.TryGetValue(key, out var slot) ? slot : null;
+
+    /// <summary>The file id a slot's file value holds now, or null (not a slot, or no file set).</summary>
+    public string? FileOfSlot(ValueState value) =>
+        SlotOf(value.Property.Key) is { } slot && Values.FirstOrDefault(v => v.Property.Key == slot.Asset) is { } asset
+        && asset.Text.Trim() is { Length: > 0 } id ? id : null;
+
+    /// <summary>The file ids set in values that have slots: whose Media texts the form needs.</summary>
+    public IReadOnlyList<string> FilesWithSlots() =>
+        [.. AssetSlots.Keys.Select(k => Values.FirstOrDefault(v => v.Property.Key == k)?.Text.Trim()).OfType<string>().Where(id => id.Length > 0).Distinct()];
+
+    /// <summary>
+    /// What an empty slot shows: Media's text for its file in <see cref="Language"/> (or its parent language), or null
+    /// (not a slot, no file, unknown, or Media has none).
+    /// </summary>
+    public string? Inherited(ValueState value)
+    {
+        if (FileOfSlot(value) is not { } file || !MediaTexts.TryGetValue(file, out var texts)) return null;
+        var name = AssetTexts.Name(SlotOf(value.Property.Key)!.Value.Text);
+        var culture = Language is { Length: > 0 } language ? language : CultureInfo.CurrentUICulture.Name;
+        foreach (var tag in new[] { culture, culture.Split('-')[0] }.Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            if (texts.TryGetValue(tag, out var byName) && byName.TryGetValue(name, out var text) && text.Trim().Length > 0)
+                return text.Trim();
+        return null;
+    }
+
+    /// <summary>
+    /// Whether an empty required slot is satisfied by Media ("a required alt is satisfied by either side"): its file is
+    /// set and Media has the text, or Media's texts are unknown here (Content checks it at publish, when it knows them).
+    /// </summary>
+    public bool SatisfiedByMedia(ValueState value) =>
+        FileOfSlot(value) is { } file && (!MediaTexts.ContainsKey(file) || Inherited(value) is not null);
 
     public FieldSnapshot Field { get; }
     public IReadOnlyList<ValueState> Values { get; }
@@ -48,7 +105,7 @@ public sealed class ContentEditorState
     /// that group's values.
     /// </summary>
     public IEnumerable<(string Path, string Message)> MissingRequired(string? group = null) =>
-        Values.Where(v => v.Required && !v.HasValue && InGroup(v.Property.Key, group))
+        Values.Where(v => v.Required && !v.HasValue && !SatisfiedByMedia(v) && InGroup(v.Property.Key, group))
             .Select(v => ($"/content/{v.Property.Key}", $"{v.Property.Label} is required."));
 
     /// <summary>Whether a value is in a root field's value group (no group: every value is).</summary>

@@ -368,6 +368,16 @@ Starter posts installed before this version have no `staffAuthors`: installing a
 add the value in the builder (key `staffAuthors`, kind Person, Multiple) and publish, or delete and reinstall an
 unused starter.
 
+### A file's caption, alt and credit (MD2)
+
+A content's caption, alternative text and credit of a file value (its "slots": `imageAlt` / `alt`, `caption`, `credit`,
+see the doc) **override** Media's texts for the file when filled and **inherit** them when empty; a required alt is
+satisfied by either side. Values stay file ids. Content pins, in the published revision, each file's version and Media's
+texts under `$assets`; the renderer (`AssetPins.Resolve`), the JSON-LD builder and Storage's `?fileVersion=` use them, so
+a published post shows what it went live with until it is republished. Existing values are overrides: nothing is
+migrated. The edit form shows Media's text greyed under an empty slot ("From Media") and a "Use Media's" button beside
+a filled one. Details: [docs/asset-texts.md](docs/asset-texts.md) ([العربية](docs/asset-texts.ar.md)).
+
 ### JSON-LD
 
 `JsonLdBuilder` (Core) turns a post into schema.org JSON-LD from its kind and each content's schema.org mapping;

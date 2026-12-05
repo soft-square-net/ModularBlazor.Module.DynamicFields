@@ -134,11 +134,14 @@ public static class ContentTreeValidator
         }
         var known = field.Properties.ToDictionary(p => p.Key, StringComparer.Ordinal);
         foreach (var value in content.EnumerateObject())
-            if (!known.ContainsKey(value.Name))
+            if (!known.ContainsKey(value.Name) && value.Name != ContentAssetTexts.PinsKey) // a published content's pins (MD2)
                 issues.Add(new($"{path}/{Escape(value.Name)}", $"'{field.Key}' has no value '{value.Name}'."));
 
-        foreach (var property in field.Properties)
+        // An empty caption, alt or credit of a file that is set inherits Media's text: required, it is checked at publish.
+        var inheriting = ContentAssetTexts.Inheriting(field, content);
+        foreach (var declared in field.Properties)
         {
+            var property = declared.Required && inheriting.Contains(declared.Key) ? declared with { Required = false } : declared;
             var at = $"{path}/{Escape(property.Key)}";
             if (!content.TryGetProperty(property.Key, out var value) || value.ValueKind == JsonValueKind.Null)
             {

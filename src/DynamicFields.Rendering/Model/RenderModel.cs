@@ -21,7 +21,8 @@ public sealed record RenderProperty(
     PropertyKind Kind,
     bool Multiple = false,
     string? SchemaProperty = null,
-    string? Group = null);
+    string? Group = null,
+    bool Required = false);
 
 /// <summary>A child rule as published: the child field, and the schema.org property of the parent its children fill.</summary>
 public sealed record RenderChildRule(string FieldKey, int Version = 0, string? SchemaProperty = null);

@@ -52,12 +52,14 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
     public async Task<RenderedDisplay> RenderAsync(DisplayRenderRequest request)
     {
         var report = new RenderReport();
+        // A published content leaves a caption, alt or credit empty to show Media's (MD2): fill them from its pins first.
+        var content = AssetPins.Resolve(request.Content, request.Catalog, request.Culture);
         await using var renderer = new HtmlRenderer(services, loggers);
         var html = await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var output = await renderer.RenderComponentAsync<DisplayView>(ParameterView.FromDictionary(new Dictionary<string, object?>
             {
-                [nameof(DisplayView.Content)] = request.Content,
+                [nameof(DisplayView.Content)] = content,
                 [nameof(DisplayView.Catalog)] = request.Catalog,
                 [nameof(DisplayView.Display)] = request.Display,
                 [nameof(DisplayView.Device)] = request.Device,
@@ -75,7 +77,7 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
             return output.ToHtmlString();
         });
         var head = request.Mode == RenderMode.Page
-            ? PageHead.Build(request.Content, request.Catalog, request.Culture, request.Page, request.Sources, report.Amp)
+            ? PageHead.Build(content, request.Catalog, request.Culture, request.Page, request.Sources, report.Amp)
             : null;
         return new RenderedDisplay(html, head, report.Amp, report, request.Culture);
     }
@@ -100,7 +102,7 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
                 var report = new RenderReport();
                 var output = await renderer.RenderComponentAsync<DisplayView>(ParameterView.FromDictionary(new Dictionary<string, object?>
                 {
-                    [nameof(DisplayView.Content)] = item.Content,
+                    [nameof(DisplayView.Content)] = AssetPins.Resolve(item.Content, request.Catalog, request.Culture),
                     [nameof(DisplayView.Catalog)] = request.Catalog,
                     [nameof(DisplayView.Display)] = request.Display,
                     [nameof(DisplayView.Device)] = request.Device,
