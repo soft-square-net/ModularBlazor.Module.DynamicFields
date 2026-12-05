@@ -109,7 +109,8 @@ and Desktop views can set them apart. The catalog's `styleTypes` lists each type
 
 The **starter library** (`StarterFields`) is ready-made fields built on it, with the values search engines ask for
 marked required: the blocks `block.heading`, `block.text`, `block.paragraph`, `block.quote`, `block.image` (with
-required alternative text), `block.video`, `block.audio`, `block.gallery` (of images), and the posts `post.article`
+required alternative text), `block.video`, `block.audio`, `block.gallery` (of images), `block.posts` (other posts on a front, see
+[docs/post-list-block.md](docs/post-list-block.md)), and the posts `post.article`
 (URL prefix `articles`), `post.news` (`news`), `post.review` (`reviews`, a schema.org Review with what it reviews and its
 rating), `post.blog` (`blog`), `post.video` (`videos`), `post.reportage` (`reportage`, a schema.org ReportageNewsArticle
 with a dateline), `post.photo-story` (`photo-stories`, an Article whose pictures are in its gallery and image blocks) and

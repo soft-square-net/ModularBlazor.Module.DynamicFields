@@ -741,5 +741,19 @@
   "{0} is an http or https address.": "{0} عنوان http أو https.",
   "{0} is one of: {1}.": "{0} أحد الخيارات: {1}.",
   "{0} is an id of 1 to {1} characters.": "{0} معرّف من 1 إلى {1} حرفًا.",
-  "{0} takes only {1}; {2} is not one of them.": "{0} يقبل {1} فقط؛ و{2} ليس منها."
+  "{0} takes only {1}; {2} is not one of them.": "{0} يقبل {1} فقط؛ و{2} ليس منها.",
+  "Section": "القسم",
+  "Post list": "قائمة منشورات",
+  "Other posts on a front or a page: one post, or the newest ones of a section, a tag or the whole site.": "منشورات أخرى على واجهة أو صفحة: منشور واحد، أو أحدث منشورات قسم أو وسم أو الموقع كله.",
+  "Which posts": "أي المنشورات",
+  "latest: the newest posts; section or tag: the newest ones filed there; post: one post.": "latest: أحدث المنشورات؛ section أو tag: أحدث ما صُنّف فيه؛ post: منشور واحد.",
+  "Show each post as": "طريقة عرض كل منشور",
+  "The post kind's list display (card when empty).": "عرض القوائم لنوع المنشور (card إذا تُرك فارغًا).",
+  "The post's public id, when Which posts is post.": "المعرّف العام للمنشور، عندما تكون «أي المنشورات» post.",
+  "When Which posts is section.": "عندما تكون «أي المنشورات» section.",
+  "When Which posts is tag.": "عندما تكون «أي المنشورات» tag.",
+  "How many": "العدد",
+  "1 to 20; 5 when empty.": "من 1 إلى 20؛ و5 إذا تُرك فارغًا.",
+  "Shown above the posts.": "يظهر فوق المنشورات.",
+  "Tag": "وسم"
 }
