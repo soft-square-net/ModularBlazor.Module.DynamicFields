@@ -42,6 +42,7 @@ tests/         UnitTests (Core, UseCases; NSubstitute), IntegrationTests (Infras
 playground/    Aspire AppHost: the platform (from a Platform checkout) with this module, see "Developing"
 docs/          clean-architecture.md: layers, dependency rules, adding a feature
                displays.md: the design proposal for displays (templates that show a field's content)
+               display-bundles.md: export and import of displays (ar: display-bundles.ar.md)
 ```
 
 The module's id, route prefix and database schema are `dynamicfields`; its permissions are `dynamicfields.read`,
@@ -79,6 +80,8 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `POST /fields/{key}/displays/{display}/publish` `{ version }` | `dynamicfields.displays` | `PublishDisplayCommand`: the next revision, checked against each field version it fits; raises `dynamicfields.display-published.v1` |
 | `DELETE /fields/{key}/displays/{display}?version=` | `dynamicfields.displays` | `DeleteDisplayCommand`: 204; a published display raises the event with `removed: true` |
 | `POST /displays/resolve?displays=draft` `{ items: [{ field, version, display?, draft? }], displays? }` | `dynamicfields.read`; drafts: `dynamicfields.displays` | `ResolveDisplaysQuery`: per request, the displays serving that field version (none: the starter layout); cached per tenant. `displays=draft` (or an item's `draft`): each display's draft where it fits the version, else its published revision, marked `isDraft`; read from the database every time, never cached, answered with `Cache-Control: no-store`; 403 without `dynamicfields.displays` |
+| `POST /displays/export` `{ items: [{ field, key }] }` | `dynamicfields.read`; draft-only displays: `dynamicfields.displays` | `ExportDisplaysQuery`: the displays and the child displays they use as a `dynamicfields.displays` bundle ([docs/display-bundles.md](docs/display-bundles.md)) |
+| `POST /displays/import` `{ bundle, dryRun?, replace?, expected? }` | `dynamicfields.displays` | `ImportDisplaysCommand`: plan or import a bundle in one save: new keys created, collisions kept unless replaced (as drafts) |
 
 A broken rule in a draft (a bad key, an unknown schema.org type, a choice without options, ...) is a 409 with the rule
 as its detail. Content validation checks, at every node: the field version is published; the root can be a post; the

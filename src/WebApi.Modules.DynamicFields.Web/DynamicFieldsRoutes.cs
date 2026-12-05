@@ -41,6 +41,8 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         var displays = app.MapGroup("/displays").WithTags("Displays").AddEndpointFilter<DynamicFieldsProblemsFilter>();
 
         Displays.Resolve.Map(displays);
+        Displays.Export.Map(displays);
+        Displays.Import.Map(displays);
 
         var content = app.MapGroup("/content").WithTags("Content").AddEndpointFilter<DynamicFieldsProblemsFilter>();
 
