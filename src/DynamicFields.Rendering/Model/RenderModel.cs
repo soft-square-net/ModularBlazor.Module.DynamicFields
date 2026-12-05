@@ -29,7 +29,8 @@ public sealed record RenderChildRule(string FieldKey, int Version = 0, string? S
 
 /// <summary>
 /// A published field version, as <c>GET /api/dynamicfields/fields/{key}/versions/{n}</c> returns it in <c>field</c>
-/// (extra members are ignored).
+/// (extra members are ignored). <see cref="SeoDefaults"/>: a post kind's search and sharing defaults (the page's head
+/// applies them, <see cref="Head.SeoHead"/>).
 /// </summary>
 public sealed record RenderField(
     string Key,
@@ -39,7 +40,8 @@ public sealed record RenderField(
     IReadOnlyList<RenderProperty> Properties,
     IReadOnlyList<RenderChildRule>? Children = null,
     bool CanBeRoot = false,
-    string? UrlPrefix = null)
+    string? UrlPrefix = null,
+    Head.SeoDefaults? SeoDefaults = null)
 {
     public RenderProperty? Property(string? key) => key is null ? null : Properties.FirstOrDefault(p => p.Key == key);
 

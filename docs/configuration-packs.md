@@ -12,7 +12,7 @@ installs packs (**Administration → Packs**, or a tenant seed); each module add
 
 | Property | What it is |
 | --- | --- |
-| `fields` | Each field's `key`, the published `version` it came from (0: it was only a draft) and its `draft`: values, style choices, children, groups, form modes, URL prefix |
+| `fields` | Each field's `key`, the published `version` it came from (0: it was only a draft) and its `draft`: values, style choices, children, groups, form modes, URL prefix, search and sharing defaults ([seo-defaults.md](seo-defaults.md)) |
 | `displays` | A [display bundle](display-bundles.md) |
 
 Everything is named by key. An export adds the child fields of every chosen field and the fields of every chosen

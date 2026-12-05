@@ -225,9 +225,27 @@ public static partial class FieldRules
 
         var urlPrefix = CheckUrlPrefix(draft.UrlPrefix, draft.CanBeRoot);
         var (formModes, defaultFormMode) = CheckFormModes(draft.FormModes, draft.DefaultFormMode, properties, groups);
+        var seoDefaults = CheckSeoDefaults(draft.SeoDefaults, draft.CanBeRoot);
 
         return new FieldDraft(title, draft.SchemaType!, draft.CanBeRoot, properties, style, children, description, dialog, groups, urlPrefix,
-            formModes, defaultFormMode);
+            formModes, defaultFormMode, seoDefaults);
+    }
+
+    /// <summary>
+    /// A root's search and sharing defaults, trimmed; null when nothing is set. Each template has at most
+    /// <see cref="SeoDefaults.TemplateMaxLength"/> characters; the image is a file id. Unknown tokens are allowed (they
+    /// render as nothing): the builder lists them (<see cref="SeoTokens.Unknown(SeoDefaults?)"/>).
+    /// </summary>
+    public static SeoDefaults? CheckSeoDefaults(SeoDefaults? defaults, bool canBeRoot)
+    {
+        if (defaults is null || defaults.IsEmpty()) return null;
+        if (!canBeRoot) throw new DomainException("Only a field a post can be made of (a root) has search and sharing defaults.");
+        string? Template(string? value, string name) => Text(value, $"The default {name}", SeoDefaults.TemplateMaxLength, required: false);
+        var image = string.IsNullOrWhiteSpace(defaults.Image) ? null : defaults.Image.Trim();
+        if (image is { Length: > SeoDefaults.ImageMaxLength })
+            throw new DomainException($"The default image is a file id of at most {SeoDefaults.ImageMaxLength} characters.");
+        return new SeoDefaults(Template(defaults.Title, "title"), Template(defaults.Description, "description"),
+            Template(defaults.ShareTitle, "share title"), Template(defaults.ShareDescription, "share description"), image);
     }
 
     /// <summary>A root field's value groups, trimmed; null when there are none.</summary>

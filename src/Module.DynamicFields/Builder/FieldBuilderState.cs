@@ -21,6 +21,24 @@ public sealed partial class FieldBuilderState
     /// <summary>A root field's static URL, the public route prefix of its posts (<c>news</c>, <c>ar/news</c>).</summary>
     public string? UrlPrefix { get; set; }
 
+    /// <summary>
+    /// A root field's search and sharing defaults (docs/seo-defaults.md): templates with tokens
+    /// (<c>{headline} | {site}</c>) a post of the kind gets when it has no value of its own, and a fallback image (file id).
+    /// </summary>
+    public string? SeoTitle { get; set; }
+    public string? SeoDescription { get; set; }
+    public string? ShareTitle { get; set; }
+    public string? ShareDescription { get; set; }
+    public string? ShareImage { get; set; }
+
+    /// <summary>The unknown tokens of one template (they render as nothing).</summary>
+    public static IReadOnlyList<string> UnknownTokens(string? template) =>
+        soft.square.net.DynamicFields.Rendering.Head.SeoTokens.Unknown(template);
+
+    /// <summary>Every unknown token of the defaults.</summary>
+    public IReadOnlyList<string> UnknownSeoTokens =>
+        [.. new[] { SeoTitle, SeoDescription, ShareTitle, ShareDescription }.SelectMany(UnknownTokens).Distinct(StringComparer.Ordinal)];
+
     public List<PropertyRow> Properties { get; } = [];
     public List<StyleRow> Style { get; } = [];
     public List<ChildRow> Children { get; } = [];
@@ -47,7 +65,12 @@ public sealed partial class FieldBuilderState
             SchemaType = draft.SchemaType,
             CanBeRoot = draft.CanBeRoot,
             EditorDialog = draft.EditorDialog,
-            UrlPrefix = draft.UrlPrefix
+            UrlPrefix = draft.UrlPrefix,
+            SeoTitle = draft.SeoDefaults?.Title,
+            SeoDescription = draft.SeoDefaults?.Description,
+            ShareTitle = draft.SeoDefaults?.ShareTitle,
+            ShareDescription = draft.SeoDefaults?.ShareDescription,
+            ShareImage = draft.SeoDefaults?.Image
         };
         state.Properties.AddRange(draft.Properties.Select(PropertyRow.From));
         state.Style.AddRange(draft.Style.Select(StyleRow.From));
@@ -67,12 +90,25 @@ public sealed partial class FieldBuilderState
         Description = Blank(Description),
         EditorDialog = Blank(EditorDialog),
         UrlPrefix = CanBeRoot ? Blank(UrlPrefix) : null,
+        SeoDefaults = CanBeRoot ? SeoDefaultsModel() : null,
         Properties = [.. Properties.Select(p => p.ToModel(GroupOf(p)))],
         Style = [.. Style.Select(s => s.ToModel())],
         Children = [.. Children.Select(c => new ChildRule { FieldKey = c.FieldKey, Min = c.Min, Max = c.Max })],
         FormModes = FormModesModel() is { Count: > 0 } modes ? modes : null,
         DefaultFormMode = DefaultFormMode is { } d && FormModesModel().Any(m => m.Key == d) ? d : null
     };
+
+    /// <summary>The defaults as the API takes them; null when none is set.</summary>
+    public SeoDefaults? SeoDefaultsModel()
+    {
+        var model = new SeoDefaults
+        {
+            Title = Blank(SeoTitle), Description = Blank(SeoDescription), ShareTitle = Blank(ShareTitle),
+            ShareDescription = Blank(ShareDescription), Image = Blank(ShareImage)
+        };
+        return model.Title is null && model.Description is null && model.ShareTitle is null && model.ShareDescription is null && model.Image is null
+            ? null : model;
+    }
 
     /// <summary>
     /// The form modes as the API takes them: values the field no longer has dropped, widgets that no longer fit dropped
@@ -205,7 +241,8 @@ public sealed partial class FieldBuilderState
             Groups = draft.Groups,
             UrlPrefix = draft.UrlPrefix,
             FormModes = draft.FormModes,
-            DefaultFormMode = draft.DefaultFormMode
+            DefaultFormMode = draft.DefaultFormMode,
+            SeoDefaults = draft.SeoDefaults
         };
     }
 

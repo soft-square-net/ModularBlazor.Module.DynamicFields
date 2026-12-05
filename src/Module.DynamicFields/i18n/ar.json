@@ -755,5 +755,18 @@
   "How many": "العدد",
   "1 to 20; 5 when empty.": "من 1 إلى 20؛ و5 إذا تُرك فارغًا.",
   "Shown above the posts.": "يظهر فوق المنشورات.",
-  "Tag": "وسم"
+  "Tag": "وسم",
+  "Search and sharing defaults": "الإعدادات الافتراضية للبحث والمشاركة",
+  "What a post of this kind gets when it has no value of its own; a post's own value always wins. Tokens: {0}.": "ما يأخذه منشور من هذا النوع حين لا تكون له قيمة خاصة به؛ وقيمة المنشور نفسه هي الغالبة دائمًا. الرموز: {0}.",
+  "Unknown tokens render as nothing: {0}.": "الرموز غير المعروفة لا تظهر: {0}.",
+  "Fallback share image": "صورة المشاركة الاحتياطية",
+  "The social card image when a post has neither its own share image nor a main image.": "صورة بطاقة المشاركة حين لا تكون للمنشور صورة مشاركة خاصة ولا صورة رئيسية.",
+  "Default page title": "عنوان الصفحة الافتراضي",
+  "The whole <title>, e.g. {headline} | {site}.": "عنصر <title> كاملًا، مثل {headline} | {site}.",
+  "Default description": "الوصف الافتراضي",
+  "The meta description, e.g. {summary}.": "وصف الصفحة (meta description)، مثل {summary}.",
+  "Default share title": "عنوان المشاركة الافتراضي",
+  "The Open Graph and X title; empty: the SEO title, else the headline.": "عنوان Open Graph وX؛ إن كان فارغًا: عنوان SEO، وإلا العنوان الرئيسي.",
+  "Default share description": "وصف المشاركة الافتراضي",
+  "The Open Graph and X description; empty: the description.": "وصف Open Graph وX؛ إن كان فارغًا: الوصف."
 }

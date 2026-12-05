@@ -925,6 +925,37 @@
         }
       }
     },
+    "/api/dynamicfields/content/seo-defaults": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "A post's search and sharing values with its kind's defaults (templates with tokens) applied, and where each came from.",
+        "operationId": "DynamicFields_ResolveSeoDefaults",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeoDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedSeo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/catalog/schema-org": {
       "get": {
         "tags": [
@@ -2314,6 +2345,16 @@
               "null",
               "string"
             ]
+          },
+          "seoDefaults": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeoDefaults"
+              }
+            ]
           }
         }
       },
@@ -2576,6 +2617,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "seoDefaults": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeoDefaults"
+              }
             ]
           }
         }
@@ -3994,6 +4045,144 @@
           "sort": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "SeoDefaults": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shareTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shareDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "image": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SeoDefaultsRequest": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/ContentNode"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "names": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SeoValueSource": {
+        "enum": [
+          "Post",
+          "Default",
+          "Fallback",
+          "None"
+        ]
+      },
+      "SeoResolvedValue": {
+        "required": [
+          "value",
+          "source",
+          "property",
+          "template"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SeoValueSource"
+          },
+          "property": {
+            "type": "string"
+          },
+          "template": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ResolvedSeo": {
+        "required": [
+          "title",
+          "description",
+          "shareTitle",
+          "shareDescription",
+          "image",
+          "unknownTokens"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "description": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "shareTitle": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "shareDescription": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "image": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "unknownTokens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

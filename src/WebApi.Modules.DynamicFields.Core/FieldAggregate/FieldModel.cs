@@ -189,6 +189,10 @@ public sealed record ChildRule(string FieldKey, int Min = 0, int? Max = null, st
 /// The mode an editor opens with until the user chooses another (their choice is kept per user and field); null: the
 /// whole form (<see cref="FieldAggregate.FormModes.Full"/>).
 /// </param>
+/// <param name="SeoDefaults">
+/// A root field's search and sharing defaults (<see cref="FieldAggregate.SeoDefaults"/>): templates with tokens a post of
+/// the kind gets when it has no value of its own; null: none. Not allowed on other fields.
+/// </param>
 public sealed record FieldDraft(
     string Title,
     string SchemaType,
@@ -201,7 +205,8 @@ public sealed record FieldDraft(
     IReadOnlyList<PropertyGroup>? Groups = null,
     string? UrlPrefix = null,
     IReadOnlyList<FormMode>? FormModes = null,
-    string? DefaultFormMode = null);
+    string? DefaultFormMode = null,
+    SeoDefaults? SeoDefaults = null);
 
 /// <summary>
 /// A child rule as published: the child field pinned to the version that was current then (a field that contains itself:
@@ -217,7 +222,8 @@ public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max
 /// <see cref="Dialect"/> is the dialect the version compiles to (<see cref="FieldDialect.Uri"/> when it was published), so
 /// a later dialect never changes an old version; null: published before versions recorded it, compiled with the
 /// 2026-12 dialect (<see cref="FieldDialect.Of"/>). <see cref="FormModes"/> and <see cref="DefaultFormMode"/>: the editor
-/// layouts as published (<see cref="FieldDraft"/>).
+/// layouts as published (<see cref="FieldDraft"/>). <see cref="SeoDefaults"/>: a root's search and sharing defaults as
+/// published; posts made with this version get them (a post's own value always wins).
 /// </summary>
 public sealed record FieldSnapshot(
     string Key,
@@ -234,7 +240,8 @@ public sealed record FieldSnapshot(
     string? UrlPrefix = null,
     string? Dialect = null,
     IReadOnlyList<FormMode>? FormModes = null,
-    string? DefaultFormMode = null)
+    string? DefaultFormMode = null,
+    SeoDefaults? SeoDefaults = null)
 {
     /// <summary>The values of one group, in the field's order (the first group also has the values with no group).</summary>
     public IReadOnlyList<FieldProperty> PropertiesIn(string group) =>

@@ -67,6 +67,9 @@ public sealed record PageHeadResult(IReadOnlyList<HeadTag> Tags, JsonObject? Jso
 /// the Open Graph description, <c>xImage</c> → the Open Graph image.</item>
 /// <item>The JSON-LD (<see cref="PageJsonLd"/>).</item>
 /// </list>
+/// Where the post has no title, description or share values of its own, its kind's defaults fill them in
+/// (<see cref="SeoHead"/>, docs/seo-defaults.md): a default title is the whole <c>&lt;title&gt;</c>, and the kind's
+/// fallback image comes after the main image.
 /// </summary>
 public static class PageHead
 {
@@ -84,13 +87,15 @@ public static class PageHead
         string? Schema(string name) => field.BySchema(name) is { } p ? Values.Text(Values.Get(root.Content, p.Key), p.Kind) is { Length: > 0 } t ? t : null : null;
         string? AssetId(string key) => field.Property(key) is { Kind: PropertyKind.Asset } p ? Values.Id(Values.Get(root.Content, p.Key)) : null;
 
-        var headline = SeoRoles.TitleOf(field) is { } tp ? Values.Text(Values.Get(root.Content, tp.Key)) : null;
-        var seoTitle = Text("seoTitle") ?? headline ?? "";
-        var description = Schema("description");
+        // The post's own values, else its kind's defaults (SeoHead, docs/seo-defaults.md).
+        var seo = SeoHead.Resolve(root, catalog, sources, culture, page.SiteName)!;
+        var seoTitle = seo.Title.Value ?? "";
+        var description = seo.Description.Value;
 
-        // <title>, from the language's template.
+        // <title>: a kind's default title is the whole title; anything else goes through the language's template.
         var template = Values.Localized(page.TitleTemplates, culture) ?? DefaultTemplate;
-        var title = page.SiteName is { Length: > 0 } site
+        var title = seo.Title.Source == SeoValueSource.Default ? seoTitle
+            : page.SiteName is { Length: > 0 } site
             ? template.Replace("{title}", seoTitle, StringComparison.Ordinal).Replace("{site}", site, StringComparison.Ordinal)
             : seoTitle;
         tags.Add(new("title", [], title.Trim()));
@@ -113,12 +118,13 @@ public static class PageHead
         }
 
         // Open Graph.
-        var ogTitle = Text("ogTitle") ?? seoTitle;
-        var ogDescription = Text("ogDescription") ?? description;
+        var ogTitle = seo.ShareTitle.Value ?? "";
+        var ogDescription = seo.ShareDescription.Value;
         var leadKey = SeoRoles.LeadImageOf(field)?.Key;
-        var ogImageId = AssetId("ogImage") ?? (leadKey is null ? null : AssetId(leadKey));
-        // The lead image's alternative text is the post's (imageAlt); a social set's own image has only the host's.
-        var leadAlt = leadKey is null || AssetId("ogImage") is not null ? null : ImageAlt.Of(field, root.Content, field.Property(leadKey)!);
+        var ogImageId = seo.Image.Value;
+        // The lead image's alternative text is the post's (imageAlt); a social set's own image, or the kind's default,
+        // has only the host's.
+        var leadAlt = leadKey is null || seo.Image.Source != SeoValueSource.Fallback ? null : ImageAlt.Of(field, root.Content, field.Property(leadKey)!);
         var ogImage = SocialImage(ogImageId, sources);
         tags.Add(Meta("property", "og:type", "article"));
         tags.Add(Meta("property", "og:title", ogTitle));

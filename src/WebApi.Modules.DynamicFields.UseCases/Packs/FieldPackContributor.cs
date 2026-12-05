@@ -465,7 +465,7 @@ public sealed class FieldPackContributor(
 
     private static FieldDraft DraftOf(FieldSnapshot s) => new(s.Title, s.SchemaType, s.CanBeRoot, s.Properties, s.Style,
         [.. s.Children.Select(c => new ChildRule(c.FieldKey, c.Min, c.Max, c.SchemaProperty))], s.Description, s.EditorDialog, s.Groups,
-        s.UrlPrefix, s.FormModes, s.DefaultFormMode);
+        s.UrlPrefix, s.FormModes, s.DefaultFormMode, s.SeoDefaults);
 
     /// <summary>The draft, or the published version, is what the pack brings.</summary>
     private static bool Same(FieldDefinition field, FieldDraft incoming)

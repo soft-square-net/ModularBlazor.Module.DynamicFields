@@ -304,6 +304,8 @@ public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<strin
             foreach (var child in c.Children ?? []) Walk(child, depth + 1);
         }
         Walk(root, 1);
+        // The kind's default social image, which the head shows when the post has none.
+        if (catalog.Field(root.Field, root.FieldVersion)?.SeoDefaults?.Image is { Length: > 0 } image) assets.Add(image);
         return new(assets, concepts, users);
     }
 }

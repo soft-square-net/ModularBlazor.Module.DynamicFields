@@ -173,6 +173,35 @@
                   </div>
                 }
               </div>
+              <fieldset class="df-seo-defaults" aria-describedby="fb-seo-help">
+                <legend class="mud-typography mud-typography-subtitle2">@L["Search and sharing defaults"]</legend>
+                <p id="fb-seo-help" class="mud-input-helper-text">@L["What a post of this kind gets when it has no value of its own; a post's own value always wins. Tokens: {0}.", string.Join(" ", SeoTokenNames)]</p>
+                @foreach (var (id, label, help, get, set) in SeoTemplateInputs())
+                {
+                  var unknown = FieldBuilderState.UnknownTokens(get());
+                  <div class="mud-input-control">
+                    <label class="mud-input-label" for="@id">@label</label>
+                    <div class="mud-input-wrapper"><input id="@id" class="mud-input-slot" value="@get()" @oninput="e => set(e.Value?.ToString())" maxlength="300"
+                           aria-invalid="@(unknown.Count > 0)" aria-describedby="@(id)-help" /></div>
+                    <div id="@(id)-help" class="mud-input-helper-text">@help</div>
+                    @if (unknown.Count > 0)
+                    {
+                      <div class="mud-input-helper-text df-warn-text" role="status">@L["Unknown tokens render as nothing: {0}.", string.Join(", ", unknown.Select(t => "{" + t + "}"))]</div>
+                    }
+                  </div>
+                }
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="fb-seo-image">@L["Fallback share image"]</label>
+                  <div class="mud-input-wrapper">
+                    <input id="fb-seo-image" class="mud-input-slot" dir="ltr" @bind="_s.ShareImage" @bind:event="oninput" maxlength="128" aria-describedby="fb-seo-image-help" />
+                    @if (Pickers.For(ModuleDialogs, PropertyKind.Asset) is { } picker)
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => PickSeoImageAsync(picker)">@L["Choose…"]</button>
+                    }
+                  </div>
+                  <div id="fb-seo-image-help" class="mud-input-helper-text">@L["The social card image when a post has neither its own share image nor a main image."]</div>
+                </div>
+              </fieldset>
             }            <details class="df-advanced" open="@_advancedOpen" @ontoggle="() => _advancedOpen = !_advancedOpen">
               <summary class="mud-typography mud-typography-subtitle2">@L["Advanced"]</summary>
             <div class="mud-input-control">
@@ -745,6 +774,29 @@
   private ElementReference _heading;
   private readonly ElementReference[] _stepButtons = new ElementReference[Enum.GetValues<StepId>().Length];
   private bool _advancedOpen;
+
+  private static IEnumerable<string> SeoTokenNames => soft.square.net.DynamicFields.Rendering.Head.SeoTokens.Known.Select(t => "{" + t + "}");
+
+  private IEnumerable<(string Id, string Label, string Help, Func<string?> Get, Action<string?> Set)> SeoTemplateInputs()
+  {
+    yield return ("fb-seo-title", L["Default page title"], L["The whole <title>, e.g. {headline} | {site}."], () => _s.SeoTitle, v => _s.SeoTitle = v);
+    yield return ("fb-seo-description", L["Default description"], L["The meta description, e.g. {summary}."], () => _s.SeoDescription, v => _s.SeoDescription = v);
+    yield return ("fb-share-title", L["Default share title"], L["The Open Graph and X title; empty: the SEO title, else the headline."], () => _s.ShareTitle, v => _s.ShareTitle = v);
+    yield return ("fb-share-description", L["Default share description"], L["The Open Graph and X description; empty: the description."], () => _s.ShareDescription, v => _s.ShareDescription = v);
+  }
+
+  private sealed record PickedSeoFile(IReadOnlyList<string>? Ids);
+
+  private async Task PickSeoImageAsync(Pickers.Picker picker)
+  {
+    string[] selected = string.IsNullOrWhiteSpace(_s.ShareImage) ? [] : [_s.ShareImage.Trim()];
+    object parameters = picker.ByCapability
+      ? new { multiple = false, selected, accept = "image/*" }
+      : new { multiple = false, selected, accept = new[] { "image/*" } };
+    var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
+    if (result.Canceled || result.As<PickedSeoFile>() is not { Ids: { Count: > 0 } ids }) return;
+    _s.ShareImage = ids[0];
+  }
 
   private sealed record Step(StepId Id, string Label, int? Count, bool Done, bool Warn);
 
