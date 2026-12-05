@@ -7,10 +7,10 @@ public sealed class DynamicFieldsOptions
     public int MaxPageSize { get; set; } = 100;
 
     /// <summary>
-    /// What checks content: the legacy rules, the schema engine (the fields' compiled JSON Schemas), or both, answering
-    /// with the legacy rules and logging where they disagree (the default until the schema engine takes over).
+    /// What checks content: the schema engine (the fields' compiled JSON Schemas; the default), the legacy rules (the way
+    /// back), or both, answering with the legacy rules and logging where they disagree.
     /// </summary>
-    public ValidationEngine ValidationEngine { get; set; } = ValidationEngine.Compare;
+    public ValidationEngine ValidationEngine { get; set; } = ValidationEngine.Schema;
 
     /// <summary>
     /// How many compiled field versions the schema engine keeps across requests (per module load, all tenants together;

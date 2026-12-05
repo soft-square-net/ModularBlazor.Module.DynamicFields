@@ -31,9 +31,9 @@ public sealed class LegacyContentValidator : IContentValidator
 
 /// <summary>
 /// The module's content check, by the engine its settings name (<see cref="DynamicFieldsOptions.ValidationEngine"/>).
+/// The schema engine answers by default; <see cref="ValidationEngine.Legacy"/> is the way back.
 /// <see cref="ValidationEngine.Compare"/> answers with the legacy rules and also runs the schema engine, logging a
-/// warning for every check where the two disagree (or an error if the schema engine fails), so the switch to the
-/// schema engine can be made once the logs are quiet. The logs name the field and the differing issues (paths and
+/// warning for every check where the two disagree (or an error if the schema engine fails). The logs name the field and the differing issues (paths and
 /// messages, which hold the field's keys and labels, never the content's values).
 /// </summary>
 public sealed class ContentValidator(IOptions<DynamicFieldsOptions> options, ILoggerFactory loggers) : IContentValidator

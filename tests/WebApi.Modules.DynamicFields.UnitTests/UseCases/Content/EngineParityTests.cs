@@ -188,13 +188,138 @@ public class EngineParityTests
     public void CompareAnswersWithTheLegacyRulesAndLogsADifference()
     {
         var (validator, log) = Engine(ValidationEngine.Compare);
-        // A date and time without seconds: the legacy rules take it, JSON Schema's date-time (RFC 3339) does not.
-        var at = Publish("block.at", Paragraph() with { CanBeRoot = true, Properties = [new("at", "At", PropertyKind.DateTime)] },
+        // The one deliberate difference: an id padded past 128 characters, which the legacy rules measure trimmed.
+        var at = Publish("block.at", Paragraph() with { CanBeRoot = true, Properties = [new("at", "At", PropertyKind.Asset)] },
             new Dictionary<string, int>());
 
-        var issues = validator.Validate(Node("block.at", """{ "at": "2026-11-21T09:30+02:00" }"""), (k, v) => k == at.Key ? at : null);
+        var issues = validator.Validate(Node("block.at", PaddedId("at")), (k, v) => k == at.Key ? at : null);
 
         issues.ShouldBeEmpty();
         log.Entries.ShouldContain(e => e.Level == LogLevel.Warning && e.Message.Contains("/content/at"));
+    }
+
+    private static string PaddedId(string key) => $$"""{ "{{key}}": "{{new string(' ', 2)}}{{new string('a', ContentTreeValidator.MaxIdLength)}}" }""";
+
+    [Fact]
+    public void TheSchemaEngineAnswersByDefault()
+    {
+        new DynamicFieldsOptions().ValidationEngine.ShouldBe(ValidationEngine.Schema);
+        var at = Publish("block.at", Paragraph() with { Properties = [new("at", "At", PropertyKind.Asset)] }, new Dictionary<string, int>());
+
+        new SchemaContentValidator().ValidateValues(at, Json(PaddedId("at")), default).ShouldHaveSingleItem().Path.ShouldBe("/content/at");
+        new LegacyContentValidator().ValidateValues(at, Json(PaddedId("at")), default).ShouldBeEmpty();
+    }
+
+    // ---- what the switch to the schema engine had to keep (P1c) -------------------------------------------------------
+
+    private static readonly FieldSnapshot Kept = Publish("block.kept", Paragraph() with
+    {
+        Properties =
+        [
+            new("title", "Title", PropertyKind.Text, Required: true, MinLength: 3, MaxLength: 8),
+            new("at", "At", PropertyKind.DateTime),
+            new("day", "Day", PropertyKind.Date),
+            new("link", "Link", PropertyKind.Url),
+            new("count", "Count", PropertyKind.Integer, Minimum: 1, Maximum: 5),
+            new("free", "Free", PropertyKind.Integer),
+            new("ratio", "Ratio", PropertyKind.Decimal),
+            new("steps", "Steps", PropertyKind.Integer, Multiple: true),
+            new("ref", "Ref", PropertyKind.Term),
+            new("item", "Item", PropertyKind.Lookup, Lookup: new LookupBinding("inventory.items"))
+        ],
+        Style = [new StyleProperty("align", "Alignment", ["start", "end"], Responsive: true), new StyleProperty("w", "Width", ["a"])]
+    }, new Dictionary<string, int>());
+
+    private static IReadOnlyList<ContentIssue> Check(string member, string style = "{}") =>
+        Both.ValidateValues(Kept, Json($$"""{ "title": "Fine", {{member}} }"""), Json(style));
+
+    private static string Text(string value) => JsonSerializer.Serialize(value);
+
+    [Theory]
+    // Lengths are code units: harakat count, an emoji is two.
+    [InlineData("مَرْحَبًا", false)]
+    [InlineData("مرحبا", true)]
+    [InlineData("😀😀😀😀😀", false)]
+    [InlineData("👨‍👩‍👧‍👦", false)]
+    [InlineData("🇪🇬🇸🇦", true)]
+    // White space only, as string.Trim reads it.
+    [InlineData("\u00a0\u00a0\u00a0", false)]
+    [InlineData("\u3000\u3000\u3000", false)]
+    [InlineData("\u0085\u0085\u0085", false)]
+    public void TextIsMeasuredAsBefore(string title, bool valid) =>
+        (Both.ValidateValues(Kept, Json($$"""{ "title": "{{title}}" }"""), default).Count == 0).ShouldBe(valid);
+
+    [Theory]
+    [InlineData("at", "2026-11-21T09:30+02:00", true)]
+    [InlineData("at", "2026-11-21T09:30:00+0200", true)]
+    [InlineData("at", "2026-11-21T09:30:00 +02", true)]
+    [InlineData("at", "11/21/2026 09:30 +02:00", true)]
+    [InlineData("at", "2026-12-31T23:59:60Z", false)]
+    [InlineData("at", "2026-11-21T09:30:00+15:00", false)]
+    [InlineData("at", "0000-01-01T00:00:00Z", false)]
+    [InlineData("day", "0000-01-01", false)]
+    [InlineData("link", "https://example.com/مقال", true)]
+    [InlineData("link", "https://مثال.مصر/", true)]
+    [InlineData("link", "HTTPS://EXAMPLE.COM/a b", true)]
+    [InlineData("link", "  https://example.com/a|b ", true)]
+    [InlineData("link", "http://", false)]
+    [InlineData("link", "https://.", false)]
+    [InlineData("link", "https://example.com:99999/", false)]
+    [InlineData("link", "ftp://example.com", false)]
+    public void DatesAndAddressesAreReadAsBefore(string key, string value, bool valid) =>
+        Check($"\"{key}\": {Text(value)}").Count.ShouldBe(valid ? 0 : 1);
+
+    [Theory]
+    [InlineData("\"count\": 3.0", 0)]
+    [InlineData("\"count\": 50e-1", 0)]
+    [InlineData("\"count\": 0.5", 1)]
+    [InlineData("\"count\": 1e29", 1)]
+    [InlineData("\"count\": -1e400", 1)]
+    [InlineData("\"free\": 1e400", 1)]
+    [InlineData("\"free\": 1.00000000000000000000000000000001", 0)]
+    [InlineData("\"ratio\": 1e29", 1)]
+    [InlineData("\"ratio\": 0.4999999999999999999999999999999", 0)]
+    [InlineData("\"steps\": [1, 2.5, 1e400, 5e0]", 2)]
+    // A number .NET cannot hold where no number belongs.
+    [InlineData("\"ref\": 1e400", 1)]
+    [InlineData("\"item\": 1e400", 1)]
+    [InlineData("\"item\": { \"key\": 1e400, \"text\": 1e400 }", 2)]
+    [InlineData("\"nope\": 1e400", 1)]
+    public void NumbersAreReadAsBefore(string member, int issues) => Check(member).Count.ShouldBe(issues);
+
+    [Theory]
+    [InlineData("\"ref\": \"a\", \"ref\": 1", "{}", 1)]
+    [InlineData("\"ref\": 1, \"ref\": \"a\"", "{}", 0)]
+    [InlineData("\"item\": { \"key\": \"a\", \"key\": \"\" }", "{}", 1)]
+    [InlineData("\"ref\": \"a\"", """{ "w": "a", "w": "b" }""", 1)]
+    [InlineData("\"ref\": \"a\"", """{ "w": "b", "w": "a" }""", 1)]
+    [InlineData("\"ref\": \"a\"", """{ "align": { "base": "start", "base": "zz" } }""", 1)]
+    public void ARepeatedKeyIsReadAsBefore(string member, string style, int issues) => Check(member, style).Count.ShouldBe(issues);
+
+    [Theory]
+    [InlineData("\"ref\": \"a\"", """{ "w": 1e400 }""", 1)]
+    [InlineData("\"ref\": \"a\"", """{ "align": { "base": 1e400 } }""", 1)]
+    [InlineData("\"$assets\": { \"a1\": 1e400 }", "{}", 0)]
+    [InlineData("\"link\": \"\\u00a0https://example.com\"", "{}", -1)]
+    [InlineData("\"link\": \"\\fhttps://example.com\"", "{}", -1)]
+    [InlineData("\"link\": \"\\t\\r\\nhttps://example.com\"", "{}", 0)]
+    public void OddPlacesAgree(string member, string style, int issues)
+    {
+        var found = Check(member, style); // Check itself asserts both engines agree
+        if (issues >= 0) found.Count.ShouldBe(issues);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\"  \"")]
+    public void AnEmptyAltOfASetImageInherits(string alt)
+    {
+        var image = StarterFields.All.Single(s => s.Key == "block.image");
+        var snapshot = Publish(image.Key, image.Draft, new Dictionary<string, int>());
+
+        Both.ValidateValues(snapshot, Json($$"""{ "image": "a1", "alt": {{alt}}, "caption": null, "credit": null }"""), default)
+            .ShouldBeEmpty();
+        Both.ValidateValues(snapshot, Json($$"""{ "alt": {{alt}} }"""), default).ShouldNotBeEmpty();
     }
 }

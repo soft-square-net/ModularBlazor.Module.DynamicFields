@@ -185,16 +185,15 @@ public static class ContentTreeValidator
                 if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) issues.Add(new(at, $"{p.Label} is true or false."));
                 return;
             case PropertyKind.Date:
-                if (!String(value, out var date) || !DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                if (!String(value, out var date) || !IsDate(date))
                     issues.Add(new(at, $"{p.Label} is a date, yyyy-MM-dd."));
                 return;
             case PropertyKind.DateTime:
-                if (!String(value, out var moment) || !HasOffset(moment)
-                    || !DateTimeOffset.TryParse(moment, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                if (!String(value, out var moment) || !IsDateTime(moment))
                     issues.Add(new(at, $"{p.Label} is a date and time with its offset (ISO 8601, e.g. 2026-11-21T09:30:00+02:00)."));
                 return;
             case PropertyKind.Url:
-                if (!String(value, out var url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                if (!String(value, out var url) || !IsHttpUrl(url))
                     issues.Add(new(at, $"{p.Label} is an http or https address."));
                 return;
             case PropertyKind.Choice:
@@ -296,6 +295,26 @@ public static class ContentTreeValidator
     {
         if (!String(value, out var token) || !s.Values.Contains(token))
             issues.Add(new(at, $"{s.Label} is one of: {string.Join(", ", s.Values)}{(s.Responsive ? ", or one per breakpoint" : "")}."));
+    }
+
+    /// <summary>A Date value: yyyy-MM-dd, a day that exists.</summary>
+    public static bool IsDate(string value) =>
+        DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+    /// <summary>A DateTime value: a date and time that names its offset.</summary>
+    public static bool IsDateTime(string value) =>
+        HasOffset(value) && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+    /// <summary>A Url value: an absolute http or https address (non-ASCII, such as Arabic, included).</summary>
+    public static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+
+    /// <summary>The problems of a node's style, at <paramref name="path"/>.</summary>
+    public static IReadOnlyList<ContentIssue> StyleIssues(FieldSnapshot field, JsonElement style, string path)
+    {
+        var issues = new List<ContentIssue>();
+        Style(field, style, path, issues);
+        return issues;
     }
 
     private static bool String(JsonElement value, out string text)

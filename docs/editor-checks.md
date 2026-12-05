@@ -13,7 +13,7 @@ check what they can before asking the server. The server's check still decides; 
 | A file value | the field's `accept` list (`image/png`, `image/*`, `.pdf`), when the picked file's type or name is known |
 | A value's settings in the builder | camelCase key used once, a label, length and number limits the right way round, a choice with options, valid file types |
 
-The messages read the same as the server's legacy rules (`ContentTreeValidator`), in English or Arabic. The server's
+The messages read the same as the server's checks (those of `ContentTreeValidator`, which the schema engine also gives), in English or Arabic. The server's
 own messages (including the schema engine's) are shown in the same places.
 
 ## How problems are shown

@@ -164,8 +164,25 @@ dialect and its vocabularies at `GET /schemas/2026-12/{name}`: `dialect`, `refer
 `i18n`, `index`). A version records the dialect it was published in (`field.dialect`), so a later edition never changes
 an old version's schema; versions published before it was recorded have none and compile in 2026-12.
 
-The setting `DynamicFields:ValidationEngine` picks what checks content: `legacy`, `schema` (the compiled schemas, with
-JsonSchema.Net) or `compare` (the default: the legacy answer, differences logged). The schema engine keeps compiled
+The setting `DynamicFields:ValidationEngine` picks what checks content: `schema` (the default: the compiled schemas,
+with JsonSchema.Net), `legacy` (the hand-written rules: the way back) or `compare` (the legacy answer, differences
+logged). Versions published before they recorded a dialect are checked by the schema engine too.
+
+**Upgrading:** a host saves a module's settings when it installs it and keeps them on upgrade, so a host that already had
+DynamicFields stays on `compare` until you set `DynamicFields:ValidationEngine` to `schema` on the Host Modules page.
+
+The schema engine accepts what the legacy rules accepted when it took over:
+
+- Lengths count UTF-16 code units, as the editor does, so an Arabic diacritic counts as a character and an emoji as two.
+  A plain 2020-12 validator reading the compiled schema counts code points, so it can differ on such text.
+- A date and time names its offset and may leave out the seconds; a URL is any absolute `http` or `https` address,
+  Arabic ones included (`format: iri` in the compiled schema).
+- A `null` caption, alt or credit of a set file inherits Media's text, like an empty one.
+- A repeated JSON key means its last value.
+
+One difference: an id or lookup key padded with white space past 128 characters is now refused.
+
+The schema engine keeps compiled
 versions across requests, keyed by tenant, field, version and dialect, at most `DynamicFields:SchemaCacheSize` (default
 1000, least recently used out first). It is the module's own, so the module still unloads (a test unloads it in a
 collectible context with the engine loaded).
