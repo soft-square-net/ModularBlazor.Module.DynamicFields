@@ -201,6 +201,7 @@
                   </div>
                   <div id="fb-seo-image-help" class="mud-input-helper-text">@L["The social card image when a post has neither its own share image nor a main image."]</div>
                 </div>
+                <SeoDefaultsAi Kind="@_s.Key" Current="SeoTemplatesNow" OnUse="UseSeoTemplate" />
               </fieldset>
             }            <details class="df-advanced" open="@_advancedOpen" @ontoggle="() => _advancedOpen = !_advancedOpen">
               <summary class="mud-typography mud-typography-subtitle2">@L["Advanced"]</summary>
@@ -786,6 +787,23 @@
   }
 
   private sealed record PickedSeoFile(IReadOnlyList<string>? Ids);
+
+  private IReadOnlyDictionary<string, string?> SeoTemplatesNow() => new Dictionary<string, string?>
+  {
+    ["title"] = _s.SeoTitle, ["description"] = _s.SeoDescription, ["shareTitle"] = _s.ShareTitle, ["shareDescription"] = _s.ShareDescription
+  };
+
+  /// <summary>An AI proposal the editor used: into the form only; Save and Publish keep it.</summary>
+  private void UseSeoTemplate((string Template, string Value) use)
+  {
+    switch (use.Template)
+    {
+      case "title": _s.SeoTitle = use.Value; break;
+      case "description": _s.SeoDescription = use.Value; break;
+      case "shareTitle": _s.ShareTitle = use.Value; break;
+      case "shareDescription": _s.ShareDescription = use.Value; break;
+    }
+  }
 
   private async Task PickSeoImageAsync(Pickers.Picker picker)
   {
