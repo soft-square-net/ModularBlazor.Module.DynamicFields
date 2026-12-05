@@ -18,6 +18,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 /// <para>
 /// The library's errors are mapped back to the issues the legacy rules (<see cref="ContentTreeValidator"/>) report: the
 /// same paths and the same messages, written from the field (its labels, options, limits), so consumers see no change.
+/// What is accepted matches too: string keywords read as the legacy rules read values (<see cref="ContentKeywords"/>),
+/// and the instance is prepared as they read it (<see cref="Check.Instance"/>). The one difference: an id or lookup key
+/// padded with white space past 128 characters is refused (the legacy rules measured it trimmed).
 /// Instance registries only (a dialect registry per engine, a schema registry per compiled version), never the
 /// library's global ones: compiled versions of one tenant never meet another's, and nothing outlives the module.
 /// </para>
@@ -56,7 +59,8 @@ public sealed class SchemaContentValidator : IContentValidator
         // what the reference keywords assert is checked by the walk (tree limits) and by the owners (references).
         var own = FieldDialect.Vocabularies.Keys.SelectMany(v =>
             JsonNode.Parse(FieldDialect.Read(v)!)!["properties"]!.AsObject().Select(k => (IKeywordHandler)new DialectKeyword(k.Key)));
-        var handlers = standard.SelectMany(v => v.Keywords)
+        var handlers = ContentKeywords.All // first: each takes the place of the library's keyword of the same name
+            .Concat(standard.SelectMany(v => v.Keywords))
             .Append(Json.Schema.Keywords.ThenKeyword.Instance) // JsonSchema.Net 9.4's applicator vocabulary leaves out "then".
             .Concat(own)
             .DistinctBy(h => h.Name, StringComparer.Ordinal);
@@ -152,6 +156,7 @@ public sealed class SchemaContentValidator : IContentValidator
             var node = new ContentNode(field.Key, field.Version, content, style);
             var compiled = Compile(field);
             Map(compiled, node, children: null, "", compiled.Schema.Evaluate(Instance(field, node, children: null), Evaluation), []);
+            RepeatedStyle(field, style, "/style");
             Withdrawn(field, content, "/content");
         }
 
@@ -185,6 +190,7 @@ public sealed class SchemaContentValidator : IContentValidator
             var forChildren = new Dictionary<int, List<ContentIssue>>();
             Map(compiled, node, children, path, compiled.Schema.Evaluate(Instance(field, node, children), Evaluation), forChildren);
             Withdrawn(field, node.Content, $"{path}/content");
+            RepeatedStyle(field, node.Style, $"{path}/style");
 
             for (var i = 0; i < children.Count; i++)
                 if (children[i] is { } child)
@@ -205,15 +211,17 @@ public sealed class SchemaContentValidator : IContentValidator
         }
 
         /// <summary>
-        /// The node as its schema reads it: field, version, content and style as sent, and each child by its field and
-        /// version only (its own values are checked when the walk reaches it). The node id is the walk's. A withdrawn
-        /// file's placeholder (MD3) is read as a file id: its shape is checked by <see cref="Withdrawn"/>, as the legacy rules do.
+        /// The node as its schema reads it: field, version, content and style, and each child by its field and version
+        /// only (its own values are checked when the walk reaches it). The node id is the walk's. As the legacy rules
+        /// read them: a repeated JSON key means its last value; a number value is the .NET decimal it parses to, or,
+        /// when it is none (too large, or a fraction for a whole number), no number at all; and a withdrawn file's
+        /// placeholder (MD3) is a file id, its shape checked by <see cref="Withdrawn"/>.
         /// </summary>
         private static JsonElement Instance(FieldSnapshot field, ContentNode node, IReadOnlyList<ContentNode?>? children)
         {
             var instance = new JsonObject { ["field"] = node.Field, ["fieldVersion"] = node.FieldVersion };
-            if (node.Content.ValueKind != JsonValueKind.Undefined) instance["content"] = StandIns(field, node.Content);
-            if (node.Style.ValueKind != JsonValueKind.Undefined) instance["style"] = JsonNode.Parse(node.Style.GetRawText());
+            if (node.Content.ValueKind != JsonValueKind.Undefined) instance["content"] = Values(field, Copy(node.Content));
+            if (node.Style.ValueKind != JsonValueKind.Undefined) instance["style"] = Copy(node.Style);
             if (children is not null)
                 instance["children"] = new JsonArray([.. children.Select(c => c is null ? null : (JsonNode)new JsonObject
                 {
@@ -223,27 +231,68 @@ public sealed class SchemaContentValidator : IContentValidator
             return JsonSerializer.SerializeToElement(instance);
         }
 
-        /// <summary>The content, with each withdrawn file's placeholder replaced by a stand-in file id.</summary>
-        private static JsonNode? StandIns(FieldSnapshot field, JsonElement content)
+        /// <summary>The value rebuilt member by member, so a repeated key holds its last value.</summary>
+        private static JsonNode? Copy(JsonElement value)
         {
-            var node = JsonNode.Parse(content.GetRawText());
-            if (node is not JsonObject values) return node;
-            const string standIn = "withdrawn";
-            foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Asset))
+            switch (value.ValueKind)
             {
-                if (!content.TryGetProperty(p.Key, out var value)) continue;
-                if (WithdrawnAssets.Is(value)) values[p.Key] = standIn;
-                else if (value.ValueKind == JsonValueKind.Array && values[p.Key] is JsonArray items)
-                {
-                    var i = 0;
-                    foreach (var item in value.EnumerateArray())
+                case JsonValueKind.Object:
+                    var members = new JsonObject();
+                    foreach (var member in value.EnumerateObject()) members[member.Name] = Copy(member.Value);
+                    return members;
+                case JsonValueKind.Array:
+                    return new JsonArray([.. value.EnumerateArray().Select(Copy)]);
+                case JsonValueKind.Null:
+                    return null;
+                default:
+                    return JsonValue.Create(value.Clone());
+            }
+        }
+
+        /// <summary>The content's number and file values, prepared (see <see cref="Instance"/>).</summary>
+        private static JsonNode? Values(FieldSnapshot field, JsonNode? content)
+        {
+            if (content is not JsonObject values) return content;
+            foreach (var p in field.Properties.Where(p => p.Kind is PropertyKind.Asset or PropertyKind.Integer or PropertyKind.Decimal))
+            {
+                if (!values.TryGetPropertyValue(p.Key, out var value) || value is null) continue;
+                if (p.Multiple && value is JsonArray items)
+                    for (var i = 0; i < items.Count; i++)
                     {
-                        if (WithdrawnAssets.Is(item)) items[i] = standIn;
-                        i++;
+                        if (items[i] is { } item && Prepared(p, item) is { } replaced) items[i] = replaced;
                     }
-                }
+                else if (Prepared(p, value) is { } replaced) values[p.Key] = replaced;
             }
             return values;
+        }
+
+        /// <summary>What stands in for a file or number value; null to keep it as it is.</summary>
+        private static JsonNode? Prepared(FieldProperty p, JsonNode value)
+        {
+            var element = JsonSerializer.SerializeToElement(value);
+            if (p.Kind == PropertyKind.Asset) return WithdrawnAssets.Is(element) ? JsonValue.Create("withdrawn") : null;
+            if (element.ValueKind != JsonValueKind.Number) return null;
+            var whole = p.Kind == PropertyKind.Integer;
+            return element.TryGetDecimal(out var number) && (!whole || number == decimal.Truncate(number))
+                ? JsonValue.Create(whole ? decimal.Truncate(number) : number)
+                : JsonValue.Create("not a number");
+        }
+
+        /// <summary>
+        /// The legacy rules check every occurrence of a repeated style key, the schema only the last (see
+        /// <see cref="Instance"/>): a style that repeats one also gets their style check.
+        /// </summary>
+        private void RepeatedStyle(FieldSnapshot field, JsonElement style, string path)
+        {
+            if (!Repeats(style)) return;
+            foreach (var issue in ContentTreeValidator.StyleIssues(field, style, path)) Add(issue.Path, issue.Message);
+        }
+
+        private static bool Repeats(JsonElement value)
+        {
+            if (value.ValueKind != JsonValueKind.Object) return false;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            return value.EnumerateObject().Any(m => !names.Add(m.Name) || Repeats(m.Value));
         }
 
         /// <summary>The shape of each withdrawn file's placeholder in a node's content (<see cref="WithdrawnAssets.Check"/>).</summary>
@@ -311,12 +360,15 @@ public sealed class SchemaContentValidator : IContentValidator
                     return;
                 case ["content", ContentAssetTexts.PinsKey, ..]:
                     return; // a published content's pins (MD2), not a value
-                case ["content", var slot, ..] when keyword is "minLength" or "pattern" && ContentAssetTexts.Inheriting(field, node.Content).Contains(slot)
+                case ["content", var slot, ..] when keyword is "pattern" && ContentAssetTexts.Inheriting(field, node.Content).Contains(slot)
                     && At(node.Content, [slot]) is { ValueKind: JsonValueKind.String } empty && empty.GetString()!.Trim().Length == 0:
                     return; // an empty slot inherits Media's text
                 case ["content", var key, .. var rest]:
                     if (field.Properties.FirstOrDefault(p => p.Key == key) is not { } property)
                         Add(here, $"'{field.Key}' has no value '{key}'.");
+                    else if (rest.Length == 0 && ContentAssetTexts.Inheriting(field, node.Content).Contains(property.Key)
+                        && At(node.Content, [key]) is { ValueKind: JsonValueKind.Null })
+                        return; // a null caption, alt or credit of a set file inherits Media's text too
                     else ContentValue(property, rest, keyword, here, At(node.Content, at[1..]),
                         At(node.Content, at[1..Math.Min(at.Length, property.Multiple ? 3 : 2)]));
                     return;

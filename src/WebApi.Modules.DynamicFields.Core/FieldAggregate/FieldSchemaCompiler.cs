@@ -158,7 +158,8 @@ public static class FieldSchemaCompiler
             PropertyKind.Boolean => new JsonObject { ["type"] = "boolean" },
             PropertyKind.Date => new JsonObject { ["type"] = "string", ["format"] = "date" },
             PropertyKind.DateTime => new JsonObject { ["type"] = "string", ["format"] = "date-time" },
-            PropertyKind.Url => new JsonObject { ["type"] = "string", ["format"] = "uri", ["pattern"] = "^https?://" },
+            // An IRI (Arabic addresses are addresses), its scheme in any case.
+            PropertyKind.Url => new JsonObject { ["type"] = "string", ["format"] = "iri", ["pattern"] = @"^\s*[Hh][Tt][Tt][Pp][Ss]?:" },
             PropertyKind.Choice => new JsonObject { ["enum"] = new JsonArray([.. (p.Options ?? []).Select(o => (JsonNode)o)]) },
             PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User => new JsonObject
             {
