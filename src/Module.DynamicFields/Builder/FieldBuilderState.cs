@@ -351,7 +351,10 @@ public sealed partial class FieldBuilderState
         };
     }
 
-    /// <summary>One style choice of the field: theme tokens, typed one per line or comma.</summary>
+    /// <summary>
+    /// One style choice of the field. A token type lists its theme tokens, typed one per line or comma; a color, font,
+    /// scale or count offers its type's set (from the catalog) or the part of it ticked, in the set's order.
+    /// </summary>
     public sealed class StyleRow
     {
         public string Key { get; set; } = "";
@@ -360,8 +363,11 @@ public sealed partial class FieldBuilderState
         public bool Responsive { get; set; }
         public string? Default { get; set; }
         public bool Open { get; set; }
+        public StyleType Type { get; set; } = StyleType.Token;
 
         public List<string> Values => SplitList(ValuesText);
+
+        public bool Typed => Type != StyleType.Token;
 
         public static StyleRow From(StyleProperty s) => new()
         {
@@ -369,8 +375,29 @@ public sealed partial class FieldBuilderState
             Label = s.Label,
             ValuesText = string.Join(", ", s.Values),
             Responsive = s.Responsive == true,
-            Default = s.Default
+            Default = s.Default,
+            Type = UpgradedType(s.Key, s.Type ?? StyleType.Token, s.Values)
         };
+
+        /// <summary>
+        /// Changes the type. A typed one starts with its whole set; back to a token, the values stay to be edited. The
+        /// default is kept only when it is still a value.
+        /// </summary>
+        public void ChangeType(StyleType type, IReadOnlyList<string>? set)
+        {
+            Type = type;
+            if (type != StyleType.Token && set is not null) ValuesText = string.Join(", ", set);
+            if (Default is { } d && !Values.Contains(d)) Default = null;
+        }
+
+        /// <summary>Ticks or unticks one value of a typed set, keeping the set's order.</summary>
+        public void Toggle(string value, bool on, IReadOnlyList<string> set)
+        {
+            var chosen = Values.ToHashSet(StringComparer.Ordinal);
+            if (on) chosen.Add(value); else chosen.Remove(value);
+            ValuesText = string.Join(", ", set.Where(chosen.Contains));
+            if (Default is { } d && !chosen.Contains(d)) Default = null;
+        }
 
         public StyleProperty ToModel()
         {
@@ -381,9 +408,28 @@ public sealed partial class FieldBuilderState
                 Label = Label.Trim(),
                 Values = values,
                 Responsive = Responsive,
-                Default = Default is { Length: > 0 } d && values.Contains(d) ? d : null
+                Default = Default is { Length: > 0 } d && values.Contains(d) ? d : null,
+                Type = Type
             };
         }
+    }
+
+    /// <summary>
+    /// The style migration as the API applies it on save (Core's <c>FieldRules.UpgradedType</c>): a token property named
+    /// like a typed token of the vocabulary whose values all belong to that type shows as that type.
+    /// </summary>
+    public static StyleType UpgradedType(string key, StyleType type, IReadOnlyCollection<string> values)
+    {
+        if (type != StyleType.Token || values.Count == 0) return type;
+        var typed = key switch
+        {
+            "foreground" or "background" => StyleType.Color,
+            "font" => StyleType.Font,
+            "fontSize" => StyleType.Scale,
+            "columns" or "rows" => StyleType.Count,
+            _ => StyleType.Token
+        };
+        return typed != StyleType.Token && StyleSets.Of(typed) is { } set && values.All(v => set.Contains(v)) ? typed : type;
     }
 
     /// <summary>A group of a root field's values: main, seo, ...</summary>

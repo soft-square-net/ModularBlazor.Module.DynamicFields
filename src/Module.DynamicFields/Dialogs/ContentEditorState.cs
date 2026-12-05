@@ -225,6 +225,9 @@ public sealed class ContentEditorState
 
         public StyleProperty Property { get; }
         public bool Responsive => Property.Responsive == true;
+
+        /// <summary>The style's type (a version published before types: as the migration types it, for its picker).</summary>
+        public StyleType Type => Builder.FieldBuilderState.UpgradedType(Property.Key, Property.Type ?? StyleType.Token, Property.Values);
         public string Base { get; set; } = "";
         public bool ByBreakpoint { get; set; }
         public Dictionary<string, string> PerBreakpoint { get; } = [];

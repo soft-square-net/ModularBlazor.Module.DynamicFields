@@ -290,11 +290,22 @@ else
     var responsive = DisplayEditor.IsResponsive(node, token);
     <PropRow Name="@L[NodeKindCatalog.TokenLabel(token)]" For="@($"np-t-{token}")" Issue="@IssueAt("tokens/" + token)"
              Description="@(responsive ? L["Set per screen size; choosing a value here sets one value for every size."] : L["A choice from the theme's tokens ({0}).", token])">
-      <select id="@($"np-t-{token}")" class="df-pg__input" disabled="@ReadOnly" value="@(DisplayEditor.Token(node, token) ?? "")"
-              @onchange="e => Change(() => DisplayEditor.SetToken(node, token, e.Value?.ToString()))">
-        <option value="">@L["(none)"]</option>
-        @foreach (var v in NodeKindCatalog.Tokens[token]) { <option value="@v">@v@(responsive ? " …" : "")</option> }
-      </select>
+      @if (StyleSets.TypeOf(token) is StyleType.Color or StyleType.Font)
+      {
+        @* Theme colors and fonts: the swatch or sample, and the platform's picker when there is one. *@
+        <StyleChoice Id="@($"np-t-{token}")" Compact="true" InputClass="df-pg__input" Disabled="ReadOnly" Type="StyleSets.TypeOf(token)"
+                     Values="NodeKindCatalog.Tokens[token]" Label="@L[NodeKindCatalog.TokenLabel(token)]" EmptyText="@L["(none)"]"
+                     Value="@(DisplayEditor.Token(node, token) ?? "")"
+                     ValueChanged="v => Change(() => DisplayEditor.SetToken(node, token, v))" />
+      }
+      else
+      {
+        <select id="@($"np-t-{token}")" class="df-pg__input" disabled="@ReadOnly" value="@(DisplayEditor.Token(node, token) ?? "")"
+                @onchange="e => Change(() => DisplayEditor.SetToken(node, token, e.Value?.ToString()))">
+          <option value="">@L["(none)"]</option>
+          @foreach (var v in NodeKindCatalog.Tokens[token]) { <option value="@v">@v@(responsive ? " …" : "")</option> }
+        </select>
+      }
     </PropRow>
   };
 

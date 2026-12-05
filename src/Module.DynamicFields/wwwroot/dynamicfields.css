@@ -319,3 +319,15 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
   background: color-mix(in srgb, var(--mud-palette-warning, #ff9800) 14%, transparent); }
 .df-suggestion-act { text-decoration: underline; }
 .df-suggestion-dismiss { opacity: 0.7; }
+
+/* Typed style values (P2): a select with a swatch (theme color) or an "Aa" sample (theme font), and the picker button. */
+.df-style-choice { display: flex; align-items: center; gap: 6px; min-inline-size: 0; }
+.df-style-choice__select { flex: 1 1 auto; min-inline-size: 0; }
+.df-style-choice--compact select { flex: 1 1 auto; min-inline-size: 0; }
+.df-swatch { flex: none; inline-size: 20px; block-size: 20px; border-radius: 4px; border: 1px solid var(--mud-palette-lines-inputs, rgba(127,127,127,.5)); }
+.df-swatch--none { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--mud-palette-lines-default, rgba(127,127,127,.3)) 4px 5px); }
+.df-font-sample { flex: none; inline-size: 2em; text-align: center; font-size: 1rem; }
+.df-style-choice__pick { flex: none; white-space: nowrap; }
+.df-type-set { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0 0; padding: 0; border: 0; }
+.df-type-set legend { padding: 0; margin-block-end: 4px; }
+.df-type-set label { display: inline-flex; align-items: center; gap: 6px; }

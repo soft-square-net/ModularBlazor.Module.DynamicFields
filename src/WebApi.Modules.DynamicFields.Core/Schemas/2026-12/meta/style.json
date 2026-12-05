@@ -10,9 +10,19 @@
   ],
   "properties": {
     "styleToken": {
-      "description": "The theme token the value sets.",
+      "description": "The theme token the value sets: the stylesheet attribute after data-mb- (fg and bg for the colors).",
       "type": "string",
       "minLength": 1
+    },
+    "styleType": {
+      "description": "What kind of choice the value is, and so which picker an editor shows: a theme color, a theme font, a step of the type scale (xs..4xl) or a count (1..12). Absent: the field's own list of tokens.",
+      "enum": [
+        "token",
+        "color",
+        "font",
+        "scale",
+        "count"
+      ]
     },
     "responsive": {
       "description": "Whether the value may be given per breakpoint: { \"base\": ..., \"md\": ... }.",

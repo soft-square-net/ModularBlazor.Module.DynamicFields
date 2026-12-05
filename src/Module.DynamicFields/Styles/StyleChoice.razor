@@ -1,0 +1,123 @@
+@namespace soft.square.net.Module.DynamicFields
+@inject IModuleDialogs ModuleDialogs
+@inject IStringLocalizer<StyleChoice> L
+
+@*
+  One style value: a select of the values offered (always there, so the keyboard and screen readers have a plain
+  control), with a swatch for a theme color and an "Aa" sample for a theme font, and a "Choose…" button that opens the
+  type's picker (platform/pick-color, platform/pick-font, or a module's that provides picker:color / picker:font) when
+  the user's catalog has one. Colors are theme tokens only: the swatch is the theme's color, in light and dark mode.
+*@
+
+<span class="df-style-choice @(Compact ? "df-style-choice--compact" : "")">
+  @if (Type == StyleType.Color)
+  {
+    <span class="df-swatch @(Value.Length == 0 ? "df-swatch--none" : "")" aria-hidden="true"
+          style="@(Value.Length > 0 ? $"background:{StyleSets.Swatch(Value)}" : null)"></span>
+  }
+  else if (Type == StyleType.Font)
+  {
+    <span class="df-font-sample" aria-hidden="true" style="@(Value.Length > 0 ? $"font-family:{StyleSets.FontFamily(Value)}" : null)">Aa</span>
+  }
+  @if (Compact)
+  {
+    <select id="@Id" class="@(InputClass ?? "mud-input-slot")" value="@Value" @onchange="OnChange" aria-label="@AriaLabel" disabled="@Disabled">
+      <option value="">@EmptyText</option>
+      @foreach (var v in Values) { <option value="@v">@Name(v)</option> }
+    </select>
+  }
+  else
+  {
+    <span class="mud-input-wrapper mud-input-wrapper--select df-style-choice__select">
+      <select id="@Id" class="mud-input-slot" value="@Value" @onchange="OnChange" aria-label="@AriaLabel" disabled="@Disabled">
+        <option value="">@EmptyText</option>
+        @foreach (var v in Values) { <option value="@v">@Name(v)</option> }
+      </select>
+    </span>
+  }
+  @if (_picker is not null && !Disabled)
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small df-style-choice__pick"
+            aria-label="@L["Choose {0}…", Label]" title="@L["Choose {0}…", Label]" @onclick="PickAsync">@L["Choose…"]</button>
+  }
+</span>
+
+@code {
+  /// <summary>The select's id (for a label's <c>for</c>).</summary>
+  [Parameter] public string? Id { get; set; }
+
+  [Parameter] public StyleType Type { get; set; } = StyleType.Token;
+
+  /// <summary>The values offered, in order.</summary>
+  [Parameter, EditorRequired] public IReadOnlyList<string> Values { get; set; } = [];
+
+  /// <summary>The value chosen ("" for none: the default, or the smaller screen's).</summary>
+  [Parameter] public string Value { get; set; } = "";
+
+  [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+  /// <summary>The style's label: the picker's title, and the select's name when no label element names it.</summary>
+  [Parameter] public string Label { get; set; } = "";
+
+  /// <summary>The empty option's text.</summary>
+  [Parameter] public string EmptyText { get; set; } = "";
+
+  /// <summary>A bare select (a breakpoint's), without the input wrapper.</summary>
+  [Parameter] public bool Compact { get; set; }
+
+  /// <summary>Set when no &lt;label for&gt; names the select (a breakpoint's).</summary>
+  [Parameter] public string? AriaLabel { get; set; }
+
+  /// <summary>Read only: the select is disabled and there is no picker button.</summary>
+  [Parameter] public bool Disabled { get; set; }
+
+  /// <summary>The compact select's class (the Displays tab's property grid has its own).</summary>
+  [Parameter] public string? InputClass { get; set; }
+
+  private string? _picker;
+
+  protected override void OnParametersSet() => _picker = StylePickers.For(ModuleDialogs, Type);
+
+  private Task OnChange(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString() ?? "");
+
+  private async Task PickAsync()
+  {
+    if (_picker is null) return;
+    try
+    {
+      if (await StylePickers.PickAsync(ModuleDialogs, _picker, Label, Values, Value) is { } picked)
+        await ValueChanged.InvokeAsync(picked);
+    }
+    catch (ModuleDialogException)
+    {
+      _picker = null; // the picker went away (its module was removed): the select stays
+    }
+  }
+
+  /// <summary>What an option shows: a theme color's or font's name with its token, else the token.</summary>
+  private string Name(string value) => (Type, value) switch
+  {
+    (StyleType.Color, _) or (StyleType.Font, _) when TokenName(value) is { } name => $"{L[name]} ({value})",
+    _ => value
+  };
+
+  /// <summary>The English names of the theme colors and fonts (i18n keys).</summary>
+  public static string? TokenName(string token) => token switch
+  {
+    "primary" => "Primary",
+    "secondary" => "Secondary",
+    "surface" => "Surface",
+    "text" => "Text",
+    "muted" => "Muted",
+    "accent" => "Accent",
+    "inverse" => "Inverse",
+    "brand-1" => "Brand 1",
+    "brand-2" => "Brand 2",
+    "body" => "Body",
+    "heading" => "Heading",
+    "serif" => "Serif",
+    "sans" => "Sans-serif",
+    "mono" => "Monospace",
+    _ => null
+  };
+}

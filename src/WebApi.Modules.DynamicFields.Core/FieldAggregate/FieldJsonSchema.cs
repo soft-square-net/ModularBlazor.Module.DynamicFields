@@ -74,6 +74,7 @@ public static class FieldJsonSchema
                 : Token();
             schema["title"] = s.Label;
             if (s.Default is not null) schema["default"] = s.Default;
+            if (s.Type != StyleType.Token) schema["x-styleType"] = s.Type.ToString().ToLowerInvariant();
             properties[s.Key] = schema;
         }
 

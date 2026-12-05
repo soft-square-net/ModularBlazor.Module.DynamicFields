@@ -447,6 +447,7 @@
                   <button type="button" class="df-row-toggle" aria-expanded="@r.Open" @onclick="() => r.Open = !r.Open">
                     <span class="df-caret" aria-hidden="true">▸</span>
                     <strong>@(r.Label.Length > 0 ? r.Label : "(no label)")</strong>
+                    @if (r.Typed) { <span class="mn-chip">@L[StyleSets.Label(r.Type)]</span> }
                     <span class="df-schema">@string.Join(" · ", r.Values)</span>
                     @if (r.Responsive) { <span class="mn-chip">@L["responsive"]</span> }
                   </button>
@@ -471,10 +472,39 @@
                       </div>
                     </div>
                     <div class="mud-input-control">
-                      <label class="mud-input-label" for="@($"{id}-values")">@L["Tokens *"]</label>
-                      <div class="mud-input-wrapper"><input id="@($"{id}-values")" class="mud-input-slot" @bind="r.ValuesText" @bind:event="oninput" placeholder="@L["full, wide, half"]" /></div>
-                      <div class="mud-input-helper-text">@L["Separated by commas; letters, digits, \"%\", \".\", \"_\" and \"-\". The theme maps each to CSS."]</div>
+                      <label class="mud-input-label" for="@($"{id}-type")">@L["Type"]</label>
+                      <div class="mud-input-wrapper mud-input-wrapper--select">
+                        <select id="@($"{id}-type")" class="mud-input-slot" value="@r.Type"
+                                @onchange="e => r.ChangeType(Enum.Parse<StyleType>(e.Value?.ToString() ?? nameof(StyleType.Token)), SetOf(Enum.Parse<StyleType>(e.Value?.ToString() ?? nameof(StyleType.Token))))">
+                          @foreach (var styleType in Enum.GetValues<StyleType>()) { <option value="@styleType">@L[StyleSets.Label(styleType)]</option> }
+                        </select>
+                      </div>
+                      <div class="mud-input-helper-text">@L["A color, font, scale or count offers the theme's own set, with its picker; colors are theme colors only, never a hex value, so they follow the dark theme."]</div>
                     </div>
+                    @if (r.Typed && SetOf(r.Type) is { } set)
+                    {
+                      <fieldset class="df-type-set">
+                        <legend class="mud-input-label">@L["Values offered *"]</legend>
+                        @foreach (var v in set)
+                        {
+                          var value = v;
+                          <label>
+                            <input type="checkbox" checked="@r.Values.Contains(value)" @onchange="e => r.Toggle(value, e.Value is true, set)" />
+                            @if (r.Type == StyleType.Color) { <span class="df-swatch" aria-hidden="true" style="background:@StyleSets.Swatch(value)"></span> }
+                            @if (r.Type == StyleType.Font) { <span class="df-font-sample" aria-hidden="true" style="font-family:@StyleSets.FontFamily(value)">Aa</span> }
+                            @(StyleChoice.TokenName(value) is { } name ? $"{L[name]} ({value})" : value)
+                          </label>
+                        }
+                      </fieldset>
+                    }
+                    else
+                    {
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-values")">@L["Tokens *"]</label>
+                        <div class="mud-input-wrapper"><input id="@($"{id}-values")" class="mud-input-slot" @bind="r.ValuesText" @bind:event="oninput" placeholder="@L["full, wide, half"]" /></div>
+                        <div class="mud-input-helper-text">@L["Separated by commas; letters, digits, \"%\", \".\", \"_\" and \"-\". The theme maps each to CSS."]</div>
+                      </div>
+                    }
                     <div class="df-grid">
                       <div class="mud-input-control">
                         <label class="mud-input-label" for="@($"{id}-default")">@L["Default"]</label>
@@ -787,6 +817,10 @@
     Label = L["New value"],
     Open = true
   });
+
+  /// <summary>A style type's set: the catalog's (the API's list), else the client's copy.</summary>
+  private IReadOnlyList<string>? SetOf(StyleType type) =>
+      _catalog?.StyleTypes?.FirstOrDefault(t => t.Type == type)?.Values is { Count: > 0 } values ? values : StyleSets.Of(type);
 
   private void AddCustomStyle() => _s!.Style.Add(new FieldBuilderState.StyleRow
   {

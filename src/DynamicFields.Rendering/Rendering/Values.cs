@@ -144,12 +144,19 @@ internal static class Values
 /// <summary>
 /// Style tokens as the platform stylesheet's attributes: <c>data-mb-{token}</c> for the base, <c>data-mb-{token}-{bp}</c>
 /// per wider breakpoint (the same as ContentDesigner's <c>TokenMap</c>). Only the vocabulary's tokens are written; the
-/// heading level token is the heading's size (<c>data-mb-size</c>), never its level.
+/// heading level token is the heading's size (<c>data-mb-size</c>), never its level. The typed tokens (P2) have their
+/// own attributes: <c>foreground</c> and <c>background</c> are <c>data-mb-fg</c> and <c>data-mb-bg</c> (theme colors),
+/// <c>fontSize</c> is <c>data-mb-font-size</c>.
 /// </summary>
 internal static class Tokens
 {
-    private static readonly HashSet<string> Vocabulary = new(StringComparer.Ordinal)
-        { "width", "align", "spacing", "tone", "size", "level", "aspect", "columns", "layout", "keyword-link" };
+    private static readonly Dictionary<string, string> Vocabulary = new(StringComparer.Ordinal)
+    {
+        ["width"] = "width", ["align"] = "align", ["spacing"] = "spacing", ["tone"] = "tone", ["size"] = "size",
+        ["level"] = "heading-size", ["aspect"] = "aspect", ["columns"] = "columns", ["layout"] = "layout",
+        ["keyword-link"] = "keyword-link",
+        ["foreground"] = "fg", ["background"] = "bg", ["font"] = "font", ["fontSize"] = "font-size", ["rows"] = "rows"
+    };
 
     private static readonly string[] Breakpoints = ["sm", "md", "lg", "xl"];
 
@@ -167,8 +174,8 @@ internal static class Tokens
 
     private static void Add(Dictionary<string, object> attributes, string token, JsonElement value, bool baseOnly)
     {
-        if (!Vocabulary.Contains(token)) return;
-        var name = token == "level" ? "data-mb-heading-size" : $"data-mb-{token}";
+        if (!Vocabulary.TryGetValue(token, out var attribute)) return;
+        var name = $"data-mb-{attribute}";
         if (value.ValueKind == JsonValueKind.String) attributes[name] = value.GetString()!;
         else if (value.ValueKind == JsonValueKind.Object)
             foreach (var at in value.EnumerateObject())
