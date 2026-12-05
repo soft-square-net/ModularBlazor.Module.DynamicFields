@@ -628,5 +628,10 @@
   "{0} of {1} values indexed": "{0} من {1} قيمة مفهرسة",
   "{0} required value(s) missing, {1} of them not in this form.": "{0} من القيم المطلوبة ناقصة، منها {1} ليست في هذا النموذج.",
   "{0} required value(s) missing.": "{0} من القيم المطلوبة ناقصة.",
-  "{0}, {1} required": "{0}، منها {1} مطلوبة"
+  "{0}, {1} required": "{0}، منها {1} مطلوبة",
+  "Select a content to edit its values.": "اختر محتوى لتحرير قيمه.",
+  "You can read these values, not change them.": "يمكنك قراءة هذه القيم لا تغييرها.",
+  "Apply": "تطبيق",
+  "Saving…": "جارٍ الحفظ…",
+  "Not applied yet.": "لم يُطبَّق بعد."
 }

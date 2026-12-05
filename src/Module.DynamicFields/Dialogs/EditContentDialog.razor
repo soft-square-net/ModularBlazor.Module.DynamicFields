@@ -13,7 +13,10 @@
                   postId?: "123" or 123 (the post the node belongs to: its suggested concepts show as "Suggested"
                   chips on the Keyword and Term values they go in; SEO wave 8a), culture?: "ar" (the language edited),
                   mode?: "quick" (a form mode to open with, e.g. a Studio panel's; else the user's own choice for the field,
-                  else the field's default mode) }
+                  else the field's default mode), focus?: "image" (a value key: the editor opens on that value, in a form
+                  mode that shows it, e.g. the value double-clicked on the Content Designer's canvas),
+                  readOnly?: true (the values are shown, not changed: no Save; the caller may not edit them now),
+                  reason?: "..." (why it is read only, shown above the form) }
     result      { field, version, nodeId, content, style }   checked by the server before the dialog closes
   The result always has a node id: the one given, else a new one (NodeIds.New). Translation and design overlays key on
   it, so a caller keeps it with the node. With a group, the other values come back as they were given.
@@ -32,14 +35,25 @@
     <div class="df-editor-head">
       <FormModeSwitcher Field="_state.Field" Mode="@_mode" ModeChanged="m => _mode = m" Preferences="Preferences" />
     </div>
+    @if (_readOnly)
+    {
+      <p class="df-readonly-note" role="status">@(_reason ?? L["You can read these values, not change them."])</p>
+    }
     <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions"
-                       PostId="@_postId" Culture="@_culture" Mode="@_mode" ModeChanged="m => _mode = m" />
+                       PostId="@_postId" Culture="@_culture" Mode="@_mode" ModeChanged="m => _mode = m" Focus="@_focus" ReadOnly="_readOnly" />
   }
 </div>
 <div class="mud-dialog-actions">
-  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
-  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
-          disabled="@(_state is null || Busy)" @onclick="SaveAsync">@L["Save"]</button>
+  @if (_readOnly)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="Dialog.Cancel">@L["Close"]</button>
+  }
+  else
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
+            disabled="@(_state is null || Busy)" @onclick="SaveAsync">@L["Save"]</button>
+  }
 </div>
 
 @code {
@@ -52,7 +66,12 @@
 
   /// <summary>The caller's parameters (web JSON).</summary>
   private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style, string? NodeId, string? Group,
-    Dictionary<string, List<string>?>? Suggestions, JsonElement? PostId, string? Culture, string? Mode);
+    Dictionary<string, List<string>?>? Suggestions, JsonElement? PostId, string? Culture, string? Mode, string? Focus = null,
+    bool? ReadOnly = null, string? Reason = null);
+
+  private string? _focus;
+  private bool _readOnly;
+  private string? _reason;
 
   private string? _postId;
   private string? _culture;
@@ -88,23 +107,30 @@
       _postId = soft.square.net.Module.DynamicFields.Suggestions.SuggestedChips.PostIdOf(parameters.PostId);
       _culture = string.IsNullOrWhiteSpace(parameters.Culture) ? null : parameters.Culture.Trim();
       // The caller's mode for this opening (not kept), else the user's own choice for the field, else its default.
+      // A value to open on (a canvas double-click) is shown whatever the mode: else the whole form.
       var asked = string.IsNullOrWhiteSpace(parameters.Mode) ? await Preferences.GetAsync(version.Field.Key) : parameters.Mode.Trim();
-      _mode = FormModeView.Resolve(version.Field, asked);
+      _focus = string.IsNullOrWhiteSpace(parameters.Focus) ? null : parameters.Focus.Trim();
+      _mode = FormModeView.Resolve(version.Field, asked, _focus, _group);
+      _readOnly = parameters.ReadOnly == true;
+      _reason = string.IsNullOrWhiteSpace(parameters.Reason) ? null : parameters.Reason.Trim();
     }, toast: false);
   }
 
   private async Task SaveAsync()
   {
-    if (_state is null) return;
+    if (_state is null || _readOnly) return;
     var content = _state.Content();
     var style = _state.Style();
     _issues = [];
     _otherIssues = [];
 
     // Required values first, without a round trip; then the server's check, which is the one that counts.
-    var layout = FormModeView.For(_state.Field, _mode, _group);
-    foreach (var (path, message) in _state.MissingRequired(_group)) Report(layout, path, message);
-    if (_issues.Count > 0 || _otherIssues.Count > 0) return;
+    var checks = new NodeChecks(_state, _mode, _group, L).Required();
+    if (!checks.Ok)
+    {
+      Show(checks);
+      return;
+    }
 
     ContentReport? report = null;
     var checkedOk = await RunAsync(async () => report = await Api.ValidateNodeAsync(new NodeValues
@@ -115,44 +141,19 @@
       Style = JsonSerializer.SerializeToElement(style)
     }), toast: false);
     if (!checkedOk || report is null) return;
-
-    // With a group, the other groups' values are someone else's to fix: only this group's issues (and the style's) stop it.
-    var issues = report.Issues.Where(i => _group is null || OwnerKey(i.Path) is not { } key || _state.InGroup(key, _group)).ToList();
-    if (issues.Count > 0)
+    if (!checks.Server(report).Ok)
     {
-      foreach (var issue in issues)
-      {
-        var at = _state.OwnerPath(issue.Path);
-        if (at is null) _otherIssues.Add($"{issue.Path}: {issue.Message}");
-        else Report(layout, at, issue.Message);
-        if (issue.Path.StartsWith("/style", StringComparison.Ordinal)) _styleOpen = true;
-      }
+      Show(checks);
       return;
     }
 
     Dialog.Close(new { field = _state.Field.Key, version = _state.Field.Version, nodeId = _nodeId, content, style });
   }
 
-  /// <summary>
-  /// An issue at an owner path: beside its value when this form mode shows it, else below the form with the value's
-  /// label (the mode switcher, or "Show the whole form", brings it into view).
-  /// </summary>
-  private void Report(FormModeView.Layout layout, string path, string message)
+  private void Show(NodeChecks checks)
   {
-    if (OwnerKey(path) is { } key && !layout.Shows(key))
-    {
-      var label = _state!.Field.Properties.FirstOrDefault(p => p.Key == key)?.Label ?? key;
-      _otherIssues.Add(L["{0} (not in this form): {1}", label, message]);
-    }
-    else if (!layout.Style && path.StartsWith("/style", StringComparison.Ordinal))
-      _otherIssues.Add(L["Style (not in this form): {0}", message]);
-    else _issues.TryAdd(path, message);
-  }
-
-  /// <summary>The value key an issue's path is under (/content/topics/1 → topics), or null for a style or other issue.</summary>
-  private static string? OwnerKey(string path)
-  {
-    var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-    return parts.Length >= 2 && parts[0] == "content" ? parts[1].Replace("~1", "/").Replace("~0", "~") : null;
+    _issues = checks.Issues;
+    _otherIssues = checks.Other;
+    if (checks.StyleIssue) _styleOpen = true;
   }
 }

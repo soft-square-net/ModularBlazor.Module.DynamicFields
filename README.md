@@ -236,6 +236,10 @@ var result = await ModuleDialogs.ShowAsync("Module.DynamicFields/edit-content",
 if (!result.Canceled) { /* result.Data: { field, version, nodeId, content, style } */ }
 ```
 
+Open it on one value with `focus` (a value key), or read only with `readOnly` and `reason`. The same editor also mounts
+inline in another module's pane (dock panel `Module.DynamicFields:node-editor`, hosting point `contentdesigner.values`):
+see [docs/hosting-the-editor.md](docs/hosting-the-editor.md) ([العربية](docs/hosting-the-editor.ar.md)).
+
 The result always has a **node id**: the one given, else a new one (`n` and 12 hex digits). Keep it with the node: overlays
 key on it. With `group` (a root field's value group, e.g. `seo`), the dialog shows only that group's values and no style,
 checks only them, and returns the other values as they were given.

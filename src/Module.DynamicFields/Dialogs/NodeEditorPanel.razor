@@ -1,0 +1,212 @@
+@using System.Text.Json
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inherits DynamicFieldsPageBase
+@implements IDisposable
+@inject IPageContext PageContext
+
+@*
+  The node editor as an inline panel (dock panel "Module.DynamicFields:node-editor" of the hosting point
+  "contentdesigner.values"): the edit-content dialog's form, with its form mode switcher, inside a host's own pane.
+  The Content Designer shows it in Properties for the selected content (E3). The host passes the node through the page
+  context (NodeEditorKeys.Request, a NodeEditorRequest) and saves what Apply answers (NodeEditorKeys.Apply): the panel
+  checks the values with the server first, as the dialog does, and never saves them itself.
+  Read only when the host says so (the user may not change the content now): the values show, disabled, with the reason.
+*@
+
+<section class="df-node-editor" aria-label="@L["Values"]" @oninput="Touched" @onchange="Touched">
+  @if (_request is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["Select a content to edit its values."]</p>
+  }
+  else if (_state is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="status">@(Error ?? L["Loading the field…"])</p>
+  }
+  else
+  {
+    <div class="df-editor-head">
+      <FormModeSwitcher Field="_state.Field" Mode="@_mode" ModeChanged="m => _mode = m" Preferences="Preferences" />
+    </div>
+    @if (_request.ReadOnly)
+    {
+      <p class="df-readonly-note" role="status">@(_request.Reason ?? L["You can read these values, not change them."])</p>
+    }
+    <ContentEditorForm State="_state" Issues="Issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Suggestions="null"
+                       PostId="@_request.PostId" Culture="@_request.Culture" Mode="@_mode" ModeChanged="m => _mode = m"
+                       Focus="@_request.Focus" ReadOnly="_request.ReadOnly" />
+    @if (!_request.ReadOnly)
+    {
+      <div class="df-node-editor__actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+                disabled="@(Busy || _request.Busy || _applied)" aria-describedby="@_noteId" @onclick="ApplyAsync">@L["Apply"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                disabled="@(Busy || _request.Busy || _applied)" @onclick="Reload">@L["Cancel"]</button>
+        <span id="@_noteId" class="mud-typography mud-typography-caption mn-muted" aria-live="polite">@Note</span>
+      </div>
+    }
+  }
+</section>
+
+@code {
+  /// <summary>Given by the host (mb-module-panel): the context key and the request as its value.</summary>
+  [Parameter] public ContributionContext? Context { get; set; }
+
+  [Inject] private IServiceProvider Services { get; set; } = default!;
+
+  private readonly string _noteId = $"df-node-note-{Guid.NewGuid():n}"[..20];
+  private IFormModePreferences? _preferences;
+  private IFormModePreferences Preferences => _preferences ??= new PlatformFormModePreferences(Services);
+
+  /// <summary>Field versions already read, by "{key}@{version}" (a panel follows the selection from node to node).</summary>
+  private readonly Dictionary<string, FieldSnapshot> _fields = new(StringComparer.Ordinal);
+
+  private NodeEditorRequest? _request;
+  private ContentEditorState? _state;
+  private string _mode = FormModeView.Full;
+  private string? _modeFor;
+  private string _loaded = "";
+  private Dictionary<string, string> _issues = [];
+  private List<string> _otherIssues = [];
+  private bool _styleOpen;
+  private bool _applied;
+  private string? _editingSent;
+  private static long _answers;
+
+  private IReadOnlyDictionary<string, string> Issues =>
+    _request?.Issues is { Count: > 0 } host ? host.Concat(_issues.Where(i => !host.ContainsKey(i.Key))).ToDictionary() : _issues;
+
+  private IReadOnlyList<string> OtherIssues => Error is null ? _otherIssues : [Error, .. _otherIssues];
+
+  private string? Note => _request?.Busy == true || _applied ? L["Saving…"].Value : Dirty ? L["Not applied yet."].Value : null;
+
+  private bool Dirty => _state is not null && Snapshot(_state) != _loaded;
+
+  protected override void OnInitialized() => PageContext.Changed += OnContextChanged;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var request = NodeEditorRequest.Parse(Context?.ContextValue ?? PageContext.Get(NodeEditorKeys.Request));
+    var tokenChanged = request?.Token != _request?.Token;
+    _request = request;
+    if (request is null)
+    {
+      _state = null;
+      return;
+    }
+    if (!tokenChanged) return;
+    _applied = false;
+    _issues = [];
+    _otherIssues = [];
+    await LoadAsync(request);
+  }
+
+  private async Task LoadAsync(NodeEditorRequest request)
+  {
+    var key = $"{request.Field}@{request.Version ?? 0}";
+    if (!_fields.TryGetValue(key, out var field))
+    {
+      FieldVersionDto? version = null;
+      if (!await RunAsync(async () => version = await Api.GetFieldVersionAsync(request.Field, request.Version ?? 0), toast: false) || version is null)
+      {
+        _state = null;
+        return;
+      }
+      field = _fields[key] = version.Field;
+    }
+    if (_request?.Token != request.Token) return; // another node was selected while the field loaded
+    _state = new ContentEditorState(field, request.Content, request.Style);
+    _loaded = Snapshot(_state);
+    _styleOpen = request.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
+    // The mode: kept while the same field is shown (the user's switch), else the host's, the user's own, the field's default.
+    if (_modeFor != field.Key)
+    {
+      var asked = string.IsNullOrWhiteSpace(request.Mode) ? await Preferences.GetAsync(field.Key) : request.Mode.Trim();
+      _mode = FormModeView.Resolve(field, asked, request.Focus);
+      _modeFor = field.Key;
+    }
+    else if (request.Focus is { } focus && !FormModeView.For(field, _mode).Shows(focus))
+      _mode = FormModeView.Resolve(field, _mode, focus);
+  }
+
+  private static string Snapshot(ContentEditorState state) => state.Content().ToJsonString() + "|" + state.Style().ToJsonString();
+
+  /// <summary>A change made through a picker or a lookup raises no input event here: the values differing tells too.</summary>
+  protected override void OnAfterRender(bool firstRender)
+  {
+    if (Dirty) Touched();
+  }
+
+  /// <summary>The user changed something: the host hears it once per request (it may take the content's lock then).</summary>
+  private void Touched()
+  {
+    if (_request is not { ReadOnly: false } request || _editingSent == request.Token) return;
+    _editingSent = request.Token;
+    PageContext.Set(NodeEditorKeys.Editing, request.Token);
+  }
+
+  private void Reload()
+  {
+    if (_request is null || _state is null) return;
+    _issues = [];
+    _otherIssues = [];
+    _state = new ContentEditorState(_state.Field, _request.Content, _request.Style);
+    _loaded = Snapshot(_state);
+  }
+
+  private async Task ApplyAsync()
+  {
+    if (_request is not { ReadOnly: false } request || _state is null) return;
+    var content = _state.Content();
+    var style = _state.Style();
+    _issues = [];
+    _otherIssues = [];
+
+    var checks = new NodeChecks(_state, _mode, null, L).Required();
+    if (!checks.Ok)
+    {
+      Show(checks);
+      return;
+    }
+    ContentReport? report = null;
+    var checkedOk = await RunAsync(async () => report = await Api.ValidateNodeAsync(new NodeValues
+    {
+      Field = _state.Field.Key,
+      FieldVersion = _state.Field.Version,
+      Content = JsonSerializer.SerializeToElement(content),
+      Style = JsonSerializer.SerializeToElement(style)
+    }), toast: false);
+    if (!checkedOk || report is null) return;
+    if (!checks.Server(report).Ok)
+    {
+      Show(checks);
+      return;
+    }
+    if (_request?.Token != request.Token) return; // the host moved on while the server checked
+
+    _applied = true; // until the host answers with a new request
+    PageContext.Set(NodeEditorKeys.Apply, new NodeEditorAnswer(request.Token, Interlocked.Increment(ref _answers), _state.Field.Key,
+      _state.Field.Version, request.NodeId, JsonSerializer.SerializeToElement(content), JsonSerializer.SerializeToElement(style)).ToJson());
+  }
+
+  private void Show(NodeChecks checks)
+  {
+    _issues = checks.Issues;
+    _otherIssues = checks.Other;
+    if (checks.StyleIssue) _styleOpen = true;
+  }
+
+  /// <summary>
+  /// The host cleared the answer without a new request (it did not save: refused, or the user may not): Apply is offered
+  /// again with what was typed.
+  /// </summary>
+  private void OnContextChanged() => InvokeAsync(() =>
+  {
+    if (_applied && PageContext.Get(NodeEditorKeys.Apply) is null && NodeEditorRequest.Parse(PageContext.Get(NodeEditorKeys.Request))?.Token == _request?.Token)
+    {
+      _applied = false;
+      StateHasChanged();
+    }
+  });
+
+  public void Dispose() => PageContext.Changed -= OnContextChanged;
+}
