@@ -43,6 +43,7 @@ public sealed class NodeEditorTests : BunitContext
     private sealed class Api : HttpMessageHandler
     {
         public int Validations { get; private set; }
+        public FieldSnapshot Served { get; set; } = Field();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -55,7 +56,7 @@ public sealed class NodeEditorTests : BunitContext
             else
             {
                 var empty = JsonSerializer.SerializeToElement(new { });
-                body = new FieldVersionDto { Field = Field(), PublishedBy = "me", ContentSchema = empty, StyleSchema = empty, Schema = empty };
+                body = new FieldVersionDto { Field = Served, PublishedBy = "me", ContentSchema = empty, StyleSchema = empty, Schema = empty };
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -290,13 +291,35 @@ public sealed class NodeEditorTests : BunitContext
 
     // ───────────── rich text the caller may not change (E1b) ─────────────
 
-    private static ContentEditorState RichState(bool withTitle)
+    [Theory]
+    [InlineData(false, false)] // rich text is all there is: nothing to apply
+    [InlineData(true, true)]   // the title is still the caller's to change
+    public void ThePanelOffersApplyOnlyWhenSomethingElseMayChange(bool withTitle, bool apply)
+    {
+        _api.Served = RichField(withTitle);
+        // As the studio sends it (ContentDesigner's ValueEditorRequest, camelCase).
+        var json = """{"token":"t1","field":"block.image","version":2,"content":{"text":"<p>Hello</p>"},"readOnly":false,"richTextReadOnly":true,"richTextReason":"Not yours"}""";
+
+        var cut = Panel(NodeEditorRequest.Parse(json).ShouldNotBeNull());
+
+        cut.Find("textarea").HasAttribute("readonly").ShouldBeTrue();
+        cut.Find(".df-readonly-rich").TextContent.ShouldBe("Not yours");
+        cut.FindAll(".df-node-editor__actions").Count.ShouldBe(apply ? 1 : 0);
+    }
+
+    private static FieldSnapshot RichField(bool withTitle)
     {
         var field = Field();
         field.FormModes = [];
         field.DefaultFormMode = null;
         var text = new FieldProperty { Key = "text", Label = "Text", Kind = PropertyKind.RichText };
         field.Properties = withTitle ? [new FieldProperty { Key = "title", Label = "Title", Kind = PropertyKind.Text }, text] : [text];
+        return field;
+    }
+
+    private static ContentEditorState RichState(bool withTitle)
+    {
+        var field = RichField(withTitle);
         return new ContentEditorState(field, JsonSerializer.SerializeToElement(new { text = "<p>Hello</p>" }), null);
     }
 
