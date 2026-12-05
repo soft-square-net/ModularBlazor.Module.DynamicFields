@@ -42,6 +42,13 @@ public static class StarterFields
     public static IReadOnlyList<string> PostKinds { get; } =
         ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.other"];
 
+    /// <summary>
+    /// The block that shows other posts through their list displays (<c>card</c>, <c>teaser</c>, <c>list-item</c>) on a
+    /// page. No body holds it until the tenant adds it to its copy's child rules. Its values have no schema.org property,
+    /// so JSON-LD leaves them out. ContentDesigner draws it with the posts' HTML from Content's public lists.
+    /// </summary>
+    public const string PostList = "block.posts";
+
     /// <summary>The body's key.</summary>
     public const string Body = "block.body";
 
@@ -224,6 +231,21 @@ public static class StarterFields
             [StylePresets.Columns, StylePresets.Spacing],
             [new ChildRule("block.image", 1, 100)],
             "A gallery of images.")),
+
+        new(PostList, new FieldDraft("Post list", "WebPageElement", false,
+            [new FieldProperty("source", "Which posts", PropertyKind.Choice, Required: true,
+                 HelpText: "latest: the newest posts; section or tag: the newest ones filed there; post: one post.",
+                 Options: ["latest", "section", "tag", "post"], Translatable: false),
+             new FieldProperty("display", "Show each post as", PropertyKind.Choice,
+                 HelpText: "The post kind's list display (card when empty).", Options: ["card", "teaser", "list-item"], Translatable: false),
+             new FieldProperty("post", "Post", PropertyKind.Text, HelpText: "The post's public id, when Which posts is post.",
+                 MaxLength: 64, Translatable: false),
+             new FieldProperty("section", "Section", PropertyKind.Term, HelpText: "When Which posts is section."),
+             new FieldProperty("tag", "Tag", PropertyKind.Keyword, HelpText: "When Which posts is tag."),
+             new FieldProperty("count", "How many", PropertyKind.Integer, HelpText: "1 to 20; 5 when empty.", Minimum: 1, Maximum: 20),
+             new FieldProperty("heading", "Heading", PropertyKind.Text, HelpText: "Shown above the posts.", MaxLength: 200)],
+            [StylePresets.Spacing, StylePresets.Tone], [],
+            "Other posts on a front or a page: one post, or the newest ones of a section, a tag or the whole site.")),
 
         new("block.section", new FieldDraft("Section", "WebPageElement", false,
             [P("heading", "headline", "Heading", required: true, help: "The section's title; its level comes from the outline.", maxLength: 200),

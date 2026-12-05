@@ -105,6 +105,19 @@ public class StarterFieldsTests
     }
 
     [Fact]
+    public void ThePostListBlockNamesPostsWithoutPublishingThem()
+    {
+        var list = StarterFields.Find(StarterFields.PostList)!.Draft;
+
+        list.Properties.Single(p => p.Key == "source").Options.ShouldBe(["latest", "section", "tag", "post"]);
+        list.Properties.Single(p => p.Key == "display").Options.ShouldBe(["card", "teaser", "list-item"]);
+        // No schema.org property: a list of other posts is not part of this page's articleBody.
+        list.Properties.ShouldAllBe(p => p.SchemaProperty == null);
+        // A tenant adds it to its body's child rules; installing the starters changes no body.
+        StarterFields.Find(StarterFields.Body)!.Draft.Children.ShouldNotContain(c => c.FieldKey == StarterFields.PostList);
+    }
+
+    [Fact]
     public void PostsAskForWhatSearchEnginesNeed()
     {
         var news = StarterFields.Find("post.news")!.Draft;
