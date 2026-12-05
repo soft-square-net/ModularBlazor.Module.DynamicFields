@@ -247,6 +247,36 @@ public sealed class NodeEditorTests : BunitContext
     }
 
     [Fact]
+    public void UnappliedValuesAreSetAsADraftUntilTheyGo()
+    {
+        var cut = Panel(Request());
+        _context.Get(NodeEditorKeys.Draft).ShouldBeNull();
+
+        cut.Find(".df-value input").Change("New");
+        cut.Render(); // as above: the section re-renders after the change bubbles to it
+        var draft = NodeEditorDraft.Parse(_context.Get(NodeEditorKeys.Draft))!;
+        draft.Token.ShouldBe("t1");
+        draft.Content.GetProperty("caption").GetString().ShouldBe("New");
+        _api.Validations.ShouldBe(0); // the host checks drafts, not the panel
+
+        cut.FindAll(".df-node-editor__actions button")[1].Click(); // Cancel
+        cut.WaitForAssertion(() => _context.Get(NodeEditorKeys.Draft).ShouldBeNull());
+    }
+
+    [Fact]
+    public void ANewTokenClearsTheDraft()
+    {
+        var cut = Panel(Request());
+        cut.Find(".df-value input").Change("Typed");
+        cut.Render();
+        _context.Get(NodeEditorKeys.Draft).ShouldNotBeNull();
+
+        var next = Request("t2") with { Content = JsonSerializer.SerializeToElement(new { caption = "Saved" }) };
+        cut.Render(p => p.Add(x => x.Context, new ContributionContext("Module.DynamicFields:node-editor", NodeEditorKeys.Request, next.ToJson())));
+        cut.WaitForAssertion(() => _context.Get(NodeEditorKeys.Draft).ShouldBeNull());
+    }
+
+    [Fact]
     public void TheContractRoundTrips()
     {
         var request = Request(focus: "credit") with { Issues = new() { ["/content/caption"] = "Too long" } };

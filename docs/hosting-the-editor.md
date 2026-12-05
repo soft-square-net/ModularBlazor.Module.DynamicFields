@@ -51,6 +51,7 @@ The host and the panel talk through the page context (`IPageContext`). The value
 | --- | --- | --- |
 | `dynamicfields.node` | the host | The request: `{ token, field, version?, content?, style?, nodeId?, postId?, culture?, mode?, focus?, readOnly, reason?, busy, issues? }` |
 | `dynamicfields.node.editing` | the panel | The request's token, once, when the user starts changing it. The host may take a lock then. |
+| `dynamicfields.node.draft` | the panel | The values not applied yet, `{ token, content, style }`, set again on each change and cleared when they match the request's (Cancel, a new token, the panel closed). Not checked and never saved. |
 | `dynamicfields.node.apply` | the panel | The answer: `{ token, n, field, version, nodeId, content, style }`, after the server checked the values (`validate-node`). |
 
 How the two work together:
@@ -58,6 +59,8 @@ How the two work together:
 - **`token`** changes whenever the host's values change: loaded again, saved, or changed by someone else. The panel then
   shows the new values and drops what was typed. A host builds the token from what it shows, for example the content
   id and the time it was loaded.
+- **`draft`** lets the host act while the user types. The Content Designer checks each one (`validate-node`) and shows
+  what it finds in its Problems panel and on its canvas. A host may ignore the key.
 - **Apply** checks the required values, then asks the server. When both pass, the panel sets `apply` and waits.
 - **The host saves.** It saves wherever the values live, clears `apply`, and sets a new request. If it did not save
   (refused, or no right), it clears `apply` and keeps the token: the panel offers Apply again, with what the user typed.
