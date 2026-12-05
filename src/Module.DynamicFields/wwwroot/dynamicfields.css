@@ -417,3 +417,47 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
   color: color-mix(in srgb, var(--mud-palette-warning) 45%, var(--mud-palette-text-primary)); }
 .df-ok-text, .df-ok, .df-builder .mn-chip.df-ok { color: color-mix(in srgb, var(--mud-palette-success) 55%, var(--mud-palette-text-primary)); }
 @media (prefers-reduced-motion: reduce) { .df-switch-track, .df-switch-track::after, .df-part { transition: none; } }
+
+/* The compare-versions window (R4, Dialogs/VersionCompareWindow.razor): fills its MudTail window; the panel scrolls.
+   Changes are told by words, underline and strike-through, never by colour alone (as ContentDesigner's revision diff). */
+.df-cmp { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.df-cmp-sides { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.df-cmp-side { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; }
+.df-cmp-select { min-inline-size: 12rem; max-inline-size: 22rem; padding: 4px 6px; font: inherit;
+  border: 1px solid var(--mud-palette-lines-inputs, var(--mud-palette-lines-default)); border-radius: 4px;
+  background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.df-cmp-select:focus-visible, .df-cmp-tab:focus-visible, .df-cmp-panel:focus-visible, .df-cmp-seg input:focus-visible,
+.df-cmp-chip:focus-visible, .df-cmp-area h3:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.df-cmp-note { margin: 0; }
+.df-cmp-tabs { display: flex; gap: 2px; border-block-end: 1px solid var(--mud-palette-lines-default); }
+.df-cmp-tab { all: unset; box-sizing: border-box; padding: 6px 14px; cursor: pointer; border-block-end: 2px solid transparent;
+  color: var(--mud-palette-text-secondary); font-weight: 600; }
+.df-cmp-tab.is-selected { color: var(--mud-palette-text-primary); border-block-end-color: var(--mud-palette-primary); }
+.df-cmp-panel { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.df-cmp-summary { margin: 0; }
+.df-cmp-counts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.df-cmp-counts .mn-chip { margin-inline-start: 0; color: var(--mud-palette-text-primary); text-decoration: none; }
+.df-cmp-n { color: var(--mud-palette-text-secondary); }
+.df-cmp-area h3 { margin: 0 0 4px; }
+.df-cmp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.df-cmp-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--mud-palette-lines-default); overflow-wrap: anywhere; }
+.df-cmp-item.is-added { border-inline-start-color: var(--mud-palette-success); }
+.df-cmp-item.is-removed { border-inline-start-color: var(--mud-palette-error); }
+.df-cmp-item.is-changed, .df-cmp-item.is-moved { border-inline-start-color: var(--mud-palette-warning); }
+.df-cmp-badge { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 0.75rem; line-height: 1.5;
+  border: 1px solid var(--mud-palette-lines-default); color: var(--mud-palette-text-primary); }
+.df-cmp-badge.is-added { border-color: var(--mud-palette-success); }
+.df-cmp-badge.is-removed { border-color: var(--mud-palette-error); }
+.df-cmp-aspect { font-weight: 600; }
+.df-cmp-values { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.df-cmp-ins { text-decoration: underline; text-decoration-thickness: 2px; color: var(--mud-palette-text-primary);
+  background: color-mix(in srgb, var(--mud-palette-success) 16%, transparent); }
+.df-cmp-del { text-decoration: line-through; color: var(--mud-palette-text-primary);
+  background: color-mix(in srgb, var(--mud-palette-error) 16%, transparent); }
+.df-cmp-raw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.df-cmp-seg { display: inline-flex; gap: 10px; }
+.df-cmp-seg label { display: inline-flex; align-items: center; gap: 4px; }
+.df-cmp-monaco { flex: 1; min-height: 240px; display: flex; flex-direction: column; }
+.df-cmp-monaco > .mud-tail-diff { flex: 1; min-height: 240px; }
+@media (max-width: 600px) { .df-cmp-select { min-inline-size: 0; inline-size: 100%; } .df-cmp-side { flex: 1 1 100%; } }

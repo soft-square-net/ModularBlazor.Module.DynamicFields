@@ -1,4 +1,5 @@
 @inherits DynamicFieldsPageBase
+@inject IModuleDialogs ModuleDialogs
 @using System.Text.Json
 @using System.Net.Http.Json
 @using soft.square.net.DynamicFields.Rendering
@@ -147,6 +148,11 @@
           @if (readOnly)
           {
             <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="RestoreRevision">@L["Copy into the draft"]</button>
+          }
+          @if (_detail is { LatestRevision: > 0 })
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CompareRevisionsAsync"
+                    title="@L["Opens a window with two revisions (or the draft) side by side: what changed, and the JSON"]">@L["Compare revisions"]</button>
           }
           @if (_detail is not null && !readOnly)
           {
@@ -403,6 +409,29 @@
     Open(DisplayEditor.From(key, title, trees), null);
     _newKey = "";
     _newOpen = false;
+  }
+
+  /// <summary>
+  /// Opens the compare-versions window (R4, non-modal) for this display: the revision shown against the draft (or, when
+  /// the draft is shown, the newest revision against the draft).
+  /// </summary>
+  private async Task CompareRevisionsAsync()
+  {
+    if (_detail is not { } detail) return;
+    var from = _revision > 0 ? _revision.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+    try
+    {
+      await ModuleDialogs.ShowAsync("Module.DynamicFields/compare-versions", new { field = FieldKey, display = detail.Key, from, unsaved = Dirty },
+        new DialogOptions
+        {
+          Title = L["Compare revisions: {0}", detail.Title.TryGetValue(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, out var title) ? title : detail.Key],
+          Window = new WindowOptions { Width = "1000px", Height = "80vh" }
+        });
+    }
+    catch (ModuleDialogException ex)
+    {
+      await MudTail.ToastAsync(L["The compare window could not open: {0}", ex.Message], "error");
+    }
   }
 
   private async Task OpenAsync(string key)

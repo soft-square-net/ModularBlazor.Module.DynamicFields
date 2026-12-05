@@ -862,6 +862,25 @@
     };
   }
 
+  /// <summary>
+  /// Opens the compare-versions window (R4, non-modal): the saved draft against the newest version when the draft has
+  /// changes, else the newest version against the one before. It reads only, so the builder stays usable beside it.
+  /// </summary>
+  private async Task CompareVersionsAsync()
+  {
+    if (_detail is not { } detail) return;
+    try
+    {
+      await ModuleDialogs.ShowAsync("Module.DynamicFields/compare-versions", new { field = detail.Key, unsaved = Dirty },
+        new DialogOptions { Title = L["Compare versions: {0}", detail.Draft.Title], Window = new WindowOptions { Width = "1000px", Height = "80vh" } });
+    }
+    catch (ModuleDialogException ex)
+    {
+      Error = L["The compare window could not open: {0}", ex.Message];
+      StateHasChanged();
+    }
+  }
+
   /// <summary>The Create / Save / Publish / Try buttons (in the header for an existing field, and on the Review step).</summary>
   private RenderFragment SaveButtons => __builder =>
   {
@@ -873,6 +892,8 @@
               disabled="@(Busy || (!Dirty && !detail.HasDraftChanges))">@(Dirty ? L["Save and publish"] : L["Publish version {0}", detail.LatestVersion + 1])</button>
       <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="TryEditorAsync"
               disabled="@(Busy || detail.LatestVersion == 0)" title="@L["Opens the edit-content dialog with the newest published version"]">@L["Try the editor"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CompareVersionsAsync"
+              disabled="@(detail.LatestVersion == 0)" title="@L["Opens a window with two versions (or the draft) side by side: what changed, and the JSON"]">@L["Compare versions"]</button>
       @if (detail.LatestVersion == 0)
       {
         <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>

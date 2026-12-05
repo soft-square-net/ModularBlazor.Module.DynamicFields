@@ -1,0 +1,394 @@
+@attribute [ClientDialog("Module.DynamicFields/compare-versions", Title = "Compare versions", Window = true, WindowWidth = "1000px", WindowHeight = "80vh")]
+@using System.Globalization
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inherits DynamicFieldsPageBase
+@implements IDisposable
+
+@*
+  Window "Module.DynamicFields/compare-versions" (R4): two versions of a field, or two revisions of one of its displays,
+  side by side, as a non-modal MudTail window. The field builder opens it ("Compare versions" in its header, "Compare
+  revisions" on the Displays tab); any module may.
+    parameters  { field: "post.news", display?: "card", from?, to?, tab?: "changes" | "raw", unsaved?: bool }
+                a side is a version (or revision) number, "draft" or "latest"
+    result      none: closed with its Close button or its ✕
+  "Changes" (the default tab) is the structured summary, by area: values added and removed, kinds, widgets and pickers,
+  x-index, validation, groups, order, style, child fields and form modes; for a display, its title and fits, device
+  views and nodes. "Raw" is Monaco's diff of the JSON (the node schema or the definition), side by side or inline. It
+  reads only: nothing is restored from here.
+*@
+
+<div class="mud-dialog-content df-cmp" dir="@(Rtl ? "rtl" : "ltr")">
+  @if (_model is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="status">@(Error ?? L["Reading the versions…"])</p>
+  }
+  else
+  {
+    @if (_unsaved)
+    {
+      <p class="mud-typography mud-typography-body2 df-cmp-note" role="note">@L["The builder has unsaved changes: the draft here is the saved one. Save the draft to compare your changes."]</p>
+    }
+    <form class="df-cmp-sides" @onsubmit="CompareAsync" @onsubmit:preventDefault>
+      <div class="df-cmp-side">
+        <label class="mud-input-label" for="df-cmp-from">@L["Older"]</label>
+        <select id="df-cmp-from" class="df-cmp-select" @bind="_model.From">@Options()</select>
+      </div>
+      <div class="df-cmp-side">
+        <label class="mud-input-label" for="df-cmp-to">@L["Newer"]</label>
+        <select id="df-cmp-to" class="df-cmp-select" @bind="_model.To">@Options()</select>
+      </div>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="Swap"
+              title="@L["Swap the two sides"]">@L["Swap"]</button>
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@Busy">@L["Compare"]</button>
+    </form>
+
+    <div class="df-cmp-tabs" role="tablist" aria-label="@L["How to show the changes"]">
+      @foreach (var tab in Tabs)
+      {
+        var selected = _tab == tab;
+        <button type="button" role="tab" id="df-cmp-tab-@tab" class="df-cmp-tab @(selected ? "is-selected" : "")"
+                aria-selected="@(selected ? "true" : "false")" aria-controls="df-cmp-panel" tabindex="@(selected ? 0 : -1)"
+                @ref="_tabRefs[tab]" @onclick="() => SelectTab(tab)" @onkeydown="e => TabKeyAsync(e, tab)">
+          @(tab == "raw" ? L["Raw"] : L["Changes"])
+        </button>
+      }
+    </div>
+
+    <div class="df-cmp-panel" role="tabpanel" id="df-cmp-panel" aria-labelledby="df-cmp-tab-@_tab" tabindex="0">
+      @if (Error is { } error)
+      {
+        <p class="mud-typography mud-typography-body2 mn-error" role="alert">@error</p>
+      }
+      else if (_model.ComparedFrom is null)
+      {
+        <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["Comparing…"]</p>
+      }
+      else if (_tab == "changes")
+      {
+        @ChangesView()
+      }
+      else
+      {
+        @RawView()
+      }
+    </div>
+    <div class="mn-sr-only" role="status" aria-live="polite">@_status</div>
+  }
+</div>
+
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => Dialog.Close()">@L["Close"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  /// <summary>The caller's parameters (web JSON).</summary>
+  private sealed record Parameters(string? Field, string? Display, string? From, string? To, string? Tab, bool? Unsaved);
+
+  private static readonly string[] Tabs = ["changes", "raw"];
+
+  private readonly Dictionary<string, ElementReference> _tabRefs = [];
+  private VersionCompare? _model;
+  private string _tab = "changes";
+  private bool _unsaved;
+  private bool _inline;
+  private bool _schema = true;
+  private int _rawChanges;
+  private string? _status;
+  private MudTailDiffEditor? _editor;
+  private readonly CancellationTokenSource _cts = new();
+
+  private static bool Rtl => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    if (parameters?.Field is not { Length: > 0 } field)
+    {
+      Error = L["Nothing to compare: open the window with a field key (field)."];
+      StateHasChanged();
+      return;
+    }
+    _unsaved = parameters.Unsaved == true;
+    if (parameters.Tab == "raw") _tab = "raw";
+    var model = new VersionCompare(field, string.IsNullOrWhiteSpace(parameters.Display) ? null : parameters.Display);
+    if (model.IsDisplay) _schema = false;
+    if (!await RunAsync(() => model.LoadAsync(Api, parameters.From, parameters.To, _cts.Token), toast: false)) return;
+    _model = model;
+    await CompareAsync();
+  }
+
+  private async Task CompareAsync()
+  {
+    if (_model is null) return;
+    var model = _model;
+    if (await RunAsync(() => model.CompareAsync(Api, _cts.Token), toast: false))
+      _status = Summary();
+  }
+
+  private void Swap()
+  {
+    if (_model is null) return;
+    (_model.From, _model.To) = (_model.To, _model.From);
+  }
+
+  private void SelectTab(string tab) => _tab = tab;
+
+  /// <summary>Arrow keys move between the tabs (mirrored right to left), Home and End go to the first and last.</summary>
+  private async Task TabKeyAsync(KeyboardEventArgs e, string current)
+  {
+    var index = Array.IndexOf(Tabs, current);
+    var forward = Rtl ? "ArrowLeft" : "ArrowRight";
+    var back = Rtl ? "ArrowRight" : "ArrowLeft";
+    var next = e.Key switch
+    {
+      _ when e.Key == forward => (index + 1) % Tabs.Length,
+      _ when e.Key == back => (index - 1 + Tabs.Length) % Tabs.Length,
+      "Home" => 0,
+      "End" => Tabs.Length - 1,
+      _ => -1
+    };
+    if (next < 0) return;
+    SelectTab(Tabs[next]);
+    StateHasChanged();
+    await _tabRefs[Tabs[next]].FocusAsync();
+  }
+
+  private async Task NextAsync() { if (_editor is not null) await _editor.NextAsync(); }
+
+  private async Task PreviousAsync() { if (_editor is not null) await _editor.PreviousAsync(); }
+
+  public void Dispose()
+  {
+    _cts.Cancel();
+    _cts.Dispose();
+  }
+
+  // ---- words ----
+
+  private string SideName(string? value)
+  {
+    var choice = _model?.Choice(value);
+    if (choice is null) return value ?? "";
+    var name = _model!.IsDisplay ? L["Revision {0}", choice.Number].Value : L["Version {0}", choice.Number].Value;
+    return choice.IsDraft ? L["Draft"].Value : name;
+  }
+
+  private string ChoiceText(CompareChoice c)
+  {
+    if (c.IsDraft) return _model!.IsDisplay ? L["Draft"] : L["Draft (would publish as version {0})", c.Number];
+    var name = _model!.IsDisplay ? L["Revision {0}", c.Number] : L["Version {0}", c.Number];
+    return c.At is { } at ? $"{name} · {at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)}{(c.By is { Length: > 0 } by ? $" · {by}" : "")}" : name;
+  }
+
+  private string Summary()
+  {
+    if (_model is null) return "";
+    var title = L["{0} → {1}", SideName(_model.ComparedFrom), SideName(_model.ComparedTo)];
+    if (_model.Changes.Count == 0) return $"{title}: {L["No differences."]}";
+    return $"{title}: {L["{0} changes: {1} added, {2} removed, {3} changed, {4} moved.", _model.Changes.Count,
+      Count(ChangeOp.Added), Count(ChangeOp.Removed), Count(ChangeOp.Changed), Count(ChangeOp.Moved)]}";
+  }
+
+  private int Count(ChangeOp op) => _model?.Changes.Count(c => c.Op == op) ?? 0;
+
+  private string AreaName(ChangeArea area) => area switch
+  {
+    ChangeArea.Basics => L["Basics"],
+    ChangeArea.Value => L["Values"],
+    ChangeArea.Kind => L["Kinds"],
+    ChangeArea.Widget => L["Widgets and pickers"],
+    ChangeArea.Index => L["Search index (x-index)"],
+    ChangeArea.Validation => L["Validation"],
+    ChangeArea.Group => L["Groups"],
+    ChangeArea.Order => L["Order"],
+    ChangeArea.Style => L["Style"],
+    ChangeArea.Child => L["Child fields"],
+    ChangeArea.FormMode => L["Form modes"],
+    ChangeArea.View => L["Device views"],
+    ChangeArea.Node => L["Nodes"],
+    _ => area.ToString()
+  };
+
+  private string OpName(ChangeOp op) => op switch
+  {
+    ChangeOp.Added => L["added"],
+    ChangeOp.Removed => L["removed"],
+    ChangeOp.Moved => L["moved"],
+    _ => L["changed"]
+  };
+
+  private string? AspectName(string? aspect) => aspect switch
+  {
+    null => null,
+    "label" => L["Label"],
+    "kind" => L["Kind"],
+    "widget" => L["Widget"],
+    "picker" => L["Picker"],
+    "index" => L["Search index (x-index)"],
+    "required" => L["Required"],
+    "multiple" => L["Multiple"],
+    "minLength" => L["Shortest length"],
+    "maxLength" => L["Longest length"],
+    "minimum" => L["Smallest value"],
+    "maximum" => L["Largest value"],
+    "options" => L["Options"],
+    "accept" => L["Accepted files"],
+    "lookup" => L["Lookup"],
+    "group" => L["Group"],
+    "helpText" => L["Help"],
+    "schemaProperty" => L["Schema.org property"],
+    "translatable" => L["Translatable"],
+    "unitId" => L["Unit"],
+    "position" => L["Place"],
+    "parent" => L["Parent node"],
+    "values" => L["Values"],
+    "value" => L["Value"],
+    "default" => L["Default"],
+    "responsive" => L["Per screen size"],
+    "type" => L["Type"],
+    "version" => L["Pinned version"],
+    "min" => L["Fewest"],
+    "max" => L["Most"],
+    "title" => L["Title"],
+    "description" => L["Description"],
+    "schemaType" => L["Schema.org type"],
+    "canBeRoot" => L["Can be a post"],
+    "urlPrefix" => L["URL prefix"],
+    "editorDialog" => L["Editor dialog"],
+    "dialect" => L["Dialect"],
+    "defaultFormMode" => L["Default form mode"],
+    "style" => L["Shows the style"],
+    "groups" => L["Groups"],
+    "fits" => L["Fits field versions"],
+    "tokens" => L["Style tokens"],
+    "if" => L["Condition"],
+    "property" => L["Value shown"],
+    "as" => L["Shown as"],
+    "text" => L["Text"],
+    _ => aspect
+  };
+
+  private string ViewName(string? view) => view switch
+  {
+    "default" => L["Default"],
+    "mobile" => L["Mobile"],
+    "tablet" => L["Tablet"],
+    "desktop" => L["Desktop"],
+    "amp" => "AMP",
+    _ => view ?? ""
+  };
+
+  private string RawLabel(bool before) => SideName(before ? _model?.ComparedFrom : _model?.ComparedTo);
+
+  // ---- fragments ----
+
+  private RenderFragment Options() => __builder =>
+  {
+    @foreach (var c in _model!.Choices)
+    {
+      <option value="@c.Value">@ChoiceText(c)</option>
+    }
+  };
+
+  private RenderFragment ChangesView() => __builder =>
+  {
+    var model = _model!;
+    <p class="mud-typography mud-typography-body1 df-cmp-summary">@Summary()</p>
+    @if (model.Groups.Count > 0)
+    {
+      <ul class="df-cmp-counts" aria-label="@L["Changes by area"]">
+        @foreach (var g in model.Groups)
+        {
+          <li><a href="#df-cmp-area-@g.Area" class="mn-chip df-cmp-chip" @onclick:preventDefault @onclick="() => FocusArea(g.Area)">@AreaName(g.Area) <span class="df-cmp-n">@g.Changes.Count</span></a></li>
+        }
+      </ul>
+      @foreach (var g in model.Groups)
+      {
+        <section class="df-cmp-area" aria-labelledby="df-cmp-area-@g.Area">
+          <h3 id="df-cmp-area-@g.Area" class="mud-typography mud-typography-subtitle1" tabindex="-1" @ref="_areaRefs[g.Area]">
+            @AreaName(g.Area) <span class="df-cmp-n">(@g.Changes.Count)</span>
+          </h3>
+          <ul class="df-cmp-list">
+            @foreach (var c in g.Changes)
+            {
+              <li class="df-cmp-item is-@c.Op.ToString().ToLowerInvariant()">
+                <span class="df-cmp-badge is-@c.Op.ToString().ToLowerInvariant()">@OpName(c.Op)</span>
+                @if (VersionCompare.ViewOf(c) is { } view && c.Area == ChangeArea.Node)
+                {
+                  <span class="mn-muted">@ViewName(view) ·</span>
+                }
+                @if (c.Subject is { Length: > 0 } subject)
+                {
+                  <bdi dir="ltr"><code>@(c.Area == ChangeArea.View ? ViewName(subject) : subject)</code></bdi>
+                }
+                @if (AspectName(c.Aspect) is { } aspect)
+                {
+                  <span class="df-cmp-aspect">@aspect</span>
+                }
+                @if (c.Op == ChangeOp.Changed || (c.Op == ChangeOp.Moved && c.From is not null))
+                {
+                  <span class="df-cmp-values">
+                    <del class="df-cmp-del"><span class="mn-sr-only">@L["before:"] </span><bdi dir="auto">@VersionCompare.Short(c.From)</bdi></del>
+                    <span aria-hidden="true">@(Rtl ? "←" : "→")</span>
+                    <ins class="df-cmp-ins"><span class="mn-sr-only">@L["after:"] </span><bdi dir="auto">@VersionCompare.Short(c.To)</bdi></ins>
+                  </span>
+                }
+                else if (c.Op == ChangeOp.Added && c.To is not null)
+                {
+                  <bdi dir="auto" class="df-cmp-what">@VersionCompare.Short(c.To)</bdi>
+                }
+                else if (c.Op == ChangeOp.Removed && c.From is not null)
+                {
+                  <bdi dir="auto" class="df-cmp-what">@VersionCompare.Short(c.From)</bdi>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  };
+
+  private readonly Dictionary<ChangeArea, ElementReference> _areaRefs = [];
+
+  private async Task FocusArea(ChangeArea area)
+  {
+    if (_areaRefs.TryGetValue(area, out var heading)) await heading.FocusAsync();
+  }
+
+  private RenderFragment RawView() => __builder =>
+  {
+    var model = _model!;
+    var before = _schema ? model.FromSchema : model.FromDefinition;
+    var after = _schema ? model.ToSchema : model.ToDefinition;
+    var subject = _schema ? L["Node schema"] : L["Definition"];
+    <div class="df-cmp-raw-bar">
+      @if (!model.IsDisplay)
+      {
+        <div role="radiogroup" aria-label="@L["Which JSON"]" class="df-cmp-seg">
+          <label><input type="radio" name="df-cmp-subject" checked="@_schema" @onchange="() => _schema = true" /> @L["Node schema"]</label>
+          <label><input type="radio" name="df-cmp-subject" checked="@(!_schema)" @onchange="() => _schema = false" /> @L["Definition"]</label>
+        </div>
+      }
+      <div role="radiogroup" aria-label="@L["Layout of the diff"]" class="df-cmp-seg">
+        <label><input type="radio" name="df-cmp-inline" checked="@(!_inline)" @onchange="() => _inline = false" /> @L["Side by side"]</label>
+        <label><input type="radio" name="df-cmp-inline" checked="@_inline" @onchange="() => _inline = true" /> @L["Inline"]</label>
+      </div>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="PreviousAsync">@L["Previous change"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="NextAsync">@L["Next change"]</button>
+    </div>
+    <p class="mud-typography mud-typography-body2 mn-muted df-cmp-note">@(_schema
+      ? L["The schema content made with each side is checked against (the DynamicFields dialect). JSON reads left to right in both languages; Alt+F1 in the editor lists its keyboard commands."]
+      : L["Each side as it is stored. JSON reads left to right in both languages; Alt+F1 in the editor lists its keyboard commands."])</p>
+    <div class="df-cmp-monaco" dir="ltr">
+      <MudTailDiffEditor @ref="_editor" Original="@before" Modified="@after" Language="json" Inline="@_inline" Height="100%"
+                         OriginalLabel="@RawLabel(true)" ModifiedLabel="@RawLabel(false)"
+                         AriaLabel="@L["{0}: {1} against {2}", subject, RawLabel(true), RawLabel(false)]"
+                         OnDiff="n => _rawChanges = n" />
+    </div>
+    <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["{0} differences in the JSON", _rawChanges]</p>
+  };
+}
