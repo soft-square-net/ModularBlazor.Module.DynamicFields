@@ -140,13 +140,18 @@ public sealed record PropertyGroup(string Key, string Label, string? Description
 /// One style value of a field: a choice from <see cref="Values"/> (theme tokens such as "wide", "md", "start"), never
 /// free CSS. A <see cref="Responsive"/> one may also be given per breakpoint:
 /// <c>{ "base": "full", "md": "half" }</c>.
+/// <see cref="Type"/> says what kind of choice it is: a <see cref="StyleType.Token"/> lists its own values; a color, font,
+/// scale or count offers its type's set (<see cref="StyleVocabulary.ValuesOf"/>), all of it when <see cref="Values"/> is
+/// left empty or the part listed; once checked (<see cref="FieldRules"/>), <see cref="Values"/> always holds what may be
+/// chosen, so content is checked the same way for every type.
 /// </summary>
 public sealed record StyleProperty(
     string Key,
     string Label,
     IReadOnlyList<string> Values,
     bool Responsive = false,
-    string? Default = null);
+    string? Default = null,
+    StyleType Type = StyleType.Token);
 
 /// <summary>
 /// A field the parent may contain as a child node, and how many of it (<see cref="Max"/> null: no limit). A field may

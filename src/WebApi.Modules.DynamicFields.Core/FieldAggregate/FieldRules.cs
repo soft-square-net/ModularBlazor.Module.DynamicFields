@@ -478,15 +478,43 @@ public static partial class FieldRules
         if (key.Length is 0 or > KeyMaxLength || !CamelCase().IsMatch(key))
             throw new DomainException($"A style key is camelCase (e.g. width), at most {KeyMaxLength} characters: '{s.Key}'.");
         var label = Text(s.Label, $"Style '{key}' needs a label", LabelMaxLength, required: true)!;
+        if (!Enum.IsDefined(s.Type)) throw new DomainException($"Style '{key}': the type is token, color, font, scale or count.");
         var values = (s.Values ?? []).Select(v => v?.Trim() ?? "").ToList();
+        var type = UpgradedType(key, s.Type, values);
+        if (StyleVocabulary.ValuesOf(type) is { } set)
+        {
+            // A typed property offers its type's set, or a part of it: theme tokens only, never a
+            // raw color or a free font name.
+            if (values.Count == 0) values = [.. set];
+            var foreign = values.Where(v => !set.Contains(v, StringComparer.Ordinal)).ToList();
+            if (foreign.Count > 0)
+                throw new DomainException($"Style '{key}' is a {type.ToString().ToLowerInvariant()}: its values are some of "
+                    + $"{string.Join(", ", set)}; not {string.Join(", ", foreign)}.");
+        }
         if (values.Count is 0 or > MaxOptions || values.Any(v => v.Length is 0 or > OptionMaxLength || !Token().IsMatch(v)))
             throw new DomainException($"Style '{key}' needs 1 to {MaxOptions} values, each a token (letters, digits, '%', '.', '_', '-').");
         Unique(values, $"value of style '{key}'");
         var fallback = string.IsNullOrWhiteSpace(s.Default) ? null : s.Default.Trim();
         if (fallback is not null && !values.Contains(fallback))
             throw new DomainException($"Style '{key}': the default '{fallback}' is not one of its values.");
-        return s with { Key = key, Label = label, Values = values, Default = fallback };
+        return s with { Key = key, Label = label, Values = values, Default = fallback, Type = type };
     }
+
+    /// <summary>
+    /// The migration of style properties made before types (P2): a token property whose key is a typed token of the
+    /// vocabulary (<c>columns</c>, <c>rows</c>, <c>foreground</c>, <c>background</c>, <c>font</c>, <c>fontSize</c>) and
+    /// whose values all belong to that type becomes that type, keeping its values. Others stay tokens. A draft is
+    /// upgraded when it is next saved; published versions never change.
+    /// </summary>
+    public static StyleType UpgradedType(string key, StyleType type, IReadOnlyList<string> values) =>
+        type == StyleType.Token && StyleVocabulary.TypeOf(key) is var typed and not StyleType.Token
+            && values.Count > 0 && StyleVocabulary.ValuesOf(typed) is { } set && values.All(v => set.Contains(v, StringComparer.Ordinal))
+            ? typed
+            : type;
+
+    /// <summary>A style property as it would be saved now (<see cref="UpgradedType"/>), for editors showing an old draft.</summary>
+    public static StyleProperty Upgrade(StyleProperty s) =>
+        s with { Type = UpgradedType(s.Key, s.Type, s.Values ?? []) };
 
     /// <summary>
     /// A child rule. A field may name itself (a section in a section); content nests at most

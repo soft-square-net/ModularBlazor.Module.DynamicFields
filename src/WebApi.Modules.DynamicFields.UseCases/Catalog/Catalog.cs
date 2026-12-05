@@ -18,11 +18,22 @@ public sealed record SchemaTypeDto(
     IReadOnlyList<string> Suggested,
     IReadOnlyList<string>? ContentAccept);
 
-/// <summary>What the field builder works from: the schema.org types and properties, and the common style choices.</summary>
+/// <summary>
+/// A style type and the theme tokens it offers (<see cref="StyleVocabulary.ValuesOf"/>), with the picker capability an
+/// editor looks for first (<c>picker:color</c>, <c>picker:font</c>; null: a select). The one list editors, the builder and
+/// the Content Designer's Studio read, so they never keep their own copy.
+/// </summary>
+public sealed record StyleTypeDto(StyleType Type, IReadOnlyList<string> Values, string? Picker);
+
+/// <summary>
+/// What the field builder works from: the schema.org types and properties, the common style choices, and the typed
+/// style sets.
+/// </summary>
 public sealed record SchemaOrgCatalogDto(
     IReadOnlyList<SchemaTypeDto> Types,
     IReadOnlyList<SchemaOrgProperty> Properties,
-    IReadOnlyList<StyleProperty> StylePresets);
+    IReadOnlyList<StyleProperty> StylePresets,
+    IReadOnlyList<StyleTypeDto> StyleTypes);
 
 /// <summary>The curated schema.org catalog and the style presets the builder offers.</summary>
 public sealed record GetSchemaOrgCatalogQuery : IQuery<Result<SchemaOrgCatalogDto>>;
@@ -34,7 +45,9 @@ public sealed class GetSchemaOrgCatalogHandler : IQueryHandler<GetSchemaOrgCatal
             [.. SchemaOrgCatalog.PropertiesOf(t.Name).Select(p => p.Name)], SchemaOrgCatalog.SuggestedFor(t.Name),
             SchemaOrgCatalog.ContentAcceptOf(t.Name)))],
         [.. SchemaOrgCatalog.Properties.Values.OrderBy(p => p.Name, StringComparer.Ordinal)],
-        StylePresets.All);
+        StylePresets.All,
+        [.. Enum.GetValues<StyleType>().Where(t => t != StyleType.Token)
+            .Select(t => new StyleTypeDto(t, StyleVocabulary.ValuesOf(t)!, StyleVocabulary.PickerOf(t)))]);
 
     public ValueTask<Result<SchemaOrgCatalogDto>> Handle(GetSchemaOrgCatalogQuery query, CancellationToken ct) =>
         ValueTask.FromResult(Result<SchemaOrgCatalogDto>.Success(Catalog));

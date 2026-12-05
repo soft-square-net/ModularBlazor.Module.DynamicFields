@@ -37,7 +37,14 @@ public class EngineParityTests
             new("items", "Items", PropertyKind.Lookup, Multiple: true, Lookup: new LookupBinding("inventory.items", MaxSelections: 2)),
             new("place", "Place", PropertyKind.Lookup, Lookup: new LookupBinding("geo.places", Recursive: true, MaxDepth: 3))
         ],
-        Style = [new StyleProperty("width", "Width", ["full", "half"], Responsive: true)]
+        Style =
+        [
+            new StyleProperty("width", "Width", ["full", "half"], Responsive: true),
+            new StyleProperty("foreground", "Text color", [], Type: StyleType.Color),
+            new StyleProperty("fontSize", "Font size", ["sm", "md", "4xl"], Responsive: true, Type: StyleType.Scale),
+            new StyleProperty("font", "Font", [], Type: StyleType.Font),
+            new StyleProperty("rows", "Rows", [], Type: StyleType.Count)
+        ]
     }, new Dictionary<string, int>());
 
     private const string GoodMixed = """{ "title": "Fine", "kind": "a", "tags": ["t1"] }""";
@@ -80,6 +87,13 @@ public class EngineParityTests
     [InlineData("""{ "width": 3 }""")]
     [InlineData("""{ "width": null }""")]
     [InlineData("""[]""")]
+    // Typed styles (P2): theme tokens of their type only, never a raw color or a free font name.
+    [InlineData("""{ "foreground": "brand-2", "fontSize": "4xl", "font": "serif", "rows": "12" }""")]
+    [InlineData("""{ "foreground": "#ff0000" }""")]
+    [InlineData("""{ "foreground": "red", "font": "Comic Sans" }""")]
+    [InlineData("""{ "fontSize": { "base": "sm", "lg": "4xl" } }""")]
+    [InlineData("""{ "fontSize": { "base": "xl" }, "rows": "13" }""")]
+    [InlineData("""{ "foreground": { "base": "primary" } }""")]
     public void StyleAgrees(string style) => Values(GoodMixed, style);
 
     [Fact]

@@ -2580,7 +2580,8 @@
         "required": [
           "types",
           "properties",
-          "stylePresets"
+          "stylePresets",
+          "styleTypes"
         ],
         "type": "object",
         "properties": {
@@ -2600,6 +2601,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StyleProperty"
+            }
+          },
+          "styleTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StyleTypeDto"
             }
           }
         }
@@ -2846,6 +2853,9 @@
               "null",
               "string"
             ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/StyleType"
           }
         }
       },
@@ -3070,6 +3080,40 @@
           "sort": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "StyleType": {
+        "enum": [
+          "Token",
+          "Color",
+          "Font",
+          "Scale",
+          "Count"
+        ],
+        "type": "string"
+      },
+      "StyleTypeDto": {
+        "required": [
+          "type",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/StyleType"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "picker": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }

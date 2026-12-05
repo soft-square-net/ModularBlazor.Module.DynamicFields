@@ -54,8 +54,13 @@ public static class NodeKindCatalog
         ["size"] = ["sm", "md", "lg", "xl"],
         ["level"] = ["h1", "h2", "h3", "h4", "h5", "h6"],
         ["aspect"] = ["auto", "1-1", "4-3", "3-2", "16-9", "21-9", "3-4", "9-16"],
-        ["columns"] = ["1", "2", "3", "4", "5", "6", "12"],
-        ["layout"] = ["standard", "wide", "full"]
+        ["columns"] = [.. StyleSets.Counts],
+        ["layout"] = ["standard", "wide", "full"],
+        ["foreground"] = [.. StyleSets.Colors],
+        ["background"] = [.. StyleSets.Colors],
+        ["font"] = [.. StyleSets.Fonts],
+        ["fontSize"] = [.. StyleSets.Scale],
+        ["rows"] = [.. StyleSets.Counts]
     };
 
     /// <summary>The token labels (i18n keys).</summary>
@@ -70,6 +75,11 @@ public static class NodeKindCatalog
         "aspect" => "Aspect ratio",
         "columns" => "Columns",
         "layout" => "Layout",
+        "foreground" => "Text color",
+        "background" => "Background",
+        "font" => "Font",
+        "fontSize" => "Font size",
+        "rows" => "Rows",
         _ => token
     };
 
@@ -79,9 +89,9 @@ public static class NodeKindCatalog
         "stack" or "row" => ["spacing", "align", "tone"],
         "grid" => ["columns", "spacing"],
         "media" => ["spacing", "align"],
-        "value" when shownAs == "heading" => ["size", "level", "align", "tone"],
+        "value" when shownAs == "heading" => ["size", "level", "align", "tone", "foreground"],
         "value" when shownAs is "image" or "video" => ["aspect", "width"],
-        "value" or "text" => ["size", "tone", "align"],
+        "value" or "text" => ["size", "tone", "align", "foreground"],
         _ => ["spacing", "tone"]
     };
 }

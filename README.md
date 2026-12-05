@@ -14,7 +14,9 @@ A field is one kind of content (a news post, a paragraph, an image, an album) as
 - for a field a post can be made of, optional **value groups** (`groups`: `main`, `seo`, ...): each value is in one
   (`group`; none: the first), so one group can be edited, reviewed and routed apart (the SEO section gets `seo`). Content
   still stores every value flat;
-- its **style** choices: theme tokens, optionally per breakpoint (`{ "base": "full", "md": "half" }`), never free CSS;
+- its **style** choices: theme tokens, optionally per breakpoint (`{ "base": "full", "md": "half" }`), never free CSS.
+  Each has a **type**: `Token` (its own list), `Color` (theme colors only, never hex), `Font`, `Scale` (xs..4xl) or
+  `Count` (1..12); see [docs/typed-style.md](docs/typed-style.md) ([العربية](docs/typed-style.ar.md));
 - the fields it may contain as **children**, with counts. Fields are reusable: an image can be a child of a post, an
   album and a reportage;
 - optionally the **editor dialog** of another client module that edits it (`Module.Media/edit-image`).
@@ -93,9 +95,10 @@ and recipes, books, ...), each with the properties search engines and AI read. E
 suggests the properties to start with. Image properties (`image`, `thumbnailUrl`) accept `image/*`, and a media type's
 `contentUrl` accepts its media (`ImageObject`: `image/*`, `VideoObject`: `video/*`, `AudioObject`: `audio/*`; a plain
 `MediaObject`: any file). The supported types of a field are exactly the catalog's. `StylePresets` holds
-common style choices (width, alignment, spacing, tone, text size, heading level, aspect ratio, columns, layout); width,
-alignment, spacing, tone, text size, aspect ratio and columns are responsive, so the designer's Mobile, Tablet and Desktop
-views can set them apart.
+common style choices: the typed base set (text color, background, font, font size, columns, rows) and width, alignment,
+spacing, tone, text size, heading level, aspect ratio and layout; most are responsive, so the designer's Mobile, Tablet
+and Desktop views can set them apart. The catalog's `styleTypes` lists each type's theme tokens and its picker capability
+(`picker:color`, `picker:font`): the one list editors and the Content Designer's Studio read.
 
 The **starter library** (`StarterFields`) is ready-made fields built on it, with the values search engines ask for
 marked required: the blocks `block.heading`, `block.text`, `block.paragraph`, `block.quote`, `block.image` (with
@@ -193,7 +196,8 @@ field in the **builder** (`/dynamicfields/build?key=block.image`; "New field" op
    group when the field has groups), to reorder or remove; below, the type's other schema.org properties to add with one
    click (filterable, suggested first), or a custom value. A post field can define its **value groups** here ("Add Story
    and SEO groups" in one click, which also moves the summary and keywords to SEO).
-3. **Style**: the presets to add with one click, or a custom style; tokens, default, responsive.
+3. **Style**: the presets to add with one click, or a custom style; its type (tokens, theme color, theme font, type
+   scale, count), the values offered (ticks over the type's set, with swatches for colors), default, responsive.
 4. **What it can contain**: the tenant's fields to allow as children, with minimum and maximum counts.
 
 Beside it, a live **preview** shows the edit form exactly as authors will see it (under its groups' headings), and the
@@ -250,7 +254,9 @@ suggestions": no chips, no error. A host may register its own `IConceptSuggestio
 It loads the field version (the newest when none is given) and builds one control per value: text, a textarea for rich
 text, number, checkbox, date, date and time, URL, a select (or checkboxes when multiple) for a choice, and a list with
 Add and remove for multiple values. Style values are selects of the field's tokens; a responsive one can be set per
-breakpoint. Save checks required values, then asks `POST /content/validate-node`, and shows each issue under its value.
+breakpoint. A theme color shows its swatch and a theme font an "Aa" sample, with a **Choose…** button opening the first
+`picker:color` / `picker:font` dialog of the user's catalog (the platform's `platform/pick-color` and
+`platform/pick-font`, or a module's), else `platform/pick-*` by id; the select always stays. Save checks required values, then asks `POST /content/validate-node`, and shows each issue under its value.
 Asset, Keyword and Term values are ids, with a Choose button when the user's catalog has a picker dialog for them;
 without one, the id is typed. The editor (`Pickers`) looks for a dialog by **capability** first: the first module dialog
 that provides `picker:asset`, `picker:keyword` or `picker:term` (`PickerCapabilities`), so any module can offer a

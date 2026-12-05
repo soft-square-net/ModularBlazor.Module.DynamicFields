@@ -204,7 +204,8 @@ public static class FieldSchemaCompiler
                 }
                 : Token();
             schema["title"] = s.Label;
-            schema["styleToken"] = s.Key;
+            schema["styleToken"] = StyleVocabulary.AttributeOf(s.Key);
+            if (s.Type != StyleType.Token) schema["styleType"] = s.Type.ToString().ToLowerInvariant();
             if (s.Default is not null) schema["default"] = s.Default;
             properties[s.Key] = schema;
         }

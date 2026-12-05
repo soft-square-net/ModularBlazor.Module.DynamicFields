@@ -67,6 +67,30 @@ public sealed class RendererTests
     }
 
     [Fact]
+    public void Typed_tokens_are_written_as_their_stylesheet_attributes()
+    {
+        var catalog = TestData.Catalog();
+        catalog.Add("post.news", 1, "full", Display("full", Tree("""
+            { "kind": "stack", "id": "p", "tokens": { "background": "surface", "rows": { "base": "2", "md": "3" } }, "children": [
+              { "kind": "value", "id": "a", "property": "author", "as": "text",
+                "tokens": { "foreground": "brand-1", "font": "serif", "fontSize": { "base": "sm", "lg": "4xl" }, "unknown": "x" } } ] }
+            """)));
+        var body = SeoFacts.Body(Page(TestData.News("en"), catalog).Html);
+
+        var stack = body.QuerySelector("[data-df-id='p']")!;
+        stack.GetAttribute("data-mb-bg").ShouldBe("surface");
+        stack.GetAttribute("data-mb-rows").ShouldBe("2");
+        stack.GetAttribute("data-mb-rows-md").ShouldBe("3");
+        var author = body.QuerySelector("[data-df-id='a']")!;
+        author.GetAttribute("data-mb-fg").ShouldBe("brand-1");
+        author.GetAttribute("data-mb-font").ShouldBe("serif");
+        author.GetAttribute("data-mb-font-size").ShouldBe("sm");
+        author.GetAttribute("data-mb-font-size-lg").ShouldBe("4xl");
+        author.GetAttribute("data-mb-foreground").ShouldBeNull();
+        author.GetAttribute("data-mb-unknown").ShouldBeNull();
+    }
+
+    [Fact]
     public void The_title_is_the_only_h1_even_when_hidden_repeated_or_left_out()
     {
         var catalog = TestData.Catalog();

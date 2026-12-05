@@ -67,7 +67,8 @@ templates and most of its hand-written block renderers.
 
 A tree is made of nodes. Every node has a `kind` and a stable `id` (unique in the display, kept across revisions, so
 ContentDesigner's overrides can name it), may carry `tokens` (the existing `StyleVocabulary`: width,
-alignment, spacing, tone, text size, heading level, aspect ratio, columns and layout, responsive where they are today)
+alignment, spacing, tone, text size, heading level, aspect ratio, columns and layout, and since P2 the typed tokens
+text color, background, font, font size and rows, see [typed-style.md](typed-style.md); responsive where they are today)
 and may carry an `if` condition.
 
 ### Layout nodes

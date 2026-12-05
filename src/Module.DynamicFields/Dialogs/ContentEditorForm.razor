@@ -203,15 +203,8 @@
       var id = $"df-{_uid}-style-{s.Key}";
       <div class="mud-input-control df-value" @key="style">
         <label class="mud-input-label" for="@id">@s.Label</label>
-        <div class="mud-input-wrapper mud-input-wrapper--select">
-          <select id="@id" class="mud-input-slot" @bind="style.Base">
-            <option value="">@(s.Default is { } d ? L["Default ({0})", d] : L["Default"])</option>
-            @foreach (var token in s.Values)
-            {
-              <option value="@token">@token</option>
-            }
-          </select>
-        </div>
+        <StyleChoice Id="@id" Type="style.Type" Values="s.Values" Label="@s.Label" @bind-Value="style.Base"
+                     EmptyText="@(s.Default is { } d ? L["Default ({0})", d] : L["Default"])" />
         @if (style.Responsive)
         {
           <label class="mn-check"><input type="checkbox" @bind="style.ByBreakpoint" /> @L["Different on wider screens"]</label>
@@ -220,17 +213,13 @@
             <div class="df-breakpoints">
               @foreach (var point in ContentEditorState.StyleState.Breakpoints)
               {
-                <label class="df-breakpoint">
-                  <span>@point</span>
-                  <select class="mud-input-slot" value="@style.PerBreakpoint.GetValueOrDefault(point, "")"
-                          @onchange="e => style.PerBreakpoint[point] = e.Value?.ToString() ?? string.Empty">
-                    <option value="">@L["as smaller"]</option>
-                    @foreach (var token in s.Values)
-                    {
-                      <option value="@token">@token</option>
-                    }
-                  </select>
-                </label>
+                <div class="df-breakpoint">
+                  <span aria-hidden="true">@point</span>
+                  <StyleChoice Compact="true" Type="style.Type" Values="s.Values" Label="@($"{s.Label} ({point})")"
+                               AriaLabel="@($"{s.Label} ({point})")" EmptyText="@L["as smaller"]"
+                               Value="@style.PerBreakpoint.GetValueOrDefault(point, "")"
+                               ValueChanged="v => style.PerBreakpoint[point] = v" />
+                </div>
               }
             </div>
           }

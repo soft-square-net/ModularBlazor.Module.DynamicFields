@@ -373,8 +373,16 @@ public static class StylePresets
     /// <summary>Without h1: a page has one, its headline, so a heading block starts at h2.</summary>
     public static StyleProperty Level { get; } = new("level", "Heading level", ["h2", "h3", "h4", "h5", "h6"], Default: "h2");
     public static StyleProperty Aspect { get; } = new("aspect", "Aspect ratio", ["auto", "1-1", "4-3", "3-2", "16-9", "21-9", "3-4", "9-16"], Responsive: true, Default: "auto");
-    public static StyleProperty Columns { get; } = new("columns", "Columns", ["1", "2", "3", "4", "5", "6", "12"], Responsive: true, Default: "3");
+    public static StyleProperty Columns { get; } = new("columns", "Columns", StyleVocabulary.Counts, Responsive: true, Default: "3", Type: StyleType.Count);
     public static StyleProperty Layout { get; } = new("layout", "Layout", ["standard", "wide", "full"], Default: "standard");
 
-    public static IReadOnlyList<StyleProperty> All { get; } = [Width, Align, Spacing, Tone, Size, Level, Aspect, Columns, Layout];
+    // The typed base set (agreed 2026-11-28): colors as theme tokens only, the theme's fonts, the type scale, rows.
+    public static StyleProperty Foreground { get; } = new("foreground", "Text color", StyleVocabulary.Colors, Type: StyleType.Color);
+    public static StyleProperty Background { get; } = new("background", "Background", StyleVocabulary.Colors, Type: StyleType.Color);
+    public static StyleProperty Font { get; } = new("font", "Font", StyleVocabulary.Fonts, Default: "body", Type: StyleType.Font);
+    public static StyleProperty FontSize { get; } = new("fontSize", "Font size", StyleVocabulary.Scale, Responsive: true, Default: "md", Type: StyleType.Scale);
+    public static StyleProperty Rows { get; } = new("rows", "Rows", StyleVocabulary.Counts, Responsive: true, Type: StyleType.Count);
+
+    public static IReadOnlyList<StyleProperty> All { get; } =
+        [Foreground, Background, Align, Font, FontSize, Columns, Rows, Width, Spacing, Tone, Size, Level, Aspect, Layout];
 }
