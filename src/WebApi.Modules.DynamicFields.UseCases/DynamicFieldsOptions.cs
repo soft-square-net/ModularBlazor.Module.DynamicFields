@@ -35,6 +35,14 @@ public sealed class DynamicFieldsOptions
     /// the instance that did it; this bounds how long another instance serves the old ones. 0 keeps none.
     /// </summary>
     public int DisplayCacheSeconds { get; set; } = 300;
+
+    /// <summary>
+    /// The gateway's internal address, where this module asks Module.Seo for the tenant's AMP setting
+    /// (<c>{ApiBaseUrl}/api/seo/site/settings.json</c>): with AMP off, a display's AMP tree blocks neither saving nor
+    /// publishing. Always over HTTP: modules never call each other in process. Empty: Module.Seo is not asked, and every
+    /// tree is checked.
+    /// </summary>
+    public string ApiBaseUrl { get; set; } = "http://localhost:5080";
 }
 
 /// <summary>The engines that check content (<see cref="DynamicFieldsOptions.ValidationEngine"/>).</summary>
