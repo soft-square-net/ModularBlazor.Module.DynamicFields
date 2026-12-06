@@ -210,8 +210,16 @@
           }
           <div class="df-item">
             <div class="mud-input-wrapper mud-input-wrapper--dense">
-              <input id="@(index == 0 ? id : null)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" aria-label="@(index == 0 ? null : $"{p.Label} {index + 1}")" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
-                     value="@value.Items[index]" @onchange="e => value.Items[index] = e.Value?.ToString() ?? string.Empty" placeholder="@Placeholder(p.Kind)" />
+              @if (p.Kind == PropertyKind.Asset)
+              {
+                <input id="@(index == 0 ? id : null)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" aria-label="@(index == 0 ? null : $"{p.Label} {index + 1}")" class="mud-input-slot" type="@InputType(p.Kind)" maxlength="@p.MaxLength"
+                       @bind="value.Items[index]" placeholder="@Placeholder(p.Kind)" />
+              }
+              else
+              {
+                <input id="@(index == 0 ? id : null)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" aria-label="@(index == 0 ? null : $"{p.Label} {index + 1}")" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
+                       @bind="value.Items[index]" @bind:event="oninput" placeholder="@Placeholder(p.Kind)" />
+              }
             </div>
             <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove"]" @onclick="() => value.Items.RemoveAt(index)">✕</button>
           </div>
@@ -259,7 +267,7 @@
       else if (p.Kind == PropertyKind.RichText)
       {
         <div class="mud-input-wrapper">
-          <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text"
+          <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text" @bind:event="oninput"
                     placeholder="@State.Inherited(value)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)"></textarea>
         </div>
       }
@@ -276,9 +284,20 @@
       {
         <div class="df-item">
           <div class="mud-input-wrapper">
-            <input id="@id" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
-                   min="@p.Minimum" max="@p.Maximum" @bind="value.Text" placeholder="@(State.Inherited(value) ?? Placeholder(p.Kind))"
-                   aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)" />
+            @* Typed values follow each keystroke, so a host can check them as they are typed (E4). A file's id is taken
+               when it is committed: Media is asked about it (MD2), which a half-typed id must not do. *@
+            @if (p.Kind == PropertyKind.Asset)
+            {
+              <input id="@id" class="mud-input-slot" type="@InputType(p.Kind)" maxlength="@p.MaxLength"
+                     @bind="value.Text" placeholder="@(State.Inherited(value) ?? Placeholder(p.Kind))"
+                     aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)" />
+            }
+            else
+            {
+              <input id="@id" class="mud-input-slot" type="@InputType(p.Kind)" step="@Step(p.Kind)" maxlength="@p.MaxLength"
+                     min="@p.Minimum" max="@p.Maximum" @bind="value.Text" @bind:event="oninput" placeholder="@(State.Inherited(value) ?? Placeholder(p.Kind))"
+                     aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)" />
+            }
           </div>
           @if (widget != "id" && PickerFor(p) is { } picker)
           {
@@ -607,6 +626,7 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
+    Rendered?.Invoke();
     if (!await FocusIssuesAsync()) await FocusAskedAsync();
     await LoadMediaTextsAsync();
   }
@@ -629,6 +649,13 @@
   /// The edit dialog does; the builder's preview, which checks while the author types, says it in its own note.
   /// </summary>
   [Parameter] public bool ShowSummary { get; set; } = true;
+
+  /// <summary>
+  /// Called after every render of the form, so a host can see that <see cref="State"/> changed: a field's change event
+  /// does not bubble in Blazor, and the form's own handlers re-render only the form. A plain delegate on purpose (an
+  /// EventCallback would re-render the host, and with it the form, without end): the host re-renders only on a change.
+  /// </summary>
+  [Parameter] public Action? Rendered { get; set; }
 
   /// <summary>
   /// Move the focus to the first value with an issue (in the form's order; else to the list below the form) each time
