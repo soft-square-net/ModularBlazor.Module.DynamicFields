@@ -149,7 +149,16 @@
         <SuggestedConceptChips Items="chips" Busy="_chipsBusy" CanCreate="CanCreateConcept" Note="@(_chipNoteKey == p.Key ? _chipNote : null)"
                                Add="s => AddSuggested(value, s)" Dismiss="s => DismissSuggestedAsync(value, s)" Create="s => CreateSuggestedAsync(value, s)" />
       }
-      @if (value.IsChoice && widget == "buttons")
+      @if (p.Kind == PropertyKind.RichText && RichTextReadOnly)
+      {
+        @* The caller may not change rich text: read, select and copy it, no more. *@
+        <div class="mud-input-wrapper">
+          <textarea id="@id" class="mud-input-slot mn-body" rows="6" readonly aria-readonly="true" aria-describedby="@($"{id}-locked")"
+                    value="@(value.Multiple ? string.Join("\n", value.Items) : value.Text)"></textarea>
+        </div>
+        <div id="@($"{id}-locked")" class="mud-input-helper-text df-readonly-rich">@(RichTextReason ?? L["You can read these values, not change them."])</div>
+      }
+      else if (value.IsChoice && widget == "buttons")
       {
         <div class="df-choice-buttons" id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" role="group" aria-label="@p.Label">
           @foreach (var option in p.Options ?? [])
@@ -426,6 +435,12 @@
 
   /// <summary>The language the post is edited in (null: its original language); the suggestions' reasons follow the reader's.</summary>
   [Parameter] public string? Culture { get; set; }
+
+  /// <summary>Shows the rich text values without letting them change (the others stay as they are).</summary>
+  [Parameter] public bool RichTextReadOnly { get; set; }
+
+  /// <summary>Why, said under each of them; null: a general "read, not change".</summary>
+  [Parameter] public string? RichTextReason { get; set; }
 
   /// <summary>Where the suggestions come from; null: one from the container, else Module.Seo's API (<see cref="SeoConceptSuggestions"/>).</summary>
   [Parameter] public IConceptSuggestions? SuggestionSource { get; set; }

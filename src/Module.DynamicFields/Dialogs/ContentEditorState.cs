@@ -109,6 +109,12 @@ public sealed class ContentEditorState
         return content;
     }
 
+    /// <summary>
+    /// Whether rich text is all the field holds (no other value, no style): a caller who may not change rich text then has
+    /// nothing to change.
+    /// </summary>
+    public bool OnlyRichText => Styles.Count == 0 && Values.Count > 0 && Values.All(v => v.Property.Kind == PropertyKind.RichText);
+
     /// <summary>The style object: every style that is set (an unset one takes the field's default).</summary>
     public JsonObject Style()
     {
