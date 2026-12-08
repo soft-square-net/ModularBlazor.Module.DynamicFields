@@ -111,6 +111,26 @@ The limits are shown and enforced as you edit, and checked again by the server:
 
 Boolean and web address values cannot be indexed; the step says why.
 
+### Names other fields use
+
+The step reads the tenant's Search names (`GET /catalog/index-names`: every indexed value of every field's newest
+published version, with its field, value, kind and type, and how many names the tenant uses of its cap), so the
+tenant-wide rules show before the field is saved, not only when it is published:
+
+- **Shared names**: under a value whose name other fields use, the step lists them ("News › Author · Person (member) ·
+  Exact value"): those values are filtered together.
+- **Clashes**: the same name indexed as another type by another field is shown as an error with the field, value and
+  kind; when this value's kind can take that type, one button indexes it the same way.
+- **Nesting**: a name that is a path above or below another field's name (`desk` beside `desk.review`) is shown too.
+- **Picker**: "Share a name with other fields…" lists the names other fields use that this value's kind can take, and
+  picking one sets the name and the type, so names are picked, not retyped.
+- The meter says how many of the tenant's names (`DynamicFields:MaxIndexedNames`) are in use.
+
+![The step with a shared name, a clash and a nesting](images/find-filter-names.en.jpg)
+
+The field's own published names are left out (a new version may change them). Without the list (an older server, a
+failed read) the step works as before, and publishing still checks everything.
+
 ## Accessibility
 
 - Keyboard: every step, part and mode control is a button, link or form control; tabs use arrow keys, Home and End

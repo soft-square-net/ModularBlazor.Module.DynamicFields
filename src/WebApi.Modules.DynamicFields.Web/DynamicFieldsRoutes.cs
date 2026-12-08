@@ -60,6 +60,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Catalog.SchemaOrg.Map(catalog);
         Catalog.RichResultTable.Map(catalog);
         Catalog.RootPostFields.Map(catalog);
+        Catalog.IndexNames.Map(catalog);
         Catalog.StarterFields.Map(catalog);
         Catalog.InstallStarterFields.Map(catalog);
         Catalog.UpgradeStarterPostsToBody.Map(catalog);

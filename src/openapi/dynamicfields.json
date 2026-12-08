@@ -1074,6 +1074,27 @@
         }
       }
     },
+    "/api/dynamicfields/catalog/index-names": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "The Search names (x-index) of the newest published version of every field, each with its field, value, kind and type; and how many names the tenant uses of its cap.",
+        "operationId": "DynamicFields_ListIndexNames",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexNamesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/catalog/starter-fields": {
       "get": {
         "tags": [
@@ -2923,6 +2944,73 @@
           "Exists"
         ],
         "type": "string"
+      },
+      "IndexNamesDto": {
+        "required": [
+          "uses",
+          "namesInUse",
+          "maxNames"
+        ],
+        "type": "object",
+        "properties": {
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndexNameUseDto"
+            }
+          },
+          "namesInUse": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxNames": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "IndexNameUseDto": {
+        "required": [
+          "name",
+          "as",
+          "facet",
+          "sort",
+          "fieldKey",
+          "fieldTitle",
+          "valueKey",
+          "valueLabel",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "as": {
+            "$ref": "#/components/schemas/IndexAs"
+          },
+          "facet": {
+            "type": "boolean"
+          },
+          "sort": {
+            "type": "boolean"
+          },
+          "fieldKey": {
+            "type": "string"
+          },
+          "fieldTitle": {
+            "type": "string"
+          },
+          "valueKey": {
+            "type": "string"
+          },
+          "valueLabel": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PropertyKind"
+          }
+        }
       },
       "JsonElement": { },
       "JsonLdAsset": {

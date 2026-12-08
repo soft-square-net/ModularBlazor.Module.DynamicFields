@@ -398,6 +398,10 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-index-table tbody th { font-weight: 400; }
 .df-index-note { display: block; }
 .df-index-problems td { border-bottom: 0; padding-top: 0; }
+.df-index-tenant { font-weight: 400; margin-inline-start: 8px; }
+.df-index-shared-pick { margin-top: 4px; }
+.df-index-hint ul { margin: 2px 0 0; padding-inline-start: 20px; }
+.df-index-clash .mud-button-root { margin-inline-start: 8px; }
 @media (max-width: 720px) { .df-index-table thead { display: none; } .df-index-table tr { display: grid; grid-template-columns: 1fr 1fr; } }
 
 /* Review step. */

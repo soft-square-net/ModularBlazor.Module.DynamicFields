@@ -70,6 +70,7 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `POST /content/seo-defaults` `{ root, culture?, siteName?, names? }` | `dynamicfields.read` | `ResolveSeoDefaultsQuery`: a post's search and sharing values with its kind's defaults applied, and where each came from ([docs/seo-defaults.md](docs/seo-defaults.md), [العربية](docs/seo-defaults.ar.md)) |
 | `GET /catalog/schema-org` | `dynamicfields.read` | `GetSchemaOrgCatalogQuery`: the schema.org types (path, every property, suggested ones), their properties (label, suggested kind, limits) and the style presets |
 | `GET /catalog/rich-results` | `dynamicfields.read` | `ListRichResultsQuery`: the required and recommended properties per schema.org type, the one table Module.Seo reads |
+| `GET /catalog/index-names` | `dynamicfields.read` | `ListIndexNamesQuery`: the Search names (`x-index`) of every field's newest published version, `{ uses: [{ name, as, facet, sort, fieldKey, fieldTitle, valueKey, valueLabel, kind }], namesInUse, maxNames }`, for the builder's shared-name hints |
 | `GET /catalog/root-post-fields` | `dynamicfields.read` | `ListRootPostFieldsQuery`: the published root post fields (the post kinds) by key, `[{ key, title, description, schemaType, urlPrefix, version }]` (see "Root post fields and their URLs") |
 | `GET /catalog/starter-fields` | `dynamicfields.read` | `ListStarterFieldsQuery`: the starter library, each marked `installed` when the tenant has a field with its key |
 | `POST /catalog/starter-fields/install` `{ keys? }` | `dynamicfields.manage` | `InstallStarterFieldsCommand`: creates and publishes them (no keys: all) with the fields they contain; `{ installed, skipped, drafts }` |
@@ -223,7 +224,7 @@ versions across requests, keyed by tenant, field, version and dialect, at most `
 1000, least recently used out first). It is the module's own, so the module still unloads (a test unloads it in a
 collectible context with the engine loaded).
 
-A value can be **indexed** for Search (`index` on a value of the draft; the builder has no step for it yet), so posts can
+A value can be **indexed** for Search (`index` on a value of the draft; the builder's "Find and filter" step sets it, with hints from the names other fields use), so posts can
 be filtered, faceted and sorted by it, for example in Desk queues. The compiled schemas carry it as `x-index`, the
 `index` vocabulary's keyword (an annotation: it never changes what content is valid):
 
