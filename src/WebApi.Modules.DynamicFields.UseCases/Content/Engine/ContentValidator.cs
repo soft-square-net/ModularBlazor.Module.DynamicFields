@@ -34,9 +34,11 @@ public sealed class LegacyContentValidator : IContentValidator
 /// The schema engine answers by default; <see cref="ValidationEngine.Legacy"/> is the way back.
 /// <see cref="ValidationEngine.Compare"/> answers with the legacy rules and also runs the schema engine, logging a
 /// warning for every check where the two disagree (or an error if the schema engine fails). The logs name the field and the differing issues (paths and
-/// messages, which hold the field's keys and labels, never the content's values).
+/// messages, which hold the field's keys and labels, never the content's values). Every disagreement and failure is
+/// also counted in the <see cref="EngineDifferenceJournal"/> (when there is one), for the Host Modules hint.
 /// </summary>
-public sealed class ContentValidator(IOptions<DynamicFieldsOptions> options, ILoggerFactory loggers) : IContentValidator
+public sealed class ContentValidator(IOptions<DynamicFieldsOptions> options, ILoggerFactory loggers, EngineDifferenceJournal? journal = null)
+    : IContentValidator
 {
     private readonly LegacyContentValidator _legacy = new();
     private readonly SchemaContentValidator _schema = new(options.Value.SchemaCacheSize);
@@ -62,11 +64,15 @@ public sealed class ContentValidator(IOptions<DynamicFieldsOptions> options, ILo
         {
             var (onlyLegacy, onlySchema) = Differences(answer, schema());
             if (onlyLegacy.Count > 0 || onlySchema.Count > 0)
+            {
+                journal?.Record();
                 _log.LogWarning("The schema engine disagrees with the legacy rules on {What}: only legacy {Legacy}; only schema {Schema}",
                     what, Describe(onlyLegacy), Describe(onlySchema));
+            }
         }
         catch (Exception e)
         {
+            journal?.Record();
             _log.LogError(e, "The schema engine failed on {What}; the legacy rules answered", what);
         }
         return answer;

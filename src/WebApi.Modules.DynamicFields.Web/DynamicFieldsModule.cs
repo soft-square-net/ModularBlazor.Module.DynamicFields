@@ -23,6 +23,8 @@ public sealed class DynamicFieldsModule : IRuntimeModule
             ["DynamicFields:MaxPageSize"] = "100",
             // legacy, schema or compare (both: the legacy answer, differences logged).
             ["DynamicFields:ValidationEngine"] = "schema",
+            // Where compare's differences are counted for the Host Modules hint (host content root; empty: memory only).
+            ["DynamicFields:EngineJournalPath"] = "App_Data/dynamicfields/engine-differences.json",
             // Compiled field versions the schema engine keeps across requests (all tenants; 0: none).
             ["DynamicFields:SchemaCacheSize"] = "1000",
             // The most Search names (x-index) a tenant's fields use, every published version counted.

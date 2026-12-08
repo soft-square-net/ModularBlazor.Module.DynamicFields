@@ -209,6 +209,13 @@ logged). Versions published before they recorded a dialect are checked by the sc
 
 **Upgrading:** a host saves a module's settings when it installs it and keeps them on upgrade, so a host that already had
 DynamicFields stays on `compare` until you set `DynamicFields:ValidationEngine` to `schema` on the Host Modules page.
+Nothing switches it, but it says so: each time the module loads on `compare` it logs one warning (an information line
+on `legacy`) with how to switch, and the Host Modules page shows a **Validation engine** panel (platform operators,
+`platform.modules.manage`; its tab carries a `compare` badge) with the differences compare counted in the last 30 days,
+the last one, and a button that saves `schema` after a confirmation. The counts are host-wide, kept across restarts in
+`DynamicFields:EngineJournalPath` (default `App_Data/dynamicfields/engine-differences.json` under the host's content
+root; empty: memory only), and read at `GET /engine` (`GET /engine/badge` for the tab). `legacy` and `compare` will be
+removed once no host has logged a difference for 30 days (at 1.0 at the latest).
 
 The schema engine accepts what the legacy rules accepted when it took over:
 
