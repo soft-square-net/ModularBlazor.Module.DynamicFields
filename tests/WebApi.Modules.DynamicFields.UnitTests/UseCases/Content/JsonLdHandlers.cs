@@ -60,6 +60,24 @@ public class JsonLdHandlers
     }
 
     [Fact]
+    public async Task AReferencedPostIsTypedAsThePublishedKindItAllows()
+    {
+        // As the Content Designer asks: the referenced post's address and headline, but not its type.
+        var draft = NewsPost() with
+        {
+            Properties = [.. NewsPost().Properties, new FieldProperty("related", "Related", PropertyKind.Reference, Reference: new(["post.news"]))]
+        };
+        var root = Node("post.draft", """{ "headline": "Draft", "related": { "key": "p-1", "text": "Budget passes" } }""") with { FieldVersion = 0 };
+        var references = new Dictionary<string, JsonLdReference> { ["p-1"] = new("https://news.example/news/budget", "Budget passes") };
+
+        var result = await new BuildJsonLdHandler(_read).Handle(new BuildJsonLdQuery(root, Draft: draft, References: references), Ct);
+
+        var work = result.Value.JsonLd.GetProperty("mentions");
+        work.GetProperty("@type").GetString().ShouldBe("NewsArticle");
+        work.GetProperty("url").GetString().ShouldBe("https://news.example/news/budget");
+    }
+
+    [Fact]
     public async Task ThePostsUrlIsAnHttpAddress() =>
         (await new BuildJsonLdHandler(_read).Handle(new BuildJsonLdQuery(Post(), Url: "javascript:alert(1)"), Ct))
             .Status.ShouldBe(ResultStatus.Invalid);

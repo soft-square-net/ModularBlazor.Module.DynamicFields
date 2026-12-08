@@ -24,10 +24,28 @@ public sealed record JsonLdOptions(
     string? Language = null,
     bool Placeholders = false,
     bool Presence = false,
-    IReadOnlyDictionary<string, JsonLdReference>? References = null)
+    IReadOnlyDictionary<string, JsonLdReference>? References = null,
+    IReadOnlyDictionary<string, string>? KindTypes = null)
 {
     /// <summary>What the caller gave about a referenced post, by its id; null when nothing.</summary>
     public JsonLdReference? ReferenceOf(string id) => References?.GetValueOrDefault(id);
+
+    /// <summary>
+    /// The schema.org type of the posts a Reference may name, from the published post kinds (<see cref="KindTypes"/>):
+    /// the type every allowed kind shares, so a reference to news only is a NewsArticle even when the caller gave no type.
+    /// Null when the reference allows any kind, a kind is unknown, or the kinds differ.
+    /// </summary>
+    public string? KindTypeOf(ReferenceTarget? target)
+    {
+        if (target?.PostKinds is not { Count: > 0 } kinds || KindTypes is null) return null;
+        string? type = null;
+        foreach (var kind in kinds)
+        {
+            if (!KindTypes.TryGetValue(kind, out var t) || string.IsNullOrWhiteSpace(t) || (type is not null && type != t)) return null;
+            type = t;
+        }
+        return type;
+    }
 
     /// <summary>The file an Asset value names: the one given, else (with <see cref="Presence"/>) a stand-in; null when unknown.</summary>
     public JsonLdAsset? AssetOf(string id) =>
@@ -275,7 +293,8 @@ public static partial class JsonLdBuilder
         }
 
         /// <summary>
-        /// A Reference value's posts, each a CreativeWork (the type, address and headline the caller gave, else the
+        /// A Reference value's posts, each typed as the caller gave it, else as the post kinds it allows (<see
+        /// cref="JsonLdOptions.KindTypeOf"/>), else CreativeWork, with the address and headline the caller gave (else the
         /// headline it was picked with) added under its relation: <c>mentions</c>, <c>citation</c> or <c>isPartOf</c>.
         /// </summary>
         private void References(JsonObject target, FieldProperty p, JsonElement content)
@@ -290,7 +309,7 @@ public static partial class JsonLdBuilder
             };
             var added = false;
             foreach (var item in items)
-                if (ReferenceNode(item) is { } work)
+                if (ReferenceNode(item, p.Reference) is { } work)
                 {
                     Add(target, name, work);
                     added = true;
@@ -298,7 +317,7 @@ public static partial class JsonLdBuilder
             if (!added && options.Placeholders) Add(target, name, Placeholder(p));
         }
 
-        private JsonObject? ReferenceNode(JsonElement item)
+        private JsonObject? ReferenceNode(JsonElement item, ReferenceTarget? target)
         {
             if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("key", out var k) || k.ValueKind != JsonValueKind.String
                 || k.GetString() is not { Length: > 0 } key) return null;
@@ -308,7 +327,7 @@ public static partial class JsonLdBuilder
             var url = known?.Url is { Length: > 0 } address && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
                 ? address : null;
             if (string.IsNullOrWhiteSpace(headline) && url is null) return null;
-            var work = new JsonObject { ["@type"] = known?.Type is { Length: > 0 } type ? type : "CreativeWork" };
+            var work = new JsonObject { ["@type"] = known?.Type is { Length: > 0 } type ? type : options.KindTypeOf(target) ?? "CreativeWork" };
             if (url is not null)
             {
                 work["@id"] = url;

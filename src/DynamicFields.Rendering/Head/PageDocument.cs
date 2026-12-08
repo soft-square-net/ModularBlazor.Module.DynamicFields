@@ -65,6 +65,8 @@ public static partial class PageDocument
         {
             html.Append(Boilerplate).Append('\n');
             var css = options?.AmpCss ?? "";
+            // DynamicFields' own rules first (layout nodes and boxes, withdrawn files), so the host's CSS after them wins.
+            css = LayoutAmpCss.For(page.Html) + css;
             if (page.Html.Contains("data-df-withdrawn", StringComparison.Ordinal)) css = WithdrawnAsset.AmpCss + css;
             if (css.Length > 0)
                 html.Append("<style amp-custom>").Append(css.Replace("</", "<\\/", StringComparison.Ordinal)).Append("</style>\n");
