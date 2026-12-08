@@ -79,7 +79,12 @@ public sealed class ContentValidator(IOptions<DynamicFieldsOptions> options, ILo
         var left = first.ToList();
         var onlySecond = new List<ContentIssue>();
         foreach (var issue in second)
-            if (!left.Remove(issue)) onlySecond.Add(issue);
+        {
+            // Args is a dictionary, so the record's equality would compare it by reference: the code, path and text decide.
+            var same = left.FindIndex(i => i.Path == issue.Path && i.Code == issue.Code && i.Message == issue.Message);
+            if (same >= 0) left.RemoveAt(same);
+            else onlySecond.Add(issue);
+        }
         return (left, onlySecond);
     }
 

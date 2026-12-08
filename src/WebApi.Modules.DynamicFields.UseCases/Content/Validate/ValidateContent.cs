@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.DynamicFields.Core;
 using soft.square.net.WebApi.Contracts.Lookups;
 using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Contracts.Tenancy;
@@ -21,7 +22,7 @@ public sealed class ValidateContentHandler(IReadRepository<FieldDefinition> fiel
 {
     public async ValueTask<Result<ContentReport>> Handle(ValidateContentQuery query, CancellationToken ct)
     {
-        if (query.Root is null) return Result<ContentReport>.Invalid(new ValidationError("root", "Send the content tree's root node."));
+        if (query.Root is null) return Result<ContentReport>.Invalid(new ValidationError("root", Texts.T("Send the content tree's root node.")));
 
         var resolve = await PublishedFields.ForTreeAsync(fields, query.Root, ct);
         var issues = validator.Validate(query.Root, resolve, tenant.TenantId).ToList();

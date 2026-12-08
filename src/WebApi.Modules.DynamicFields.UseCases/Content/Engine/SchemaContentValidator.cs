@@ -115,17 +115,18 @@ public sealed class SchemaContentValidator : IContentValidator
     private sealed class Check(SchemaContentValidator engine, Func<string, int, FieldSnapshot?> resolve, string? tenant)
     {
         private readonly Dictionary<(string, int), Compiled> _compiled = [];
-        private readonly HashSet<ContentIssue> _seen = [];
+        private readonly HashSet<(string Path, string? Code, string Message)> _seen = [];
         private readonly Dictionary<string, string> _ids = new(StringComparer.Ordinal);
         private int _nodes, _maxDepth = ContentTreeValidator.MaxDepth, _maxNodes = ContentTreeValidator.MaxNodes;
         private bool _uniqueIds = true;
 
         public List<ContentIssue> Issues { get; } = [];
 
-        private void Add(string path, string message)
+        private void Add(string path, IssueCode code, params (string Name, object? Value)[] args) => Add(code.At(path, args));
+
+        private void Add(ContentIssue issue)
         {
-            var issue = new ContentIssue(path, message);
-            if (_seen.Add(issue)) Issues.Add(issue);
+            if (_seen.Add((issue.Path, issue.Code, issue.Message))) Issues.Add(issue);
         }
 
         private Compiled Compile(FieldSnapshot field)
@@ -164,12 +165,12 @@ public sealed class SchemaContentValidator : IContentValidator
         {
             if (++_nodes > _maxNodes)
             {
-                if (_nodes == _maxNodes + 1) Add(path, $"A post has at most {_maxNodes} nodes.");
+                if (_nodes == _maxNodes + 1) Add(path, IssueCodes.TooManyNodes, ("max", _maxNodes));
                 return;
             }
             if (depth > _maxDepth)
             {
-                Add(path, $"Content nests at most {_maxDepth} levels.");
+                Add(path, IssueCodes.TooDeep, ("max", _maxDepth));
                 return;
             }
 
@@ -178,13 +179,13 @@ public sealed class SchemaContentValidator : IContentValidator
             var field = resolve(node.Field ?? "", node.FieldVersion);
             if (field is null)
             {
-                Add($"{path}/field", $"Field '{node.Field}' version {node.FieldVersion} is not published.");
+                Add($"{path}/field", IssueCodes.FieldNotPublished, ("field", node.Field), ("version", node.FieldVersion));
                 return;
             }
             var compiled = Compile(field);
             if (isRoot && compiled.Json["canBeRoot"]?.GetValue<bool>() != true)
-                Add($"{path}/field", $"Field '{field.Key}' cannot be a post's root.");
-            foreach (var issue in fromParent ?? []) Add(issue.Path, issue.Message);
+                Add($"{path}/field", IssueCodes.NotRoot, ("field", field.Key));
+            foreach (var issue in fromParent ?? []) Add(issue);
 
             var children = node.Children ?? [];
             var forChildren = new Dictionary<int, List<ContentIssue>>();
@@ -203,11 +204,11 @@ public sealed class SchemaContentValidator : IContentValidator
             if (node.NodeId is not { } id) return;
             var at = $"{path}/nodeId";
             if (id.Trim().Length == 0 || id.Length > ContentTreeValidator.MaxIdLength || id != id.Trim())
-                Add(at, $"A node id is 1 to {ContentTreeValidator.MaxIdLength} characters, without spaces around it.");
+                Add(at, IssueCodes.NodeIdInvalid, ("max", ContentTreeValidator.MaxIdLength));
             else if (id == ContentTranslator.RootId)
-                Add(at, $"'{id}' is the root's key in overlays, not a node id.");
+                Add(at, IssueCodes.NodeIdReserved, ("id", id));
             else if (_uniqueIds && !_ids.TryAdd(id, path))
-                Add(at, $"Node id '{id}' is used twice (also at {(_ids[id].Length == 0 ? "the root" : $"'{_ids[id]}'")}).");
+                Add(_ids[id].Length == 0 ? IssueCodes.NodeIdTwiceRoot.At(at, ("id", id)) : IssueCodes.NodeIdTwice.At(at, ("id", id), ("other", _ids[id])));
         }
 
         /// <summary>
@@ -285,7 +286,7 @@ public sealed class SchemaContentValidator : IContentValidator
         private void RepeatedStyle(FieldSnapshot field, JsonElement style, string path)
         {
             if (!Repeats(style)) return;
-            foreach (var issue in ContentTreeValidator.StyleIssues(field, style, path)) Add(issue.Path, issue.Message);
+            foreach (var issue in ContentTreeValidator.StyleIssues(field, style, path)) Add(issue);
         }
 
         private static bool Repeats(JsonElement value)
@@ -300,7 +301,7 @@ public sealed class SchemaContentValidator : IContentValidator
         {
             var issues = new List<ContentIssue>();
             foreach (var (at, p, value) in WithdrawnAssets.In(field, content, path)) WithdrawnAssets.Check(p, value, at, issues);
-            foreach (var issue in issues) Add(issue.Path, issue.Message);
+            foreach (var issue in issues) Add(issue);
         }
 
         // ---- the library's errors, as the legacy issues ---------------------------------------------------------------
@@ -349,14 +350,14 @@ public sealed class SchemaContentValidator : IContentValidator
             {
                 case [] when keyword == "required":
                 case ["content"] when keyword == "type":
-                    Add($"{path}/content", "Content is a JSON object.");
+                    Add($"{path}/content", IssueCodes.ContentNotObject);
                     return;
                 case ["content"] when keyword == "required":
                     var content = node.Content;
                     // MD2: an empty caption, alt or credit of a set file inherits Media's text (checked at publish).
                     var inheriting = ContentAssetTexts.Inheriting(field, content);
                     foreach (var p in field.Properties.Where(p => p.Required && !content.TryGetProperty(p.Key, out _) && !inheriting.Contains(p.Key)))
-                        Add($"{path}/content/{Escape(p.Key)}", $"{p.Label} is required.");
+                        Add($"{path}/content/{Escape(p.Key)}", IssueCodes.Required, ("label", p.Label));
                     return;
                 case ["content", ContentAssetTexts.PinsKey, ..]:
                     return; // a published content's pins (MD2), not a value
@@ -365,7 +366,7 @@ public sealed class SchemaContentValidator : IContentValidator
                     return; // an empty slot inherits Media's text
                 case ["content", var key, .. var rest]:
                     if (field.Properties.FirstOrDefault(p => p.Key == key) is not { } property)
-                        Add(here, $"'{field.Key}' has no value '{key}'.");
+                        Add(here, IssueCodes.UnknownValue, ("field", field.Key), ("name", key));
                     else if (rest.Length == 0 && ContentAssetTexts.Inheriting(field, node.Content).Contains(property.Key)
                         && At(node.Content, [key]) is { ValueKind: JsonValueKind.Null })
                         return; // a null caption, alt or credit of a set file inherits Media's text too
@@ -373,15 +374,15 @@ public sealed class SchemaContentValidator : IContentValidator
                         At(node.Content, at[1..Math.Min(at.Length, property.Multiple ? 3 : 2)]));
                     return;
                 case ["style"]:
-                    Add(here, "Style is a JSON object.");
+                    Add(here, IssueCodes.StyleNotObject);
                     return;
                 case ["style", var name, .. var below]:
                     if (field.Style.FirstOrDefault(s => s.Key == name) is not { } style)
-                        Add(here, $"'{field.Key}' has no style '{name}'.");
+                        Add(here, IssueCodes.UnknownStyle, ("field", field.Key), ("name", name));
                     else if (below.Length == 1 && keyword == "")
-                        Add(here, $"Breakpoints are {string.Join(", ", ContentTreeValidator.Breakpoints)}.");
+                        Add(here, IssueCodes.Breakpoints, ("breakpoints", ContentTreeValidator.Breakpoints));
                     else
-                        Add(here, $"{style.Label} is one of: {string.Join(", ", style.Values)}{(style.Responsive ? ", or one per breakpoint" : "")}.");
+                        Add(here, style.Responsive ? IssueCodes.StyleTokenResponsive : IssueCodes.StyleToken, ("label", style.Label), ("values", style.Values));
                     return;
                 case ["children"] when keyword is "contains" or "minContains" or "maxContains":
                     var index = Array.IndexOf(evaluation, "allOf");
@@ -390,20 +391,20 @@ public sealed class SchemaContentValidator : IContentValidator
                     if (n >= rules.Count) return;
                     var rule = rules[n];
                     var count = children.Count(c => c?.Field == rule.FieldKey);
-                    if (count < rule.Min) Add($"{path}/children", $"'{field.Key}' needs at least {rule.Min} '{rule.FieldKey}' (has {count}).");
-                    if (count > rule.Max) Add($"{path}/children", $"'{field.Key}' holds at most {rule.Max} '{rule.FieldKey}' (has {count}).");
+                    if (count < rule.Min) Add($"{path}/children", IssueCodes.TooFewChildren, ("field", field.Key), ("min", rule.Min), ("child", rule.FieldKey), ("count", count));
+                    if (count > rule.Max) Add($"{path}/children", IssueCodes.TooManyChildren, ("field", field.Key), ("max", rule.Max), ("child", rule.FieldKey), ("count", count));
                     return;
                 case ["children", _] when keyword == "type":
-                    Add(here, "A child node is missing.");
+                    Add(here, IssueCodes.ChildMissing);
                     return;
                 case ["children", var i, var member] when int.TryParse(i, out var c) && c < children.Count && children[c] is { } child:
                     // Reported when the walk reaches the child, after its own limits, and only if its version is published.
                     if (resolve(child.Field ?? "", child.FieldVersion) is not { } version) return;
                     var issues = forChildren.TryGetValue(c, out var list) ? list : forChildren[c] = [];
                     if (member == "field")
-                        issues.Add(new(here, $"'{field.Key}' cannot contain '{version.Key}'."));
+                        issues.Add(IssueCodes.ChildNotAllowed.At(here, ("parent", field.Key), ("field", version.Key)));
                     else if (member == "fieldVersion" && field.Children.FirstOrDefault(r => r.FieldKey == version.Key) is { } pin)
-                        issues.Add(new(here, $"'{field.Key}' version {field.Version} contains '{version.Key}' version {pin.Version}, not {version.Version}."));
+                        issues.Add(IssueCodes.ChildVersion.At(here, ("parent", field.Key), ("parentVersion", field.Version), ("field", version.Key), ("pinned", pin.Version), ("version", version.Version)));
                     return;
             }
         }
@@ -413,18 +414,18 @@ public sealed class SchemaContentValidator : IContentValidator
             var label = p.Label;
             if (rest.Length == 0 && value is { ValueKind: JsonValueKind.Null })
             {
-                if (p.Required) Add(here, $"{label} is required.");
+                if (p.Required) Add(here, IssueCodes.Required, ("label", label));
                 return;
             }
             if (p.Multiple)
             {
                 if (rest.Length == 0)
                 {
-                    Add(here, keyword switch
+                    Add(keyword switch
                     {
-                        "minItems" => $"{label} needs at least one value.",
-                        "maxItems" => $"{label} has at most {p.Lookup?.MaxSelections} values.",
-                        _ => $"{label} is a list."
+                        "minItems" => IssueCodes.ListEmpty.At(here, ("label", label)),
+                        "maxItems" => IssueCodes.TooManyValues.At(here, ("label", label), ("max", p.Lookup?.MaxSelections)),
+                        _ => IssueCodes.NotList.At(here, ("label", label))
                     });
                     return;
                 }
@@ -435,28 +436,28 @@ public sealed class SchemaContentValidator : IContentValidator
                 LookupValue(p, rest, keyword, here, item);
                 return;
             }
-            Add(here, p.Kind switch
+            Add(p.Kind switch
             {
                 PropertyKind.Text or PropertyKind.RichText => keyword switch
                 {
-                    "pattern" => $"{label} is required.",
-                    "minLength" => $"{label} has at least {p.MinLength} characters.",
-                    "maxLength" => $"{label} has at most {p.MaxLength} characters.",
-                    _ => $"{label} is text."
+                    "pattern" => IssueCodes.Required.At(here, ("label", label)),
+                    "minLength" => IssueCodes.MinLength.At(here, ("label", label), ("min", p.MinLength)),
+                    "maxLength" => IssueCodes.MaxLength.At(here, ("label", label), ("max", p.MaxLength)),
+                    _ => IssueCodes.NotText.At(here, ("label", label))
                 },
                 PropertyKind.Integer or PropertyKind.Decimal => keyword switch
                 {
-                    "minimum" => $"{label} is at least {p.Minimum}.",
-                    "maximum" => $"{label} is at most {p.Maximum}.",
-                    _ => p.Kind == PropertyKind.Integer ? $"{label} is a whole number." : $"{label} is a number."
+                    "minimum" => IssueCodes.Minimum.At(here, ("label", label), ("min", p.Minimum)),
+                    "maximum" => IssueCodes.Maximum.At(here, ("label", label), ("max", p.Maximum)),
+                    _ => (p.Kind == PropertyKind.Integer ? IssueCodes.NotInteger : IssueCodes.NotNumber).At(here, ("label", label))
                 },
-                PropertyKind.Boolean => $"{label} is true or false.",
-                PropertyKind.Date => $"{label} is a date, yyyy-MM-dd.",
-                PropertyKind.DateTime => $"{label} is a date and time with its offset (ISO 8601, e.g. 2026-11-21T09:30:00+02:00).",
-                PropertyKind.Url => $"{label} is an http or https address.",
-                PropertyKind.Choice => $"{label} is one of: {string.Join(", ", p.Options ?? [])}.",
-                PropertyKind.User => $"{label} is a user id of 1 to {ContentTreeValidator.MaxIdLength} characters.",
-                _ => $"{label} is an id of 1 to {ContentTreeValidator.MaxIdLength} characters."
+                PropertyKind.Boolean => IssueCodes.NotBoolean.At(here, ("label", label)),
+                PropertyKind.Date => IssueCodes.NotDate.At(here, ("label", label)),
+                PropertyKind.DateTime => IssueCodes.NotDateTime.At(here, ("label", label)),
+                PropertyKind.Url => IssueCodes.NotUrl.At(here, ("label", label)),
+                PropertyKind.Choice => IssueCodes.NotOption.At(here, ("label", label), ("options", p.Options ?? [])),
+                PropertyKind.User => IssueCodes.NotUserId.At(here, ("label", label), ("max", ContentTreeValidator.MaxIdLength)),
+                _ => IssueCodes.NotId.At(here, ("label", label), ("max", ContentTreeValidator.MaxIdLength))
             });
         }
 
@@ -471,30 +472,31 @@ public sealed class SchemaContentValidator : IContentValidator
                 && value.TryGetProperty("path", out var path) && path.ValueKind == JsonValueKind.Array
                 && path.GetArrayLength() >= p.Lookup!.MaxDepth)
                 return;
-            var key = $"{label}: the key is text of 1 to {ContentTreeValidator.MaxIdLength} characters.";
-            var text = $"{label}: the text is at most {ContentTreeValidator.MaxLookupTextLength} characters.";
+            (string, object?) labelArg = ("label", label);
+            ContentIssue Key(string at) => IssueCodes.LookupKey.At(at, labelArg, ("max", ContentTreeValidator.MaxIdLength));
+            ContentIssue Text(string at) => IssueCodes.LookupText.At(at, labelArg, ("max", ContentTreeValidator.MaxLookupTextLength));
             switch (rest)
             {
                 case [var member] when keyword == "": // the false schema of additionalProperties: no such member
-                    Add(here, $"{label} has no '{member}'.");
+                    Add(here, IssueCodes.LookupUnknownMember, labelArg, ("name", member));
                     return;
                 case [] or ["path", _] when keyword == "required":
-                    Add($"{here}/key", key);
+                    Add(Key($"{here}/key"));
                     return;
                 case []:
-                    Add(here, $"{label} is an item of a list: {{ \"key\": …, \"text\": … }}.");
+                    Add(here, IssueCodes.LookupNotItem, labelArg);
                     return;
                 case ["key"] or ["path", _, "key"]:
-                    Add(here, key);
+                    Add(Key(here));
                     return;
                 case ["text"] or ["path", _, "text"]:
-                    Add(here, text);
+                    Add(Text(here));
                     return;
                 case ["path"]:
-                    Add(here, $"{label}'s path is a list of at most {p.Lookup!.MaxDepth - 1} items above it.");
+                    Add(here, IssueCodes.LookupPathTooLong, labelArg, ("max", p.Lookup!.MaxDepth - 1));
                     return;
                 case ["path", _]:
-                    Add(here, $"{label}'s path holds items {{ key, text }}.");
+                    Add(here, IssueCodes.LookupPathItem, labelArg);
                     return;
             }
         }

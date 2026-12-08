@@ -150,7 +150,7 @@ public static partial class JsonLdBuilder
                 var at = $"{path}/children/{i}";
                 if (resolve(child.Field ?? "", child.FieldVersion) is not { } field)
                 {
-                    Skipped.Add(new($"{at}/field", $"Field '{child.Field}' version {child.FieldVersion} is not published."));
+                    Skipped.Add(IssueCodes.FieldNotPublished.At($"{at}/field", ("field", child.Field), ("version", child.FieldVersion)));
                     continue;
                 }
                 switch (RoleOf(field.SchemaType))
@@ -186,7 +186,7 @@ public static partial class JsonLdBuilder
                 if (items[i] is not { } item || ++_nodes > ContentTreeValidator.MaxNodes) continue;
                 if (resolve(item.Field ?? "", item.FieldVersion) is not { } field)
                 {
-                    Skipped.Add(new($"{path}/children/{i}/field", $"Field '{item.Field}' version {item.FieldVersion} is not published."));
+                    Skipped.Add(IssueCodes.FieldNotPublished.At($"{path}/children/{i}/field", ("field", item.Field), ("version", item.FieldVersion)));
                     continue;
                 }
                 if (RoleOf(field.SchemaType) is ContentRole.Image or ContentRole.Video or ContentRole.Audio)

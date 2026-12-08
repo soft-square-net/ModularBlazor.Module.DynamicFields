@@ -32,13 +32,13 @@ public static class UserReferences
         }
         catch (Exception e) when (e is UserNamesUnavailableException or UnauthorizedAccessException or ArgumentException or HttpRequestException)
         {
-            foreach (var r in references) issues.Add(new(r.At, $"{r.Property.Label}: the people could not be checked. {e.Message}"));
+            foreach (var r in references) issues.Add(IssueCodes.UsersUnavailable.At(r.At, ("label", r.Property.Label), ("reason", e.Message)));
             return;
         }
 
         foreach (var r in references)
             if (!members.Contains(r.UserId))
-                issues.Add(new(r.At, $"{r.Property.Label}: '{r.UserId}' is not a member of this tenant."));
+                issues.Add(IssueCodes.UserNotMember.At(r.At, ("label", r.Property.Label), ("user", r.UserId)));
     }
 
     /// <summary>The user ids of one node's content; malformed ones are left to the shape check.</summary>

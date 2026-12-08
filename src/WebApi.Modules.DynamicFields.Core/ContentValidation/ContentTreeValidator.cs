@@ -46,12 +46,12 @@ public static class ContentTreeValidator
     {
         if (++nodes > MaxNodes)
         {
-            if (nodes == MaxNodes + 1) issues.Add(new(path, $"A post has at most {MaxNodes} nodes."));
+            if (nodes == MaxNodes + 1) issues.Add(IssueCodes.TooManyNodes.At(path, ("max", MaxNodes)));
             return;
         }
         if (depth > MaxDepth)
         {
-            issues.Add(new(path, $"Content nests at most {MaxDepth} levels."));
+            issues.Add(IssueCodes.TooDeep.At(path, ("max", MaxDepth)));
             return;
         }
 
@@ -60,20 +60,20 @@ public static class ContentTreeValidator
         var field = resolve(node.Field ?? "", node.FieldVersion);
         if (field is null)
         {
-            issues.Add(new($"{path}/field", $"Field '{node.Field}' version {node.FieldVersion} is not published."));
+            issues.Add(IssueCodes.FieldNotPublished.At($"{path}/field", ("field", node.Field), ("version", node.FieldVersion)));
             return;
         }
 
         if (parent is null && !field.CanBeRoot)
-            issues.Add(new($"{path}/field", $"Field '{field.Key}' cannot be a post's root."));
+            issues.Add(IssueCodes.NotRoot.At($"{path}/field", ("field", field.Key)));
 
         if (parent is not null)
         {
             var rule = parent.Children.FirstOrDefault(c => c.FieldKey == field.Key);
             if (rule is null)
-                issues.Add(new($"{path}/field", $"'{parent.Key}' cannot contain '{field.Key}'."));
+                issues.Add(IssueCodes.ChildNotAllowed.At($"{path}/field", ("parent", parent.Key), ("field", field.Key)));
             else if (rule.Version != field.Version)
-                issues.Add(new($"{path}/fieldVersion", $"'{parent.Key}' version {parent.Version} contains '{field.Key}' version {rule.Version}, not {field.Version}."));
+                issues.Add(IssueCodes.ChildVersion.At($"{path}/fieldVersion", ("parent", parent.Key), ("parentVersion", parent.Version), ("field", field.Key), ("pinned", rule.Version), ("version", field.Version)));
         }
 
         Content(field, node.Content, $"{path}/content", issues);
@@ -83,12 +83,12 @@ public static class ContentTreeValidator
         foreach (var rule in field.Children)
         {
             var count = children.Count(c => c?.Field == rule.FieldKey);
-            if (count < rule.Min) issues.Add(new($"{path}/children", $"'{field.Key}' needs at least {rule.Min} '{rule.FieldKey}' (has {count})."));
-            if (count > rule.Max) issues.Add(new($"{path}/children", $"'{field.Key}' holds at most {rule.Max} '{rule.FieldKey}' (has {count})."));
+            if (count < rule.Min) issues.Add(IssueCodes.TooFewChildren.At($"{path}/children", ("field", field.Key), ("min", rule.Min), ("child", rule.FieldKey), ("count", count)));
+            if (count > rule.Max) issues.Add(IssueCodes.TooManyChildren.At($"{path}/children", ("field", field.Key), ("max", rule.Max), ("child", rule.FieldKey), ("count", count)));
         }
         for (var i = 0; i < children.Count; i++)
         {
-            if (children[i] is null) { issues.Add(new($"{path}/children/{i}", "A child node is missing.")); continue; }
+            if (children[i] is null) { issues.Add(IssueCodes.ChildMissing.At($"{path}/children/{i}")); continue; }
             Node(children[i], field, $"{path}/children/{i}", depth + 1, resolve, issues, ids, ref nodes);
         }
     }
@@ -103,24 +103,24 @@ public static class ContentTreeValidator
         var at = $"{path}/nodeId";
         var id = node.NodeId;
         if (id.Trim().Length == 0 || id.Length > MaxIdLength || id != id.Trim())
-            issues.Add(new(at, $"A node id is 1 to {MaxIdLength} characters, without spaces around it."));
+            issues.Add(IssueCodes.NodeIdInvalid.At(at, ("max", MaxIdLength)));
         else if (id == Translation.ContentTranslator.RootId)
-            issues.Add(new(at, $"'{id}' is the root's key in overlays, not a node id."));
+            issues.Add(IssueCodes.NodeIdReserved.At(at, ("id", id)));
         else if (!ids.TryAdd(id, path))
-            issues.Add(new(at, $"Node id '{id}' is used twice (also at {(ids[id].Length == 0 ? "the root" : $"'{ids[id]}'")})."));
+            issues.Add(ids[id].Length == 0 ? IssueCodes.NodeIdTwiceRoot.At(at, ("id", id)) : IssueCodes.NodeIdTwice.At(at, ("id", id), ("other", ids[id])));
     }
 
     private static void Content(FieldSnapshot field, JsonElement content, string path, List<ContentIssue> issues)
     {
         if (content.ValueKind != JsonValueKind.Object)
         {
-            issues.Add(new(path, "Content is a JSON object."));
+            issues.Add(IssueCodes.ContentNotObject.At(path));
             return;
         }
         var known = field.Properties.ToDictionary(p => p.Key, StringComparer.Ordinal);
         foreach (var value in content.EnumerateObject())
             if (!known.ContainsKey(value.Name) && value.Name != ContentAssetTexts.PinsKey) // a published content's pins (MD2)
-                issues.Add(new($"{path}/{Escape(value.Name)}", $"'{field.Key}' has no value '{value.Name}'."));
+                issues.Add(IssueCodes.UnknownValue.At($"{path}/{Escape(value.Name)}", ("field", field.Key), ("name", value.Name)));
 
         // An empty caption, alt or credit of a file that is set inherits Media's text: required, it is checked at publish.
         var inheriting = ContentAssetTexts.Inheriting(field, content);
@@ -130,15 +130,15 @@ public static class ContentTreeValidator
             var at = $"{path}/{Escape(property.Key)}";
             if (!content.TryGetProperty(property.Key, out var value) || value.ValueKind == JsonValueKind.Null)
             {
-                if (property.Required) issues.Add(new(at, $"{property.Label} is required."));
+                if (property.Required) issues.Add(IssueCodes.Required.At(at, ("label", property.Label)));
                 continue;
             }
             if (property.Multiple)
             {
-                if (value.ValueKind != JsonValueKind.Array) { issues.Add(new(at, $"{property.Label} is a list.")); continue; }
-                if (property.Required && value.GetArrayLength() == 0) issues.Add(new(at, $"{property.Label} needs at least one value."));
+                if (value.ValueKind != JsonValueKind.Array) { issues.Add(IssueCodes.NotList.At(at, ("label", property.Label))); continue; }
+                if (property.Required && value.GetArrayLength() == 0) issues.Add(IssueCodes.ListEmpty.At(at, ("label", property.Label)));
                 if (property.Lookup?.MaxSelections is { } most && value.GetArrayLength() > most)
-                    issues.Add(new(at, $"{property.Label} has at most {most} values."));
+                    issues.Add(IssueCodes.TooManyValues.At(at, ("label", property.Label), ("max", most)));
                 var i = 0;
                 foreach (var item in value.EnumerateArray()) Value(property, item, $"{at}/{i++}", issues);
             }
@@ -151,39 +151,39 @@ public static class ContentTreeValidator
         switch (p.Kind)
         {
             case PropertyKind.Text or PropertyKind.RichText:
-                if (!String(value, out var text)) { issues.Add(new(at, $"{p.Label} is text.")); return; }
-                if (p.Required && text.Trim().Length == 0) issues.Add(new(at, $"{p.Label} is required."));
-                if (text.Length < p.MinLength) issues.Add(new(at, $"{p.Label} has at least {p.MinLength} characters."));
-                if (text.Length > p.MaxLength) issues.Add(new(at, $"{p.Label} has at most {p.MaxLength} characters."));
+                if (!String(value, out var text)) { issues.Add(IssueCodes.NotText.At(at, ("label", p.Label))); return; }
+                if (p.Required && text.Trim().Length == 0) issues.Add(IssueCodes.Required.At(at, ("label", p.Label)));
+                if (text.Length < p.MinLength) issues.Add(IssueCodes.MinLength.At(at, ("label", p.Label), ("min", p.MinLength)));
+                if (text.Length > p.MaxLength) issues.Add(IssueCodes.MaxLength.At(at, ("label", p.Label), ("max", p.MaxLength)));
                 return;
             case PropertyKind.Integer or PropertyKind.Decimal:
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var number)
                     || (p.Kind == PropertyKind.Integer && number != decimal.Truncate(number)))
                 {
-                    issues.Add(new(at, p.Kind == PropertyKind.Integer ? $"{p.Label} is a whole number." : $"{p.Label} is a number."));
+                    issues.Add((p.Kind == PropertyKind.Integer ? IssueCodes.NotInteger : IssueCodes.NotNumber).At(at, ("label", p.Label)));
                     return;
                 }
-                if (number < p.Minimum) issues.Add(new(at, $"{p.Label} is at least {p.Minimum}."));
-                if (number > p.Maximum) issues.Add(new(at, $"{p.Label} is at most {p.Maximum}."));
+                if (number < p.Minimum) issues.Add(IssueCodes.Minimum.At(at, ("label", p.Label), ("min", p.Minimum)));
+                if (number > p.Maximum) issues.Add(IssueCodes.Maximum.At(at, ("label", p.Label), ("max", p.Maximum)));
                 return;
             case PropertyKind.Boolean:
-                if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) issues.Add(new(at, $"{p.Label} is true or false."));
+                if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) issues.Add(IssueCodes.NotBoolean.At(at, ("label", p.Label)));
                 return;
             case PropertyKind.Date:
                 if (!String(value, out var date) || !IsDate(date))
-                    issues.Add(new(at, $"{p.Label} is a date, yyyy-MM-dd."));
+                    issues.Add(IssueCodes.NotDate.At(at, ("label", p.Label)));
                 return;
             case PropertyKind.DateTime:
                 if (!String(value, out var moment) || !IsDateTime(moment))
-                    issues.Add(new(at, $"{p.Label} is a date and time with its offset (ISO 8601, e.g. 2026-11-21T09:30:00+02:00)."));
+                    issues.Add(IssueCodes.NotDateTime.At(at, ("label", p.Label)));
                 return;
             case PropertyKind.Url:
                 if (!String(value, out var url) || !IsHttpUrl(url))
-                    issues.Add(new(at, $"{p.Label} is an http or https address."));
+                    issues.Add(IssueCodes.NotUrl.At(at, ("label", p.Label)));
                 return;
             case PropertyKind.Choice:
                 if (!String(value, out var choice) || p.Options?.Contains(choice) != true)
-                    issues.Add(new(at, $"{p.Label} is one of: {string.Join(", ", p.Options ?? [])}."));
+                    issues.Add(IssueCodes.NotOption.At(at, ("label", p.Label), ("options", p.Options ?? [])));
                 return;
             case PropertyKind.Asset when WithdrawnAssets.Is(value):
                 // MD3: a withdrawn file's placeholder is a valid value (replacing it before publishing is checked apart).
@@ -191,7 +191,7 @@ public static class ContentTreeValidator
                 return;
             case PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term:
                 if (!String(value, out var id) || id.Trim().Length is 0 or > MaxIdLength)
-                    issues.Add(new(at, $"{p.Label} is an id of 1 to {MaxIdLength} characters."));
+                    issues.Add(IssueCodes.NotId.At(at, ("label", p.Label), ("max", MaxIdLength)));
                 return;
             case PropertyKind.Lookup:
                 LookupValue(p, value, at, issues);
@@ -199,7 +199,7 @@ public static class ContentTreeValidator
             case PropertyKind.User:
                 // Whether the id is a member of the tenant is checked with the identity service (ValidateContent's second step).
                 if (!String(value, out var user) || user.Trim().Length is 0 || user.Length > MaxIdLength)
-                    issues.Add(new(at, $"{p.Label} is a user id of 1 to {MaxIdLength} characters."));
+                    issues.Add(IssueCodes.NotUserId.At(at, ("label", p.Label), ("max", MaxIdLength)));
                 return;
         }
     }
@@ -215,28 +215,28 @@ public static class ContentTreeValidator
         var recursive = p.Lookup?.Recursive == true;
         if (value.ValueKind != JsonValueKind.Object)
         {
-            issues.Add(new(at, $"{p.Label} is an item of a list: {{ \"key\": …, \"text\": … }}."));
+            issues.Add(IssueCodes.LookupNotItem.At(at, ("label", p.Label)));
             return;
         }
         Item(value, at, p.Label, issues);
         foreach (var member in value.EnumerateObject())
         {
             if (member.Name is "key" or "text" || (member.Name == "path" && recursive)) continue;
-            issues.Add(new($"{at}/{Escape(member.Name)}", $"{p.Label} has no '{member.Name}'."));
+            issues.Add(IssueCodes.LookupUnknownMember.At($"{at}/{Escape(member.Name)}", ("label", p.Label), ("name", member.Name)));
         }
         if (!recursive || !value.TryGetProperty("path", out var path) || path.ValueKind == JsonValueKind.Null) return;
 
         var maxDepth = p.Lookup!.MaxDepth;
         if (path.ValueKind != JsonValueKind.Array || path.GetArrayLength() >= maxDepth)
         {
-            issues.Add(new($"{at}/path", $"{p.Label}'s path is a list of at most {maxDepth - 1} items above it."));
+            issues.Add(IssueCodes.LookupPathTooLong.At($"{at}/path", ("label", p.Label), ("max", maxDepth - 1)));
             return;
         }
         var i = 0;
         foreach (var step in path.EnumerateArray())
         {
             var stepAt = $"{at}/path/{i++}";
-            if (step.ValueKind != JsonValueKind.Object) { issues.Add(new(stepAt, $"{p.Label}'s path holds items {{ key, text }}.")); continue; }
+            if (step.ValueKind != JsonValueKind.Object) { issues.Add(IssueCodes.LookupPathItem.At(stepAt, ("label", p.Label))); continue; }
             Item(step, stepAt, p.Label, issues);
         }
     }
@@ -244,10 +244,10 @@ public static class ContentTreeValidator
     private static void Item(JsonElement item, string at, string label, List<ContentIssue> issues)
     {
         if (!item.TryGetProperty("key", out var key) || !String(key, out var k) || k.Trim().Length is 0 or > MaxIdLength)
-            issues.Add(new($"{at}/key", $"{label}: the key is text of 1 to {MaxIdLength} characters."));
+            issues.Add(IssueCodes.LookupKey.At($"{at}/key", ("label", label), ("max", MaxIdLength)));
         if (item.TryGetProperty("text", out var text) && text.ValueKind != JsonValueKind.Null
             && (!String(text, out var t) || t.Length > MaxLookupTextLength))
-            issues.Add(new($"{at}/text", $"{label}: the text is at most {MaxLookupTextLength} characters."));
+            issues.Add(IssueCodes.LookupText.At($"{at}/text", ("label", label), ("max", MaxLookupTextLength)));
     }
 
     private static void Style(FieldSnapshot field, JsonElement style, string path, List<ContentIssue> issues)
@@ -255,20 +255,20 @@ public static class ContentTreeValidator
         if (style.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) return; // no style: every default applies
         if (style.ValueKind != JsonValueKind.Object)
         {
-            issues.Add(new(path, "Style is a JSON object."));
+            issues.Add(IssueCodes.StyleNotObject.At(path));
             return;
         }
         var known = field.Style.ToDictionary(s => s.Key, StringComparer.Ordinal);
         foreach (var entry in style.EnumerateObject())
         {
             var at = $"{path}/{Escape(entry.Name)}";
-            if (!known.TryGetValue(entry.Name, out var s)) { issues.Add(new(at, $"'{field.Key}' has no style '{entry.Name}'.")); continue; }
+            if (!known.TryGetValue(entry.Name, out var s)) { issues.Add(IssueCodes.UnknownStyle.At(at, ("field", field.Key), ("name", entry.Name))); continue; }
 
             if (entry.Value.ValueKind == JsonValueKind.Object && s.Responsive)
             {
                 foreach (var point in entry.Value.EnumerateObject())
                 {
-                    if (!Breakpoints.Contains(point.Name)) issues.Add(new($"{at}/{Escape(point.Name)}", $"Breakpoints are {string.Join(", ", Breakpoints)}."));
+                    if (!Breakpoints.Contains(point.Name)) issues.Add(IssueCodes.Breakpoints.At($"{at}/{Escape(point.Name)}", ("breakpoints", Breakpoints)));
                     else Token(s, point.Value, $"{at}/{point.Name}", issues);
                 }
             }
@@ -279,7 +279,7 @@ public static class ContentTreeValidator
     private static void Token(StyleProperty s, JsonElement value, string at, List<ContentIssue> issues)
     {
         if (!String(value, out var token) || !s.Values.Contains(token))
-            issues.Add(new(at, $"{s.Label} is one of: {string.Join(", ", s.Values)}{(s.Responsive ? ", or one per breakpoint" : "")}."));
+            issues.Add((s.Responsive ? IssueCodes.StyleTokenResponsive : IssueCodes.StyleToken).At(at, ("label", s.Label), ("values", s.Values)));
     }
 
     /// <summary>A Date value: yyyy-MM-dd, a day that exists.</summary>

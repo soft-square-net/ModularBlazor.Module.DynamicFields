@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 using static soft.square.net.WebApi.Modules.DynamicFields.UnitTests.Samples;
@@ -48,7 +49,9 @@ public class SchemaCacheTests
         var again = engine.Validate(bad, Fields, "tenant-a");
 
         first.Count.ShouldBe(2);
-        again.ShouldBe(first);
+        // Args is a dictionary (compared by reference in the record's equality): compare what each issue says.
+        static string Said(ContentIssue i) => $"{i.Path} {i.Code} {i.Message} {string.Join(",", i.Args ?? new Dictionary<string, string>())}";
+        again.Select(Said).ShouldBe(first.Select(Said));
     }
 
     [Fact]

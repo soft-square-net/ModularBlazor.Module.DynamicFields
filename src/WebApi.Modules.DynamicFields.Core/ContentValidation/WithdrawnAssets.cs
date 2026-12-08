@@ -28,8 +28,8 @@ public static class WithdrawnAssets
     /// <summary>Whether a value is a placeholder: an object with a <c>withdrawn</c> member (its shape is checked by <see cref="Check"/>).</summary>
     public static bool Is(JsonElement value) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(WithdrawnKey, out _);
 
-    /// <summary>The message for a placeholder still in the content (an issue when publishing, a warning otherwise).</summary>
-    public static string ReplaceMessage(FieldProperty p) => $"{p.Label}: the file was withdrawn. Replace it before publishing.";
+    /// <summary>A placeholder still in the content, at <paramref name="at"/> (an issue when publishing, a warning otherwise).</summary>
+    public static ContentIssue Replace(FieldProperty p, string at) => IssueCodes.Withdrawn.At(at, ("label", p.Label));
 
     /// <summary>The problems of a placeholder's shape, at <paramref name="at"/> (the value's JSON Pointer).</summary>
     public static void Check(FieldProperty p, JsonElement value, string at, ICollection<ContentIssue> issues)
@@ -37,34 +37,34 @@ public static class WithdrawnAssets
         var label = p.Label;
         foreach (var member in value.EnumerateObject())
             if (!Members.Contains(member.Name))
-                issues.Add(new($"{at}/{Escape(member.Name)}", $"{label} (withdrawn) has no '{member.Name}'."));
+                issues.Add(IssueCodes.WithdrawnUnknownMember.At($"{at}/{Escape(member.Name)}", ("label", label), ("name", member.Name)));
 
         var withdrawn = value.GetProperty(WithdrawnKey);
         if (withdrawn.ValueKind != JsonValueKind.Object)
-            issues.Add(new($"{at}/{WithdrawnKey}", $"{label} (withdrawn): 'withdrawn' is {{ reason, at }}."));
+            issues.Add(IssueCodes.WithdrawnNotObject.At($"{at}/{WithdrawnKey}", ("label", label)));
         else
         {
             if (!withdrawn.TryGetProperty("reason", out var reason) || reason.ValueKind != JsonValueKind.String || !Reasons.Contains(reason.GetString()))
-                issues.Add(new($"{at}/{WithdrawnKey}/reason", $"{label} (withdrawn): the reason is one of: {string.Join(", ", Reasons)}."));
+                issues.Add(IssueCodes.WithdrawnReason.At($"{at}/{WithdrawnKey}/reason", ("label", label), ("reasons", Reasons)));
             if (!withdrawn.TryGetProperty("at", out var when) || when.ValueKind != JsonValueKind.String
                 || !DateTimeOffset.TryParse(when.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-                issues.Add(new($"{at}/{WithdrawnKey}/at", $"{label} (withdrawn): 'at' is a date and time (ISO 8601)."));
+                issues.Add(IssueCodes.WithdrawnAt.At($"{at}/{WithdrawnKey}/at", ("label", label)));
             foreach (var member in withdrawn.EnumerateObject())
                 if (member.Name is not ("reason" or "at"))
-                    issues.Add(new($"{at}/{WithdrawnKey}/{Escape(member.Name)}", $"{label} (withdrawn) has no '{WithdrawnKey}.{member.Name}'."));
+                    issues.Add(IssueCodes.WithdrawnUnknownMember.At($"{at}/{WithdrawnKey}/{Escape(member.Name)}", ("label", label), ("name", $"{WithdrawnKey}.{member.Name}")));
         }
 
         if (!value.TryGetProperty("itemId", out var item) || item.ValueKind != JsonValueKind.String || item.GetString()!.Trim().Length is 0 or > ContentTreeValidator.MaxIdLength)
-            issues.Add(new($"{at}/itemId", $"{label} (withdrawn): 'itemId' is an id of 1 to {ContentTreeValidator.MaxIdLength} characters."));
+            issues.Add(IssueCodes.WithdrawnItemId.At($"{at}/itemId", ("label", label), ("max", ContentTreeValidator.MaxIdLength)));
         if (value.TryGetProperty("mediaId", out var media) && media.ValueKind != JsonValueKind.Null
             && (media.ValueKind != JsonValueKind.String || media.GetString()!.Trim().Length is 0 or > ContentTreeValidator.MaxIdLength))
-            issues.Add(new($"{at}/mediaId", $"{label} (withdrawn): 'mediaId' is an id of 1 to {ContentTreeValidator.MaxIdLength} characters, or null."));
+            issues.Add(IssueCodes.WithdrawnMediaId.At($"{at}/mediaId", ("label", label), ("max", ContentTreeValidator.MaxIdLength)));
 
         var hasWidth = value.TryGetProperty("width", out var width) && width.ValueKind != JsonValueKind.Null;
         var hasHeight = value.TryGetProperty("height", out var height) && height.ValueKind != JsonValueKind.Null;
-        if (hasWidth && !Size(width)) issues.Add(new($"{at}/width", $"{label} (withdrawn): 'width' is a whole number of pixels, 1 to {MaxSize}."));
-        if (hasHeight && !Size(height)) issues.Add(new($"{at}/height", $"{label} (withdrawn): 'height' is a whole number of pixels, 1 to {MaxSize}."));
-        if (hasWidth != hasHeight) issues.Add(new(at, $"{label} (withdrawn): give both 'width' and 'height', or neither."));
+        if (hasWidth && !Size(width)) issues.Add(IssueCodes.WithdrawnSize.At($"{at}/width", ("label", label), ("name", "width"), ("max", MaxSize)));
+        if (hasHeight && !Size(height)) issues.Add(IssueCodes.WithdrawnSize.At($"{at}/height", ("label", label), ("name", "height"), ("max", MaxSize)));
+        if (hasWidth != hasHeight) issues.Add(IssueCodes.WithdrawnBothSizes.At(at, ("label", label)));
     }
 
     private static bool Size(JsonElement v) => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n is > 0 and <= MaxSize;
@@ -100,7 +100,7 @@ public static class WithdrawnAssets
             if (++nodes > ContentTreeValidator.MaxNodes || depth > ContentTreeValidator.MaxDepth) return;
             if (resolve(node.Field ?? "", node.FieldVersion) is { } field)
                 foreach (var (at, p, _) in In(field, node.Content, $"{path}/content"))
-                    found.Add(new(at, ReplaceMessage(p)));
+                    found.Add(Replace(p, at));
             var children = node.Children ?? [];
             for (var i = 0; i < children.Count; i++)
                 if (children[i] is { } child) Walk(child, $"{path}/children/{i}", depth + 1);
@@ -111,7 +111,7 @@ public static class WithdrawnAssets
 
     /// <summary>A node's placeholders as "replace it before publishing" issues (paths from <c>/content</c>).</summary>
     public static IReadOnlyList<ContentIssue> Find(FieldSnapshot field, JsonElement content) =>
-        [.. In(field, content, "/content").Select(f => new ContentIssue(f.Path, ReplaceMessage(f.Property)))];
+        [.. In(field, content, "/content").Select(f => Replace(f.Property, f.Path))];
 
     private static string Escape(string token) => token.Replace("~", "~0").Replace("/", "~1");
 }

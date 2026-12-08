@@ -1,0 +1,102 @@
+# Issue codes
+
+[العربية](issue-codes.ar.md)
+
+Every problem DynamicFields reports about content carries a stable `code` and the `args` its text needs, beside the
+`message` it always had:
+
+```json
+{ "path": "/content/headline", "message": "«العنوان» من 110 حرفاً على الأكثر.",
+  "code": "max-length", "args": { "label": "العنوان", "max": "110" } }
+```
+
+- `message` is written on the server in the request's language: Arabic when the request's UI culture is Arabic
+  (`Accept-Language: ar`, or `?culture=ar`; the platform's default), English otherwise. A client that shows only
+  `message` needs no change.
+- `code` never changes meaning and is never translated: switch on it to show your own text, an icon or a link. A code is
+  never renamed or reused; a new kind of problem gets a new code.
+- `args` are the values the text names, as text that does not depend on the culture (numbers as `120` or `1.5`, lists
+  joined with `, `). `label` is the property's label as the field gives it.
+
+They come back from `POST /content/validate` (issues and warnings), `POST /content/validate-node` (the editor's check
+while typing, E4), `POST /content/translations/validate` and JSON-LD's skipped nodes. Old producers may still send an
+issue without a code (`code` is then null).
+
+The list, made from `IssueCodes` in `WebApi.Modules.DynamicFields.Core` (a unit test keeps it in step; run the unit tests
+with `DF_UPDATE_DOCS=1` to rewrite it):
+
+<!-- codes -->
+| Code | English | العربية |
+| --- | --- | --- |
+| `too-many-nodes` | A post has at most {max} nodes. | يتسع المنشور لـ {max} عقدة على الأكثر. |
+| `too-deep` | Content nests at most {max} levels. | يتداخل المحتوى حتى {max} مستويات على الأكثر. |
+| `field-not-published` | Field '{field}' version {version} is not published. | الإصدار {version} من الحقل «{field}» غير منشور. |
+| `not-root` | Field '{field}' cannot be a post's root. | لا يمكن أن يكون الحقل «{field}» جذر منشور. |
+| `child-not-allowed` | '{parent}' cannot contain '{field}'. | لا يمكن أن يحتوي «{parent}» على «{field}». |
+| `child-version` | '{parent}' version {parentVersion} contains '{field}' version {pinned}, not {version}. | يحتوي الإصدار {parentVersion} من «{parent}» على الإصدار {pinned} من «{field}»، لا الإصدار {version}. |
+| `too-few-children` | '{field}' needs at least {min} '{child}' (has {count}). | يحتاج «{field}» إلى {min} من «{child}» على الأقل (الموجود {count}). |
+| `too-many-children` | '{field}' holds at most {max} '{child}' (has {count}). | يتسع «{field}» لـ {max} من «{child}» على الأكثر (الموجود {count}). |
+| `child-missing` | A child node is missing. | توجد عقدة فرعية مفقودة. |
+| `node-id-invalid` | A node id is 1 to {max} characters, without spaces around it. | معرّف العقدة من 1 إلى {max} حرفاً، بلا مسافات حوله. |
+| `node-id-reserved` | '{id}' is the root's key in overlays, not a node id. | «{id}» هو مفتاح الجذر في الطبقات، وليس معرّف عقدة. |
+| `node-id-twice` | Node id '{id}' is used twice (also at '{other}'). | معرّف العقدة «{id}» مستخدم مرتين (وأيضاً في «{other}»). |
+| `node-id-twice-root` | Node id '{id}' is used twice (also at the root). | معرّف العقدة «{id}» مستخدم مرتين (وأيضاً في الجذر). |
+| `content-not-object` | Content is a JSON object. | المحتوى كائن JSON. |
+| `unknown-value` | '{field}' has no value '{name}'. | ليس للحقل «{field}» قيمة «{name}». |
+| `required` | {label} is required. | «{label}» مطلوب. |
+| `not-list` | {label} is a list. | «{label}» قائمة. |
+| `list-empty` | {label} needs at least one value. | «{label}» يحتاج إلى قيمة واحدة على الأقل. |
+| `too-many-values` | {label} has at most {max} values. | «{label}» يتسع لـ {max} قيم على الأكثر. |
+| `not-text` | {label} is text. | «{label}» نص. |
+| `min-length` | {label} has at least {min} characters. | «{label}» من {min} أحرف على الأقل. |
+| `max-length` | {label} has at most {max} characters. | «{label}» من {max} حرفاً على الأكثر. |
+| `not-integer` | {label} is a whole number. | «{label}» عدد صحيح. |
+| `not-number` | {label} is a number. | «{label}» رقم. |
+| `minimum` | {label} is at least {min}. | «{label}» لا يقل عن {min}. |
+| `maximum` | {label} is at most {max}. | «{label}» لا يزيد على {max}. |
+| `not-boolean` | {label} is true or false. | «{label}» صواب أو خطأ. |
+| `not-date` | {label} is a date, yyyy-MM-dd. | «{label}» تاريخ بالصيغة yyyy-MM-dd. |
+| `not-date-time` | {label} is a date and time with its offset (ISO 8601, e.g. 2026-11-21T09:30:00+02:00). | «{label}» تاريخ ووقت مع فرق التوقيت (ISO 8601، مثل 2026-11-21T09:30:00+02:00). |
+| `not-url` | {label} is an http or https address. | «{label}» عنوان http أو https. |
+| `not-option` | {label} is one of: {options}. | «{label}» واحد من: {options}. |
+| `not-id` | {label} is an id of 1 to {max} characters. | «{label}» معرّف من 1 إلى {max} حرفاً. |
+| `not-user-id` | {label} is a user id of 1 to {max} characters. | «{label}» معرّف مستخدم من 1 إلى {max} حرفاً. |
+| `lookup-not-item` | {label} is an item of a list: { "key": …, "text": … }. | «{label}» عنصر من قائمة: { "key": …, "text": … }. |
+| `lookup-unknown-member` | {label} has no '{name}'. | ليس لـ«{label}» «{name}». |
+| `lookup-path-too-long` | {label}'s path is a list of at most {max} items above it. | مسار «{label}» قائمة من {max} عناصر على الأكثر فوقه. |
+| `lookup-path-item` | {label}'s path holds items { key, text }. | مسار «{label}» يضم عناصر { key, text }. |
+| `lookup-key` | {label}: the key is text of 1 to {max} characters. | «{label}»: المفتاح نص من 1 إلى {max} حرفاً. |
+| `lookup-text` | {label}: the text is at most {max} characters. | «{label}»: النص من {max} حرفاً على الأكثر. |
+| `lookup-unavailable` | {label}: the list could not be checked. {reason} | «{label}»: تعذّر التحقق من القائمة. {reason} |
+| `lookup-not-in-list` | {label}: '{key}' is not in the list. | «{label}»: «{key}» ليس في القائمة. |
+| `lookup-not-in-field-list` | {label}: '{key}' is not in the list for this field. | «{label}»: «{key}» ليس في قائمة هذا الحقل. |
+| `lookup-parent-first` | {label}: choose the value of '{parent}' first. | «{label}»: اختر قيمة «{parent}» أولاً. |
+| `lookup-wrong-parent` | {label}: '{text}' does not belong to the value chosen above it. | «{label}»: «{text}» لا يتبع القيمة المختارة فوقه. |
+| `lookup-too-deep` | {label} goes at most {max} levels deep. | «{label}» يصل إلى {max} مستويات عمقاً على الأكثر. |
+| `lookup-not-under-root` | {label}: '{text}' is not under the field's starting item. | «{label}»: «{text}» ليس تحت عنصر البداية في الحقل. |
+| `lookup-not-under-parent` | {label}: '{text}' is not under the item above it. | «{label}»: «{text}» ليس تحت العنصر الذي فوقه. |
+| `lookup-not-leaf` | {label}: choose a more specific item than '{text}'. | «{label}»: اختر عنصراً أدق من «{text}». |
+| `users-unavailable` | {label}: the people could not be checked. {reason} | «{label}»: تعذّر التحقق من الأشخاص. {reason} |
+| `user-not-member` | {label}: '{user}' is not a member of this tenant. | «{label}»: «{user}» ليس عضواً في هذا المستأجر. |
+| `withdrawn` | {label}: the file was withdrawn. Replace it before publishing. | «{label}»: سُحب الملف. استبدله قبل النشر. |
+| `withdrawn-unknown-member` | {label} (withdrawn) has no '{name}'. | ليس لـ«{label}» (المسحوب) «{name}». |
+| `withdrawn-not-object` | {label} (withdrawn): 'withdrawn' is { reason, at }. | «{label}» (المسحوب): «withdrawn» هو { reason, at }. |
+| `withdrawn-reason` | {label} (withdrawn): the reason is one of: {reasons}. | «{label}» (المسحوب): السبب واحد من: {reasons}. |
+| `withdrawn-at` | {label} (withdrawn): 'at' is a date and time (ISO 8601). | «{label}» (المسحوب): «at» تاريخ ووقت (ISO 8601). |
+| `withdrawn-item-id` | {label} (withdrawn): 'itemId' is an id of 1 to {max} characters. | «{label}» (المسحوب): «itemId» معرّف من 1 إلى {max} حرفاً. |
+| `withdrawn-media-id` | {label} (withdrawn): 'mediaId' is an id of 1 to {max} characters, or null. | «{label}» (المسحوب): «mediaId» معرّف من 1 إلى {max} حرفاً، أو null. |
+| `withdrawn-size` | {label} (withdrawn): '{name}' is a whole number of pixels, 1 to {max}. | «{label}» (المسحوب): «{name}» عدد صحيح من البكسلات، من 1 إلى {max}. |
+| `withdrawn-both-sizes` | {label} (withdrawn): give both 'width' and 'height', or neither. | «{label}» (المسحوب): أعطِ «width» و«height» معاً، أو لا تعطِ أياً منهما. |
+| `style-not-object` | Style is a JSON object. | التنسيق كائن JSON. |
+| `unknown-style` | '{field}' has no style '{name}'. | ليس للحقل «{field}» تنسيق «{name}». |
+| `breakpoints` | Breakpoints are {breakpoints}. | نقاط التحول هي {breakpoints}. |
+| `style-token` | {label} is one of: {values}. | «{label}» واحد من: {values}. |
+| `style-token-responsive` | {label} is one of: {values}, or one per breakpoint. | «{label}» واحد من: {values}، أو واحد لكل نقطة تحول. |
+| `translation-language` | The language is a BCP 47 tag such as ar, en or en-GB. | اللغة وسم BCP 47 مثل ar أو en أو en-GB. |
+| `translation-no-node` | The content has no node '{id}'. | ليس في المحتوى عقدة «{id}». |
+| `not-translated` | {label} is not translated. | «{label}» لا يُترجم. |
+| `translation-missing` | The translation of {label} is missing: leave the key out instead. | ترجمة «{label}» مفقودة: احذف المفتاح بدلاً من ذلك. |
+| `translation-hash` | The translation of {label} needs the hash of its source value. | ترجمة «{label}» تحتاج إلى بصمة قيمتها الأصلية. |
+| `translation-not-list` | {label} is a list of texts. | «{label}» قائمة نصوص. |
+| `translation-empty` | The translation of {label} is empty: leave it out instead. | ترجمة «{label}» فارغة: احذفها بدلاً من ذلك. |
+<!-- /codes -->
