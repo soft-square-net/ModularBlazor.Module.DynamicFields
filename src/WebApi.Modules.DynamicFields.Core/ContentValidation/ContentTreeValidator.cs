@@ -193,6 +193,11 @@ public static class ContentTreeValidator
                 if (!String(value, out var id) || id.Trim().Length is 0 or > MaxIdLength)
                     issues.Add(IssueCodes.NotId.At(at, ("label", p.Label), ("max", MaxIdLength)));
                 return;
+            case PropertyKind.Embed:
+                // The shape; the provider and the tenant's list are checked after both engines (EmbedReferences).
+                if (!String(value, out var embed) || embed.Length is 0 or > EmbedProviders.MaxUrlLength || embed.Trim().Length == 0)
+                    issues.Add(IssueCodes.NotEmbed.At(at, ("label", p.Label), ("max", EmbedProviders.MaxUrlLength)));
+                return;
             case PropertyKind.Lookup or PropertyKind.Reference:
                 // A reference is a posts lookup item, { key, text }; Content's answer is the second step.
                 LookupValue(p, value, at, issues);

@@ -1181,6 +1181,57 @@
         }
       }
     },
+    "/api/dynamicfields/embeds/settings": {
+      "get": {
+        "tags": [
+          "Embeds"
+        ],
+        "summary": "The embed providers (X, YouTube, Instagram, Facebook video, a generic iframe), whether the tenant allows each, and the hosts the iframe entry accepts.",
+        "operationId": "DynamicFields_GetEmbedSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/embeds/preview": {
+      "get": {
+        "tags": [
+          "Embeds"
+        ],
+        "summary": "What an embed address is: its provider and item, whether the tenant allows it, the player's address, and the provider's oEmbed title, author and thumbnail (plain text; cached).",
+        "operationId": "DynamicFields_PreviewEmbed",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/schemas/2026-12/{name}": {
       "get": {
         "tags": [
@@ -2240,6 +2291,147 @@
           }
         }
       },
+      "EmbedPreview": {
+        "required": [
+          "url",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canonicalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "frameUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailWidth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "thumbnailHeight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "EmbedProviderInfo": {
+        "required": [
+          "key",
+          "name",
+          "allowed",
+          "ampElement"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "ampElement": {
+            "type": "string"
+          }
+        }
+      },
+      "EmbedSettingsDto": {
+        "required": [
+          "providers",
+          "iframeHosts"
+        ],
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmbedProviderInfo"
+            }
+          },
+          "iframeHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EmbedTarget": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ExpectedDisplay": {
         "required": [
           "field",
@@ -2654,6 +2846,16 @@
               },
               {
                 "$ref": "#/components/schemas/ReferenceTarget"
+              }
+            ]
+          },
+          "embed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmbedTarget"
               }
             ]
           }
@@ -3459,7 +3661,8 @@
           "Term",
           "Lookup",
           "User",
-          "Reference"
+          "Reference",
+          "Embed"
         ],
         "type": "string"
       },
@@ -4491,6 +4694,9 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Embeds"
     },
     {
       "name": "Schemas"

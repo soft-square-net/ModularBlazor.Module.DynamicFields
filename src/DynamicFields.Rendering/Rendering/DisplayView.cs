@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
+using soft.square.net.DynamicFields.Rendering.Embeds;
 using soft.square.net.DynamicFields.Rendering.Host;
 using soft.square.net.DynamicFields.Rendering.Model;
 using soft.square.net.DynamicFields.Rendering.Nodes;
@@ -320,6 +321,12 @@ public sealed class DisplayView : ComponentBase
             if (p.Kind == PropertyKind.Reference)
             {
                 foreach (var item in Values.Items(value)) Reference(node, scope, p, item, attributes, card: shownAs == "card");
+                return;
+            }
+
+            if (p.Kind == PropertyKind.Embed)
+            {
+                foreach (var item in Values.Items(value)) Embed(node, item, attributes, link: shownAs == "link");
                 return;
             }
 
@@ -675,6 +682,47 @@ public sealed class DisplayView : ComponentBase
                 else b.AddContent(_seq++, concept.Name);
                 b.CloseElement();
             }
+            b.CloseElement();
+        }
+
+        /// <summary>
+        /// An Embed value (<see cref="EmbedMarkup"/>): on a web page a <c>figure</c> with the consent placeholder (the
+        /// player loads only when the reader asks), on AMP the provider's AMP component, in previews (the studio, the
+        /// builder) a preview card without any of the provider's frames or scripts. As a <c>link</c>, or when the address is
+        /// not one a provider has, or the tenant no longer allows its provider, or inside another link: a link to it.
+        /// </summary>
+        private void Embed(DisplayNode node, JsonElement item, Dictionary<string, object> attributes, bool link)
+        {
+            if (Values.Id(item)?.Trim() is not { Length: > 0 } url) return;
+            var match = EmbedProviders.Match(url, anyIframe: true);
+            if (match is not null && _sources.EmbedProviders is { } allowed && !allowed.Contains(match.Provider.Key)) match = null;
+            var facts = _sources.Embed(url);
+            if (link || match is null || _inLink > 0)
+            {
+                var safe = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+                b.OpenElement(_seq++, _inLink > 0 || !safe ? "span" : "a");
+                if (_inLink == 0 && safe)
+                {
+                    b.AddAttribute(_seq++, "href", match?.Url ?? url);
+                    b.AddAttribute(_seq++, "rel", "noopener nofollow external");
+                }
+                Common(node, NodeKinds.Value, new(attributes) { ["data-df-embed-link"] = "" });
+                b.AddContent(_seq++, Values.Localized(node.Label, _culture) ?? facts?.Title ?? match?.Url ?? url);
+                b.CloseElement();
+                return;
+            }
+
+            var own = new Dictionary<string, object>(attributes)
+            {
+                ["data-df-embed"] = "",
+                ["data-df-provider"] = match.Provider.Key
+            };
+            if (view.Preview) own["data-df-embed-card"] = "";
+            b.OpenElement(_seq++, "figure");
+            Common(node, NodeKinds.Value, own);
+            b.AddMarkupContent(_seq++, view.Preview ? EmbedMarkup.Card(match, facts, _culture)
+                : _amp ? EmbedMarkup.Amp(match, facts, _culture)
+                : EmbedMarkup.Consent(match, facts, _culture));
             b.CloseElement();
         }
 

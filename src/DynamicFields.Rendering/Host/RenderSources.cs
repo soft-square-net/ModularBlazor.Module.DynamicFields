@@ -73,6 +73,13 @@ public sealed record RenderPost(
     DateTimeOffset? PublishedAt = null,
     bool Live = true);
 
+/// <summary>
+/// What the provider's oEmbed said about an Embed value's item, as plain text: its title, author and thumbnail
+/// (DynamicFields' <c>GET /embeds/preview</c> gives them; the host passes them by the address as stored). The consent
+/// placeholder shows the title and author; only the studio's preview card shows the thumbnail.
+/// </summary>
+public sealed record RenderEmbed(string? Title = null, string? AuthorName = null, string? ThumbnailUrl = null);
+
 /// <summary>The publisher, for JSON-LD and <c>og:site_name</c>.</summary>
 public sealed record RenderPublisher(string Name, string? Url = null, string? LogoUrl = null, int? LogoWidth = null, int? LogoHeight = null);
 
@@ -96,6 +103,15 @@ public sealed record RenderSources
     /// <summary>Posts named by Reference values, by post id.</summary>
     public IReadOnlyDictionary<string, RenderPost>? Posts { get; init; }
 
+    /// <summary>What oEmbed said about the items Embed values name, by the address as stored (RenderNeeds.Embeds lists them).</summary>
+    public IReadOnlyDictionary<string, RenderEmbed>? Embeds { get; init; }
+
+    /// <summary>
+    /// The embed providers the tenant allows now (keys: <c>x</c>, <c>youtube</c>, <c>instagram</c>, <c>facebook</c>,
+    /// <c>iframe</c>); an Embed value of another provider shows as a link only. Null: all (the content was checked when saved).
+    /// </summary>
+    public IReadOnlySet<string>? EmbedProviders { get; init; }
+
     /// <summary>Author pages for bylines written as text (the <c>author</c> value), by the name as written.</summary>
     public IReadOnlyDictionary<string, RenderPerson>? Authors { get; init; }
 
@@ -116,6 +132,7 @@ public sealed record RenderSources
     /// <summary>A relative address (<c>/api/...</c>) under <see cref="AssetOrigin"/>.</summary>
     public string? Absolute(string? url) =>
         url is { Length: > 1 } && url[0] == '/' && url[1] != '/' && AssetOrigin is { Length: > 0 } origin ? origin.TrimEnd('/') + url : url;
+    public RenderEmbed? Embed(string? url) => url is null ? null : Embeds?.GetValueOrDefault(url);
     public RenderConcept? Concept(string? id) => id is null ? null : Concepts?.GetValueOrDefault(id);
     public RenderPerson? User(string? id) => id is null ? null : Users?.GetValueOrDefault(id);
 

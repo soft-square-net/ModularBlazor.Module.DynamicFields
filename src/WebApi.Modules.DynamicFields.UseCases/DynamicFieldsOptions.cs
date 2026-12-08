@@ -43,6 +43,43 @@ public sealed class DynamicFieldsOptions
     /// tree is checked.
     /// </summary>
     public string ApiBaseUrl { get; set; } = "http://localhost:5080";
+
+    /// <summary>The Embed kind: which providers are allowed (for the host and per tenant) and how oEmbed is asked.</summary>
+    public EmbedOptions Embeds { get; set; } = new();
+}
+
+/// <summary>
+/// The Embed kind's settings (section <c>DynamicFields:Embeds</c>). Provider lists are comma-separated keys:
+/// <c>x</c>, <c>youtube</c>, <c>instagram</c>, <c>facebook</c>, <c>iframe</c>.
+/// </summary>
+public sealed class EmbedOptions
+{
+    /// <summary>The providers every tenant allows unless <see cref="Tenants"/> says otherwise. The generic <c>iframe</c> is off.</summary>
+    public string Providers { get; set; } = "x,youtube,instagram,facebook";
+
+    /// <summary>
+    /// A tenant's own provider list, by tenant id (<c>DynamicFields:Embeds:Tenants:acme = youtube,x</c>), instead of
+    /// <see cref="Providers"/>; empty: none at all.
+    /// </summary>
+    public Dictionary<string, string> Tenants { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The hosts the generic <c>iframe</c> entry accepts (a host and its subdomains), comma-separated; empty: none.</summary>
+    public string IframeHosts { get; set; } = "";
+
+    /// <summary>A tenant's own iframe hosts, by tenant id, instead of <see cref="IframeHosts"/>.</summary>
+    public Dictionary<string, string> TenantIframeHosts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How long one oEmbed request may take, in seconds (1 to 30).</summary>
+    public int OEmbedTimeoutSeconds { get; set; } = 5;
+
+    /// <summary>How long an oEmbed answer is kept, in minutes (a failure: one minute); 0 keeps none.</summary>
+    public int OEmbedCacheMinutes { get; set; } = 60;
+
+    /// <summary>
+    /// A Facebook app's access token (<c>app-id|client-token</c>): Instagram and Facebook answer oEmbed only with one.
+    /// Empty: their previews have the provider and the address only.
+    /// </summary>
+    public string FacebookAccessToken { get; set; } = "";
 }
 
 /// <summary>The engines that check content (<see cref="DynamicFieldsOptions.ValidationEngine"/>).</summary>

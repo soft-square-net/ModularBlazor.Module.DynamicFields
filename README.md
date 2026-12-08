@@ -430,6 +430,16 @@ Starter posts installed before this version have no `staffAuthors`: installing a
 add the value in the builder (key `staffAuthors`, kind Person, Multiple) and publish, or delete and reinstall an
 unused starter.
 
+### Embeds
+
+An **Embed** value is the https address of another site's post or video: a tweet, a YouTube video, an Instagram post or
+reel, a Facebook video, or (off by default) a page on a host the tenant lists, the generic `iframe` entry. Configured
+with `embed: { providers? }` (none: any provider the tenant allows). The starter `block.embed` (address and caption)
+is in every starter body. Pages show a consent placeholder and load nothing of the provider until the reader asks; AMP
+pages use `amp-twitter`, `amp-youtube`, `amp-instagram`, `amp-facebook` or `amp-iframe`. `GET /embeds/settings` and
+`GET /embeds/preview?url=` (oEmbed text, fetched server-side with a timeout and cached; never the provider's HTML).
+Details, settings and the host's part: [docs/embed-kind.md](docs/embed-kind.md) ([العربية](docs/embed-kind.ar.md)).
+
 ### Post references
 
 A **Reference** value names another post of the tenant: `{ "key": "<post id>", "text": "<headline when picked>" }` (an

@@ -201,7 +201,7 @@ public sealed partial class FieldBuilderState
         PropertyKind.RichText => [IndexAs.Text],
         PropertyKind.Integer or PropertyKind.Decimal => [IndexAs.Number, IndexAs.Exists],
         PropertyKind.Date or PropertyKind.DateTime => [IndexAs.Date, IndexAs.Exists],
-        PropertyKind.Choice or PropertyKind.Term or PropertyKind.Keyword or PropertyKind.Lookup or PropertyKind.User or PropertyKind.Reference => [IndexAs.Keyword, IndexAs.Exists],
+        PropertyKind.Choice or PropertyKind.Term or PropertyKind.Keyword or PropertyKind.Lookup or PropertyKind.User or PropertyKind.Reference or PropertyKind.Embed => [IndexAs.Keyword, IndexAs.Exists],
         PropertyKind.Asset => [IndexAs.Exists],
         _ => []
     };
@@ -224,6 +224,7 @@ public sealed partial class FieldBuilderState
         PropertyKind.Lookup => "Item of a list",
         PropertyKind.User => "Person (member)",
         PropertyKind.Reference => "Post reference",
+        PropertyKind.Embed => "Embed (post or video of another site)",
         _ => kind.ToString()
     };
 
@@ -465,6 +466,9 @@ public sealed partial class FieldBuilderState
         /// <summary>A Reference value's JSON-LD relation.</summary>
         public ReferenceRelation Relation { get; set; } = ReferenceRelation.Mentions;
 
+        /// <summary>The providers an Embed value may come from (keys; none: any the tenant allows).</summary>
+        public HashSet<string> EmbedProviders { get; set; } = new(StringComparer.Ordinal);
+
         public static PropertyRow From(FieldProperty p) => new()
         {
             Key = p.Key,
@@ -489,7 +493,8 @@ public sealed partial class FieldBuilderState
             Widget = p.Widget,
             Picker = p.Picker,
             ReferenceKinds = [.. (p.Reference?.PostKinds ?? []).Select(k => new LookupItem(k, k))],
-            Relation = p.Reference?.Relation ?? ReferenceRelation.Mentions
+            Relation = p.Reference?.Relation ?? ReferenceRelation.Mentions,
+            EmbedProviders = new HashSet<string>(p.Embed?.Providers ?? [], StringComparer.Ordinal)
         };
 
         /// <summary>
@@ -520,7 +525,7 @@ public sealed partial class FieldBuilderState
             Kind = Kind,
             Required = Required,
             Multiple = Multiple,
-            SchemaProperty = Kind == PropertyKind.Reference ? null : Blank(SchemaProperty),
+            SchemaProperty = Kind is PropertyKind.Reference or PropertyKind.Embed ? null : Blank(SchemaProperty),
             Translatable = IsText && !Translatable ? false : null,
             HelpText = Blank(HelpText),
             MinLength = IsText ? MinLength : null,
@@ -536,6 +541,9 @@ public sealed partial class FieldBuilderState
             Picker = Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term ? Blank(Picker) : null,
             Reference = Kind == PropertyKind.Reference
                 ? new ReferenceTarget { PostKinds = ReferenceKinds.Count > 0 ? [.. ReferenceKinds.Select(k => k.Key).Distinct()] : null, Relation = Relation }
+                : null,
+            Embed = Kind == PropertyKind.Embed
+                ? new EmbedTarget { Providers = EmbedProviders.Count > 0 ? [.. soft.square.net.DynamicFields.Rendering.Embeds.EmbedProviders.All.Select(e => e.Key).Where(EmbedProviders.Contains)] : null }
                 : null
         };
 

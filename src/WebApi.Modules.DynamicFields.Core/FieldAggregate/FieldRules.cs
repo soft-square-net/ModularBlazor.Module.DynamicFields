@@ -32,6 +32,9 @@ public static partial class FieldRules
     /// <summary>The most post kinds a Reference value may be limited to.</summary>
     public const int MaxReferenceKinds = 20;
 
+    /// <summary>The most providers an Embed value may be limited to (every provider once).</summary>
+    public static int MaxEmbedProviders => EmbedProviders.All.Count;
+
     /// <summary>The most values of one field Search indexes (<see cref="FieldProperty.Index"/>), so mappings stay small.</summary>
     public const int MaxIndexedValues = 20;
     public const int IndexNameMaxLength = 160;
@@ -103,6 +106,7 @@ public static partial class FieldRules
         [PropertyKind.Keyword] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Lookup] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Reference] = [IndexAs.Keyword, IndexAs.Exists],
+        [PropertyKind.Embed] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Asset] = [IndexAs.Exists],
         [PropertyKind.User] = [IndexAs.Keyword, IndexAs.Exists]
     };
@@ -355,6 +359,16 @@ public static partial class FieldRules
         else if (p.Reference is not null)
             throw new DomainException($"Property '{key}': only a Reference property has reference targets.");
 
+        EmbedTarget? embed = null;
+        if (p.Kind == PropertyKind.Embed)
+        {
+            if (schemaProperty is not null)
+                throw new DomainException($"Embed '{key}' shows another site's post or video; it is not published as a schema.org property.");
+            embed = CheckEmbed(key, p.Embed);
+        }
+        else if (p.Embed is not null)
+            throw new DomainException($"Property '{key}': only an Embed property has embed providers.");
+
         var group = string.IsNullOrWhiteSpace(p.Group) ? null : p.Group.Trim();
         var index = p.Index is null ? null : CheckIndex(key, p.Kind, p.Index);
         var widget = CheckWidget($"Property '{key}'", p with { Key = key }, p.Widget);
@@ -367,7 +381,24 @@ public static partial class FieldRules
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
-            UnitId = unitId, Widget = widget, Picker = picker, Reference = reference };
+            UnitId = unitId, Widget = widget, Picker = picker, Reference = reference, Embed = embed };
+    }
+
+    /// <summary>
+    /// An Embed value's providers: known keys (<see cref="EmbedProviders.All"/>), lowercased, each once (none: any the
+    /// tenant allows). Null means any.
+    /// </summary>
+    private static EmbedTarget CheckEmbed(string key, EmbedTarget? target)
+    {
+        var providers = new List<string>();
+        foreach (var name in target?.Providers ?? [])
+        {
+            if (EmbedProviders.Find(name) is not { } provider)
+                throw new DomainException($"Embed '{key}': '{name}' is not a provider ({string.Join(", ", EmbedProviders.All.Select(e => e.Key))}).");
+            providers.Add(provider.Key);
+        }
+        Unique(providers, $"provider of '{key}'");
+        return new EmbedTarget(providers.Count > 0 ? providers : null);
     }
 
     /// <summary>

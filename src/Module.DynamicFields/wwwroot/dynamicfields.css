@@ -491,3 +491,18 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-seo-ai__list { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.25rem; }
 .df-seo-ai__list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .df-seo-ai__label { font-weight: 500; }
+
+/* Embed values (research #19): the editor's preview card. Text and one thumbnail, never the provider's frame or script.
+   Theme tokens only; logical properties, so it mirrors in RTL. */
+.df-embed-card { display: flex; gap: 12px; align-items: flex-start; margin-block-start: 6px; padding: 8px 12px;
+  border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius);
+  background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.df-embed-thumb { inline-size: 96px; block-size: auto; max-block-size: 72px; object-fit: cover; border-radius: var(--mud-default-borderradius); flex: none; }
+.df-embed-text { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; }
+.df-embed-provider { font-size: .75rem; font-weight: 600; color: var(--mud-palette-primary); }
+.df-embed-title { font-weight: 500; overflow-wrap: anywhere; }
+.df-embed-author, .df-embed-note { font-size: .8125rem; color: var(--mud-palette-text-secondary); }
+.df-embed-warning { font-size: .8125rem; color: var(--mud-palette-warning-darken, var(--mud-palette-warning)); }
+.df-embed-providers { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.df-embed-providers > legend { inline-size: 100%; margin-block-end: 4px; }
+.df-embed-providers > p { inline-size: 100%; }

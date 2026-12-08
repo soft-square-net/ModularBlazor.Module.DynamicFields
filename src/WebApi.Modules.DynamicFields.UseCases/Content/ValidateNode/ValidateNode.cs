@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Embeds;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate;
 
@@ -18,7 +19,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate
 public sealed record ValidateNodeQuery(string Field, int FieldVersion, JsonElement Content, JsonElement Style)
     : IQuery<Result<ContentReport>>;
 
-public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IUserNames users, IContentValidator validator, ITenantContext tenant) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
+public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IUserNames users, IContentValidator validator, ITenantContext tenant, EmbedPolicy? embeds = null) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
 {
     public async ValueTask<Result<ContentReport>> Handle(ValidateNodeQuery query, CancellationToken ct)
     {
@@ -30,6 +31,7 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
         var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, query.Content, query.Style);
         await LookupReferences.CheckAsync([(node, version.Snapshot, "")], lookups, issues, ct);
         await UserReferences.CheckAsync([(node, version.Snapshot, "")], users, issues, ct);
+        EmbedReferences.Check([(node, version.Snapshot, "")], embeds?.Current ?? EmbedRules.Defaults, issues);
         // MD3: a withdrawn file's placeholder is kept on save, with a warning to replace it before publishing.
         return ContentReport.Of(issues, WithdrawnAssets.Find(version.Snapshot, query.Content));
     }

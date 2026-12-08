@@ -24,6 +24,7 @@
   <!-- The kinds' search and sharing defaults: one file shared with DynamicFields.Rendering (see the file's header). -->
   <ItemGroup>
     <Compile Include="..\Shared\SeoDefaults.cs" Link="FieldAggregate\SeoDefaults.cs" />
+    <Compile Include="..\Shared\EmbedProviders.cs" Link="FieldAggregate\EmbedProviders.cs" />
   </ItemGroup>
 
   <!-- The API's wire types (validate, JSON-LD, displays), shared with other modules as a package. -->

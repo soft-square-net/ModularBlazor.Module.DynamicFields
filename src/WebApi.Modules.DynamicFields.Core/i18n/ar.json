@@ -75,6 +75,10 @@
   "{label}: the posts could not be checked. {reason}": "«{label}»: تعذّر التحقق من المنشورات. {reason}",
   "{label}: '{key}' is not a published post.": "«{label}»: «{key}» ليس منشوراً سبق نشره.",
   "{label}: '{key}' is not a published post of the kinds it takes: {kinds}.": "«{label}»: «{key}» ليس منشوراً سبق نشره من الأنواع التي تقبلها هذه القيمة: {kinds}.",
+  "{label} is the https address of a post or a video, at most {max} characters.": "«{label}» عنوان https لمنشور أو مقطع فيديو، بحد أقصى {max} حرفاً.",
+  "{label}: '{url}' is not the address of a post or a video the embeds know (a tweet, a YouTube video, an Instagram post, a Facebook video).": "«{label}»: «{url}» ليس عنوان منشور أو فيديو تعرفه التضمينات (تغريدة، فيديو يوتيوب، منشور إنستغرام، فيديو فيسبوك).",
+  "{label} takes only {providers}; '{url}' is from {provider}.": "«{label}» لا تقبل إلا {providers}؛ و«{url}» من {provider}.",
+  "{label}: this site does not allow embeds from {provider}.": "«{label}»: لا يسمح هذا الموقع بالتضمين من {provider}.",
   "{label}: the file was withdrawn. Replace it before publishing.": "«{label}»: سُحب الملف. استبدله قبل النشر.",
   "{label} (withdrawn) has no '{name}'.": "ليس لـ«{label}» (المسحوب) «{name}».",
   "{label} (withdrawn): 'withdrawn' is { reason, at }.": "«{label}» (المسحوب): «withdrawn» هو { reason, at }.",
@@ -97,5 +101,6 @@
   "{label} is a list of texts.": "«{label}» قائمة نصوص.",
   "The translation of {label} is empty: leave it out instead.": "ترجمة «{label}» فارغة: احذفها بدلاً من ذلك.",
   "Send the content tree's root node.": "أرسل عقدة الجذر لشجرة المحتوى.",
+  "Send the https address of a post or a video, at most {0} characters.": "أرسل عنوان https لمنشور أو مقطع فيديو، بحد أقصى {0} حرفاً.",
   "Field '{0}' version {1} is not published.": "الإصدار {1} من الحقل «{0}» غير منشور."
 }

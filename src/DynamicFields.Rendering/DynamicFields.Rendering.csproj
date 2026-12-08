@@ -29,12 +29,13 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- The kinds' search and sharing defaults: one file shared with Core (see the file's header). -->
+  <!-- The kinds' search and sharing defaults and the embed providers: files shared with Core (see each file's header). -->
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);DF_RENDERING</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\SeoDefaults.cs" Link="Head\SeoDefaults.cs" />
+    <Compile Include="..\Shared\EmbedProviders.cs" Link="Embeds\EmbedProviders.cs" />
   </ItemGroup>
 
   <ItemGroup>

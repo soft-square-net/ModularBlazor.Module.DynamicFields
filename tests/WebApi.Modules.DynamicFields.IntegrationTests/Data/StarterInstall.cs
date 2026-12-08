@@ -78,7 +78,7 @@ public sealed class StarterInstall : IDisposable
         (await NewsAsync()).LatestVersion.ShouldBe(1);
 
         var run = await UpgradeAsync(dryRun: false);
-        run.Installed.ShouldBe(["block.section", "block.body"]);
+        run.Installed.ShouldBe(["block.embed", "block.section", "block.body"]);
         run.Upgraded.ShouldBe(dry.Upgraded);
 
         var news = await NewsAsync();

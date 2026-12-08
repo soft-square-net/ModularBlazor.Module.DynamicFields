@@ -34,7 +34,8 @@ public static class DisplayNodeKinds
         [PropertyKind.Choice] = ["text", "badge"],
         [PropertyKind.Lookup] = ["text", "badge"],
         [PropertyKind.User] = ["byline"],
-        [PropertyKind.Reference] = ["card", "link"]
+        [PropertyKind.Reference] = ["card", "link"],
+        [PropertyKind.Embed] = ["embed", "link"]
     };
 }
 
