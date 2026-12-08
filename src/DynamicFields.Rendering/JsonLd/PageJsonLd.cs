@@ -9,7 +9,8 @@ namespace soft.square.net.DynamicFields.Rendering.JsonLd;
 /// <summary>
 /// A post as schema.org JSON-LD, for its page's head: DynamicFields' <c>JsonLdBuilder</c> (the root's values under their
 /// schema.org names; contents in reading order: images to <c>image</c>, videos to <c>video</c>, audio to <c>audio</c>,
-/// galleries' media to <c>associatedMedia</c>, quotations to <c>citation</c>, text to <c>articleBody</c> or <c>text</c>)
+/// galleries' media to <c>associatedMedia</c>, quotations to <c>citation</c>, editors' corrections and clarifications to
+/// <c>correction</c> as <c>CorrectionComment</c>s, text to <c>articleBody</c> or <c>text</c>)
 /// with what the SEO design adds (docs/displays.md, "schema.org and JSON-LD"; Module.Seo page-rules.md):
 /// <list type="bullet">
 /// <item>Concepts are typed objects in <c>about</c> and <c>mentions</c> (<c>{ @type, name, description, sameAs, url }</c>);
@@ -144,6 +145,14 @@ public static class PageJsonLd
                         Values(quote, field, child.Content);
                         Add(ld, "citation", quote);
                         break;
+                    case "correction":
+                        // Proposal #20: the post's schema.org correction (an update is not one: dateModified says it changed).
+                        if (Rendering.Values.Text(Rendering.Values.Get(child.Content,
+                                field.Properties.FirstOrDefault(p => p.Kind == PropertyKind.Choice)?.Key)) == "update") break;
+                        var note = new JsonObject { ["@type"] = "CorrectionComment" };
+                        Values(note, field, child.Content);
+                        if (note["text"] is not null || placeholders) Add(ld, "correction", note);
+                        break;
                     default:
                         foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Reference))
                             References(ld, p, child.Content);
@@ -168,6 +177,7 @@ public static class PageJsonLd
             : type == "AudioObject" ? "audio"
             : type is "MediaGallery" or "ImageGallery" or "VideoGallery" ? "gallery"
             : type == "Quotation" ? "quote"
+            : type == "CorrectionComment" ? "correction"
             : "text";
 
         private void AddMedia(JsonObject ld, string name, RenderField field, RenderContent node)

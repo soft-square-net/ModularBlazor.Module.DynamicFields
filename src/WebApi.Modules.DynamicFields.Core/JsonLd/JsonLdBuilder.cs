@@ -50,7 +50,8 @@ public sealed record JsonLdDocument(JsonObject JsonLd, IReadOnlyList<ContentIssu
 ///   <item>The contents, in reading order (the tree's order, depth first): an image (ImageObject) is added to
 ///   <c>image</c>, a video to <c>video</c>, an audio to <c>audio</c> (each only when its file is given); a gallery's
 ///   media to <c>associatedMedia</c>; a
-///   quotation to <c>citation</c>; any other content's text (its <c>text</c> and <c>headline</c> values) to
+///   quotation to <c>citation</c>; an editor's correction or clarification (<c>CorrectionComment</c>, not an update) to
+///   <c>correction</c>; any other content's text (its <c>text</c> and <c>headline</c> values) to
 ///   <c>articleBody</c> (<c>text</c> when the kind is not an Article), paragraphs separated by a blank line.</item>
 /// </list>
 /// </summary>
@@ -128,7 +129,16 @@ public static partial class JsonLdBuilder
     private static bool Is(string schemaType, string ancestor) =>
         schemaType == ancestor || SchemaOrgCatalog.PathOf(schemaType).Contains(ancestor);
 
-    private enum ContentRole { Image, Video, Audio, Gallery, Quote, Text }
+    private enum ContentRole { Image, Video, Audio, Gallery, Quote, Correction, Text }
+
+    /// <summary>
+    /// Whether an editor's note is a correction for JSON-LD (proposal #20): its kind (its first choice value) is not
+    /// <c>update</c>. An update adds to the post rather than correcting it; the post's <c>dateModified</c> says it changed.
+    /// </summary>
+    public static bool IsCorrection(FieldSnapshot field, JsonElement content) =>
+        field.Properties.FirstOrDefault(p => p.Kind == PropertyKind.Choice) is not { } kind
+        || content.ValueKind != JsonValueKind.Object || !content.TryGetProperty(kind.Key, out var v)
+        || v.ValueKind != JsonValueKind.String || v.GetString() != "update";
 
     private static ContentRole RoleOf(string schemaType) =>
         Is(schemaType, "ImageObject") ? ContentRole.Image
@@ -136,6 +146,7 @@ public static partial class JsonLdBuilder
         : Is(schemaType, "AudioObject") ? ContentRole.Audio
         : Is(schemaType, "MediaGallery") ? ContentRole.Gallery
         : Is(schemaType, "Quotation") ? ContentRole.Quote
+        : Is(schemaType, "CorrectionComment") ? ContentRole.Correction
         : ContentRole.Text;
 
     /// <summary>One build: the resolver, the options and the nodes skipped so far.</summary>
@@ -169,6 +180,13 @@ public static partial class JsonLdBuilder
                         var quote = new JsonObject { ["@type"] = field.SchemaType };
                         Values(quote, field, child.Content);
                         Add(ld, "citation", quote);
+                        break;
+                    case ContentRole.Correction:
+                        // Proposal #20: the post's schema.org correction, { @type: CorrectionComment, text, datePublished }.
+                        if (!IsCorrection(field, child.Content)) break;
+                        var note = new JsonObject { ["@type"] = "CorrectionComment" };
+                        Values(note, field, child.Content);
+                        if (note["text"] is not null || options.Placeholders) Add(ld, "correction", note);
                         break;
                     default:
                         // A content's post references are the post's: under their relation on the root.

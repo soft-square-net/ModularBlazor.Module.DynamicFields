@@ -227,6 +227,7 @@ public static class SchemaOrgCatalog
         new("FAQPage", "WebPage", "A page of frequently asked questions and their answers.", []),
         new("WebPageElement", "CreativeWork", "A part of a page: a heading, a paragraph, a sidebar.", [], ["text"]),
         new("Table", "WebPageElement", "A table of data on a page.", [], ["name", "text"]),
+        new("WPSideBar", "WebPageElement", "A sidebar of a page: a box of key facts beside the story.", [], ["name"]),
 
         // Parts of a story
         new("Quotation", "CreativeWork", "A quotation: what someone said or wrote.", ["spokenByCharacter"],
@@ -235,6 +236,8 @@ public static class SchemaOrgCatalog
         new("Question", "Comment", "A question, as in an FAQ or a Q&A.", ["answerCount"],
             ["name", "text", "author", "answerCount", "dateCreated"]),
         new("Answer", "Comment", "An answer to a question.", [], ["text", "author", "dateCreated", "upvoteCount"]),
+        new("CorrectionComment", "Comment", "An editor's note on a work: a correction, an update or a clarification.", [],
+            ["text", "datePublished"]),
         new("Claim", "CreativeWork", "A claim someone made, as checked by fact-checkers.",
             ["firstAppearance", "appearance", "claimInterpreter"], ["text", "author", "firstAppearance", "datePublished"]),
         new("Review", "CreativeWork", "A review of something.", ["itemReviewed", "reviewRating", "reviewBody"],

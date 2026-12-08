@@ -101,7 +101,7 @@ public class StarterFieldsTests
     public void WithChildrenAddsWhatAFieldContains()
     {
         StarterFields.WithChildren(["block.gallery"]).ShouldBe(["block.image", "block.gallery"]);
-        StarterFields.WithChildren(["post.news"]).Count.ShouldBe(12); // nine blocks (the embed too), the section, the body and the post
+        StarterFields.WithChildren(["post.news"]).Count.ShouldBe(14); // eleven blocks (embed, factbox, correction too), the section, the body and the post
     }
 
     [Fact]

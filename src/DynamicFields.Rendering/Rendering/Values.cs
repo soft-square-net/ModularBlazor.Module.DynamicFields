@@ -19,7 +19,7 @@ public static class NodeKinds
 
     public static IReadOnlyDictionary<PropertyKind, IReadOnlyList<string>> AsFor { get; } = new Dictionary<PropertyKind, IReadOnlyList<string>>
     {
-        [PropertyKind.Text] = ["text", "heading", "badge"],
+        [PropertyKind.Text] = ["text", "heading", "badge", "list"],
         [PropertyKind.RichText] = ["rich", "excerpt"],
         [PropertyKind.Integer] = ["number", "rating"],
         [PropertyKind.Decimal] = ["number", "rating"],

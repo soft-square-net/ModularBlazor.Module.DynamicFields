@@ -6,7 +6,8 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 public sealed record StarterField(string Key, FieldDraft Draft);
 
 /// <summary>
-/// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery, embed), the two
+/// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery, embed, factbox,
+/// correction), the two
 /// containers of a post's body (<c>block.section</c> and <c>block.body</c>, which hold blocks and sections) and posts
 /// (article, news, review, blog post, video, reportage, photo story, other) built on the schema.org catalog, with the
 /// values search engines ask for marked required. A post holds exactly one <c>block.body</c> (<see cref="BodyRule"/>:
@@ -33,7 +34,7 @@ public static class StarterFields
         };
 
     private static readonly string[] Blocks =
-        ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery", Embed];
+        ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery", Embed, Factbox, Correction];
 
     /// <summary>The keys a post's body holds: the blocks and <c>block.section</c>.</summary>
     public static IReadOnlyList<string> BodyContentKeys { get; } = [.. Blocks, Section];
@@ -56,6 +57,25 @@ public static class StarterFields
     /// schema.org value of the post: JSON-LD leaves it out.
     /// </summary>
     public const string Embed = "block.embed";
+
+    /// <summary>
+    /// The factbox (proposal #20): a titled box of key facts beside the story (schema.org <c>WPSideBar</c>), one short
+    /// text per fact, with an optional source. Pages show it as an <c>aside</c> named by its title. Its facts repeat the
+    /// story, so JSON-LD adds nothing for it (no value maps to the article's text).
+    /// </summary>
+    public const string Factbox = "block.factbox";
+
+    /// <summary>
+    /// The correction (proposal #20): an editor's note on the post, a correction, an update or a clarification
+    /// (<see cref="CorrectionKinds"/>, picked, never typed), with its text and date. Pages show it as a marked note
+    /// (<c>aside role="note"</c>). JSON-LD puts corrections and clarifications on the post as schema.org
+    /// <c>correction</c> (<c>CorrectionComment</c> with <c>text</c> and <c>datePublished</c>); an update is not a
+    /// correction, so it is left out (the post's <c>dateModified</c> says it changed).
+    /// </summary>
+    public const string Correction = "block.correction";
+
+    /// <summary>What a correction note is, in the order the picker offers them.</summary>
+    public static IReadOnlyList<string> CorrectionKinds { get; } = ["correction", "update", "clarification"];
 
     /// <summary>The body's key.</summary>
     public const string Body = "block.body";
@@ -246,6 +266,26 @@ public static class StarterFields
              new FieldProperty("caption", "Caption", PropertyKind.Text, HelpText: "Shown under it.", MaxLength: 300)],
             [StylePresets.Width, StylePresets.Align], [],
             "A post or a video of another site (X, YouTube, Instagram, Facebook), shown after the reader agrees to load it.")),
+
+        new(Factbox, new FieldDraft("Factbox", "WPSideBar", false,
+            [new FieldProperty("title", "Title", PropertyKind.Text, Required: true, SchemaProperty: "name",
+                 HelpText: "The box's heading, e.g. Key facts.", MaxLength: 120),
+             new FieldProperty("items", "Facts", PropertyKind.Text, Required: true, Multiple: true,
+                 HelpText: "One short fact each, e.g. Founded: 1952.", MaxLength: 300),
+             new FieldProperty("source", "Source", PropertyKind.Text, HelpText: "Where the facts come from.", MaxLength: 300)],
+            [StylePresets.Tone, StylePresets.Background, StylePresets.Width], [],
+            "A titled box of key facts beside the story, with their source.")),
+
+        new(Correction, new FieldDraft("Correction", "CorrectionComment", false,
+            [new FieldProperty("kind", "Kind", PropertyKind.Choice, Required: true,
+                 HelpText: "correction: something was wrong; update: something new was added; clarification: something was unclear.",
+                 Options: [.. CorrectionKinds], Translatable: false),
+             new FieldProperty("text", "Note", PropertyKind.Text, Required: true, SchemaProperty: "text",
+                 HelpText: "What was wrong and what is right, or what changed.", MaxLength: 1000),
+             new FieldProperty("date", "Date", PropertyKind.Date, Required: true, SchemaProperty: "datePublished",
+                 HelpText: "When the note was added.")],
+            [StylePresets.Spacing], [],
+            "An editor's note on the post: a correction, an update or a clarification, with its date.")),
 
         new(PostList, new FieldDraft("Post list", "WebPageElement", false,
             [new FieldProperty("source", "Which posts", PropertyKind.Choice, Required: true,
