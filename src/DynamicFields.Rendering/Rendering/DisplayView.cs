@@ -345,6 +345,20 @@ public sealed class DisplayView : ComponentBase
                     }
                     else Element("p", node, attributes, Join(value, p.Kind));
                     break;
+                case "list":
+                    // Proposal #20: one item per value (a factbox's facts), as a list.
+                    attributes["data-df-list"] = "";
+                    b.OpenElement(_seq++, "ul");
+                    Common(node, NodeKinds.Value, attributes);
+                    foreach (var item in Values.Items(value))
+                        if (Values.Text(item, p.Kind) is { Length: > 0 } entry)
+                        {
+                            b.OpenElement(_seq++, "li");
+                            b.AddContent(_seq++, entry);
+                            b.CloseElement();
+                        }
+                    b.CloseElement();
+                    break;
                 case "badge":
                     var label = p.Kind == PropertyKind.Boolean ? Values.Localized(node.Label, _culture) ?? p.Label : Join(value, p.Kind);
                     attributes["data-df-badge"] = "";
@@ -872,18 +886,46 @@ public sealed class DisplayView : ComponentBase
                 var ancestors = child.NodeId is { } id ? new HashSet<string>(scope.Ancestors, StringComparer.Ordinal) { id } : scope.Ancestors;
                 var inner = new Scope(child, field, false, transparent ? scope.Level : level, scope.Depth + 1, ancestors);
 
-                b.OpenElement(_seq++, field.IsContainer && !transparent ? "section" : "div");
                 var attributes = new Dictionary<string, object>
                 {
                     ["data-df-field"] = field.Key,
                     ["data-df-display"] = display?.Key ?? "starter"
                 };
+                b.OpenElement(_seq++, field.IsContainer && !transparent ? "section" : Box(field, child, attributes));
                 if (field.IsContainer && !transparent && Values.Text(Values.Get(child.Content, "anchor")) is { Length: > 0 } anchor) attributes["id"] = anchor;
                 Tokens.Add(attributes, child.Style, _amp);
                 b.AddMultipleAttributes(_seq++, attributes);
                 Node(tree, inner);
                 b.CloseElement();
             }
+        }
+
+        /// <summary>
+        /// The element of a block that is not a section (proposal #20): a sidebar (<c>WPSideBar</c>, the factbox) is an
+        /// <c>aside</c> named by its title; an editor's note (<c>CorrectionComment</c>) an <c>aside role="note"</c> marked
+        /// with its kind (<c>data-df-note</c>); in a preview both are cards (<c>data-df-preview-card</c>). Any other block
+        /// is a <c>div</c>.
+        /// </summary>
+        private string Box(RenderField field, RenderContent child, Dictionary<string, object> attributes)
+        {
+            switch (field.SchemaType)
+            {
+                case "WPSideBar":
+                    attributes["data-df-box"] = "sidebar";
+                    if (SeoRoles.TitleOf(field) is { } title && Values.Text(Values.Get(child.Content, title.Key)) is { Length: > 0 } name)
+                        attributes["aria-label"] = name;
+                    break;
+                case "CorrectionComment":
+                    attributes["data-df-box"] = "note";
+                    attributes["role"] = "note";
+                    attributes["data-df-note"] = field.Properties.FirstOrDefault(p => p.Kind == PropertyKind.Choice) is { } kind
+                        && Values.Text(Values.Get(child.Content, kind.Key)) is { Length: > 0 } k ? k : "note";
+                    break;
+                default:
+                    return "div";
+            }
+            if (view.Preview) attributes["data-df-preview-card"] = "";
+            return "aside";
         }
 
         private void Note(string kind, string text)

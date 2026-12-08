@@ -16,8 +16,13 @@ public class BodyUpgradeHandlers
     private static readonly string[] Blocks =
         ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery"];
 
-    /// <summary>The blocks a body holds now: the eight above and the embed (research #19), which the upgrade installs too.</summary>
-    private static readonly string[] BodyBlocks = [.. Blocks, "block.embed"];
+    /// <summary>
+    /// The blocks a body holds now: the eight above, the embed (research #19), the factbox and the correction (proposal
+    /// #20), which the upgrade installs too.
+    /// </summary>
+    private static readonly string[] Newer = ["block.embed", "block.factbox", "block.correction"];
+
+    private static readonly string[] BodyBlocks = [.. Blocks, .. Newer];
 
     private readonly IRepository<FieldDefinition> _fields = Substitute.For<IRepository<FieldDefinition>>();
     private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
@@ -153,7 +158,7 @@ public class BodyUpgradeHandlers
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.DryRun.ShouldBeTrue();
-        result.Value.Installed.ShouldBe(["block.embed", "block.section", "block.body"]);
+        result.Value.Installed.ShouldBe(["block.embed", "block.factbox", "block.correction", "block.section", "block.body"]);
         result.Value.Upgraded.ShouldBe(
         [
             new BodyUpgradedKind("post.news", 1, 2, 1, "articleBody"),
@@ -172,8 +177,8 @@ public class BodyUpgradeHandlers
 
         var result = await Handler.Handle(new UpgradeStarterPostsToBodyCommand(DryRun: false), Ct);
 
-        result.Value.Installed.ShouldBe(["block.embed", "block.section", "block.body"]);
-        _added.Select(f => f.Key).ShouldBe(["block.embed", "block.section", "block.body"]);
+        result.Value.Installed.ShouldBe(["block.embed", "block.factbox", "block.correction", "block.section", "block.body"]);
+        _added.Select(f => f.Key).ShouldBe(["block.embed", "block.factbox", "block.correction", "block.section", "block.body"]);
         _added.ShouldAllBe(f => f.LatestVersion == 1);
         _updated.Select(f => f.Key).ShouldBe(["post.news", "post.video"]);
 
@@ -231,9 +236,12 @@ public class BodyUpgradeHandlers
     public async Task ATenantsOwnBodyIsUsedAsItIs()
     {
         InstalledBefore("post.news");
-        var embed = FieldDefinition.Create("block.embed", StarterFields.Find("block.embed")!.Draft, "admin-1", Now);
-        embed.Publish(new Dictionary<string, int>(), "admin-1", Now);
-        _tenant["block.embed"] = embed;
+        foreach (var key in Newer)
+        {
+            var block = FieldDefinition.Create(key, StarterFields.Find(key)!.Draft, "admin-1", Now);
+            block.Publish(new Dictionary<string, int>(), "admin-1", Now);
+            _tenant[key] = block;
+        }
         var section = FieldDefinition.Create("block.section", StarterFields.Find("block.section")!.Draft, "admin-1", Now);
         section.Publish(BodyBlocks.ToDictionary(b => b, _ => 1), "admin-1", Now);
         var body = FieldDefinition.Create("block.body", StarterFields.Find("block.body")!.Draft, "admin-1", Now);

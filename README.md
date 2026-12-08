@@ -451,6 +451,15 @@ pages use `amp-twitter`, `amp-youtube`, `amp-instagram`, `amp-facebook` or `amp-
 `GET /embeds/preview?url=` (oEmbed text, fetched server-side with a timeout and cached; never the provider's HTML).
 Details, settings and the host's part: [docs/embed-kind.md](docs/embed-kind.md) ([العربية](docs/embed-kind.ar.md)).
 
+### Factbox and correction
+
+The starter **`block.factbox`** (schema.org `WPSideBar`: a `title`, its `items` as short texts, an optional `source`)
+renders as an `aside` named by its title, the facts a list (`as: "list"`, new for Text values). The starter
+**`block.correction`** (`CorrectionComment`: a picked `kind` of correction, update or clarification, its `text` and
+`date`) renders as `aside role="note"` with its kind's label in the page's language. Both are in every starter body and
+section. JSON-LD: corrections and clarifications go on the post as `correction`; the factbox and updates add nothing.
+Details: [docs/factbox-correction.md](docs/factbox-correction.md) ([العربية](docs/factbox-correction.ar.md)).
+
 ### Post references
 
 A **Reference** value names another post of the tenant: `{ "key": "<post id>", "text": "<headline when picked>" }` (an

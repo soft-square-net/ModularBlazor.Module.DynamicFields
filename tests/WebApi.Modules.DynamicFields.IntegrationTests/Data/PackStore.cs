@@ -259,6 +259,37 @@ public sealed class PackStore : IDisposable
         pack.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == key)
             .GetProperty("draft").GetProperty("migration").GetRawText();
 
+    /// <summary>
+    /// Proposal #20: the factbox and the correction travel with a post kind's pack (they are children of its body and
+    /// sections) and arrive as they left: their schema types, values, choice options and style.
+    /// </summary>
+    [Fact]
+    public async Task TheFactboxAndTheCorrectionRoundTripThroughAPack()
+    {
+        await SeedSourceAsync();
+        var content = await ExportAsync();
+        var packed = content.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()).ToList();
+        packed.ShouldContain(StarterFields.Factbox);
+        packed.ShouldContain(StarterFields.Correction);
+
+        (await WithAsync("globex", p => p.ApplyAsync(Request(content), Ct))).Items.ShouldAllBe(i => !i.Blocks, Report([]));
+
+        await using var target = _database.For("globex");
+        foreach (var key in (string[])[StarterFields.Factbox, StarterFields.Correction])
+        {
+            var field = (await new EfRepository<FieldDefinition>(target).FirstOrDefaultAsync(new FieldDetailSpec(key), Ct)).ShouldNotBeNull();
+            field.LatestVersion.ShouldBe(1);
+            var expected = FieldRules.Check(key, StarterFields.Find(key)!.Draft);
+            JsonSerializer.Serialize(field.GetVersion(1)!.Snapshot.Properties, FieldJson.Options)
+                .ShouldBe(JsonSerializer.Serialize(expected.Properties, FieldJson.Options));
+            JsonSerializer.Serialize(field.GetVersion(1)!.Snapshot.Style, FieldJson.Options)
+                .ShouldBe(JsonSerializer.Serialize(expected.Style, FieldJson.Options));
+            field.GetVersion(1)!.Snapshot.SchemaType.ShouldBe(expected.SchemaType);
+        }
+        var body = (await new EfRepository<FieldDefinition>(target).FirstOrDefaultAsync(new FieldDetailSpec(StarterFields.Body), Ct))!;
+        body.GetVersion(1)!.Snapshot.Children.Select(c => c.FieldKey).ShouldContain(StarterFields.Correction);
+    }
+
     [Fact]
     public async Task ATakenUrlPrefixBlocksAndNothingIsSaved()
     {

@@ -20,7 +20,7 @@ public static class DisplayNodeKinds
     /// <summary>What a <c>value</c> node may show a property as, per its kind; the first is the starter layout's choice.</summary>
     public static IReadOnlyDictionary<PropertyKind, IReadOnlyList<string>> AsFor { get; } = new Dictionary<PropertyKind, IReadOnlyList<string>>
     {
-        [PropertyKind.Text] = ["text", "heading", "badge"],
+        [PropertyKind.Text] = ["text", "heading", "badge", "list"],
         [PropertyKind.RichText] = ["rich", "excerpt"],
         [PropertyKind.Integer] = ["number", "rating"],
         [PropertyKind.Decimal] = ["number", "rating"],

@@ -265,6 +265,23 @@ public static class StarterDisplays
             V("url", "url", "embed"),
             V("caption", "caption", "text", tokens: new { size = "sm", tone = "muted" }, ifHas: "caption"))));
 
+        // Proposal #20: the factbox (an aside named by its title, the facts as a list) and the correction note (its kind's
+        // label, its date, its text). The labels are the display's own texts, per language: a choice is stored as its key.
+        yield return new("block.factbox", "default", d, new(L(Rendering.NodeKinds.Stack, "factbox", new { spacing = "sm" },
+            V("title", "title", "heading", tokens: new { size = "md" }),
+            V("items", "items", "list"),
+            L(Rendering.NodeKinds.Row, "source-line", new { spacing = "sm", size = "sm", tone = "muted" },
+                Words("source-label", "Source:", "المصدر:"),
+                V("source", "source", "text")) with { If = new DisplayCondition { HasValue = "source" } })));
+
+        yield return new("block.correction", "default", d, new(L(Rendering.NodeKinds.Stack, "correction", new { spacing = "sm" },
+            L(Rendering.NodeKinds.Row, "correction-head", new { spacing = "sm", size = "sm" },
+                Words("label-correction", "Correction", "تصحيح", "kind", "correction", new { weight = "bold" }),
+                Words("label-update", "Update", "تحديث", "kind", "update", new { weight = "bold" }),
+                Words("label-clarification", "Clarification", "توضيح", "kind", "clarification", new { weight = "bold" }),
+                V("date", "date", "date", new { format = "long" }, new { tone = "muted" })),
+            V("text", "text", "text"))));
+
         foreach (var key in (string[])["default", "full"])
         {
             var title = key == "full" ? T("Full", "كاملة") : d;
@@ -281,6 +298,14 @@ public static class StarterDisplays
         yield return new("block.body", StarterFormats.ListenBody, T("Audio first", "الصوت أولًا"), new(L(Rendering.NodeKinds.Stack, "body", new { spacing = "md" },
             First("contents", "block.audio"))));
     }
+
+    /// <summary>Words of the display itself, per language; shown only when <paramref name="key"/> equals <paramref name="value"/>, if given.</summary>
+    private static DisplayNode Words(string id, string en, string ar, string? key = null, string? value = null, object? tokens = null) => new()
+    {
+        Kind = Rendering.NodeKinds.Text, Id = id, Text = T(en, ar),
+        Tokens = tokens is null ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(tokens)),
+        If = key is null ? null : new DisplayCondition { EqualTo = new Dictionary<string, JsonElement> { [key] = J(value!) } }
+    };
 
     private static DisplayNode First(string id, params string[] fields) => new()
     {
