@@ -10,7 +10,7 @@ each value.
 
 | # | Step | What you do |
 |---|---|---|
-| 1 | Basics | Key (new fields only), title, description, whether a post can be made of it and its URL prefix; under *Advanced*, another module's editor dialog |
+| 1 | Basics | Key (new fields only), title, description, whether a post can be made of it and its URL prefix; under *Advanced*, another module's editor dialog, picked from those that declare `editor:content` |
 | 2 | Schema.org type | The type of content (NewsArticle, ImageObject, …); its suggested values can be added in one click |
 | 3 | Values | What an author fills in; each value has its own flow (below) |
 | 4 | Style | Theme choices (typed style, P2) |

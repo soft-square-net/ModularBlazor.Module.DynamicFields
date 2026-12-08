@@ -19,7 +19,8 @@ A field is one kind of content (a news post, a paragraph, an image, an album) as
   `Count` (1..12); see [docs/typed-style.md](docs/typed-style.md) ([العربية](docs/typed-style.ar.md));
 - the fields it may contain as **children**, with counts. Fields are reusable: an image can be a child of a post, an
   album and a reportage;
-- optionally the **editor dialog** of another client module that edits it (`Module.Media/edit-image`).
+- optionally the **editor dialog** of another client module that edits it (`Module.Media/edit-image`), picked from the
+  dialogs that declare `editor:content` ([hosting the editor](docs/hosting-the-editor.md#a-fields-own-editor-dialog)).
 
 Authors change a field's draft; publishing freezes it as the next numbered version, pinning each child to the child's
 newest published version, so content made with a version always validates the same way. A post is a tree of content

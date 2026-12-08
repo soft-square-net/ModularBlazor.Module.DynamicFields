@@ -206,11 +206,8 @@
               </fieldset>
             }            <details class="df-advanced" open="@_advancedOpen" @ontoggle="() => _advancedOpen = !_advancedOpen">
               <summary class="mud-typography mud-typography-subtitle2">@L["Advanced"]</summary>
-            <div class="mud-input-control">
-              <label class="mud-input-label" for="fb-dialog">@L["Editor dialog"]</label>
-              <div class="mud-input-wrapper"><input id="fb-dialog" class="mud-input-slot" @bind="_s.EditorDialog" maxlength="128" placeholder="@L["Module.Media/edit-image"]" /></div>
-              <div class="mud-input-helper-text">@L["Another module's dialog that edits this field instead of the generic editor. Empty: the generic one."]</div>
-            </div>            </details>
+            <EditorDialogPart @bind-Value="_s.EditorDialog" />
+            </details>
             break;
 
           case StepId.Type:
