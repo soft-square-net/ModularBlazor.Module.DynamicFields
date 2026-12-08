@@ -51,6 +51,9 @@ A dialog is offered as a content editor when it declares the capability `editor:
 
 DynamicFields' own `Module.DynamicFields/edit-content` declares both.
 
+Declare a `Title` too: the builder's picker and the Content Designer's "Open the editor" button show it (read from
+`FindProviders("editor:content")`).
+
 ### The parameters a field dialog must accept
 
 The caller always supplies these run-time parameters. A dialog must accept them all, and must ignore the ones it does
@@ -67,10 +70,11 @@ not use rather than fail. A field never overrides them.
 | `reason` | string? | Why it is read only, such as "Held by Sara until 10:30". Show it above the form. |
 | `focus` | string? | A value key to open on: outline that value and give it the keyboard focus. An unknown key changes nothing. |
 | `richTextReadOnly` | bool? | `true`: the rich text values are shown, not changed, while the others stay editable. With nothing else to change there is no Save. |
+| `richTextReason` | string? | Why the rich text values are read only. Show it under each of them. |
 | `postId` | string or number? | The post the node belongs to, for suggestions and lookups. |
 | `culture` | string? | The language being edited, such as `"ar"`. Text values are in that language. |
 
-The dialog closes with `{ field, version, nodeId, content, style }`. Content and the Content Designer still check and
+The dialog closes with `{ field, version, nodeId, content, style }`; a caller needs at least `content` and `style`. Content and the Content Designer still check and
 save the answer, so the server stays the rule: a dialog that ignored `readOnly` is refused at save, after the user
 has done the work. That is why read-only support is declared, not assumed.
 
