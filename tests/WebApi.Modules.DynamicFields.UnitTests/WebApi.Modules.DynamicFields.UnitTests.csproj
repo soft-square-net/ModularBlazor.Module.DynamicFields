@@ -6,6 +6,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Core\WebApi.Modules.DynamicFields.Core.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.UseCases\WebApi.Modules.DynamicFields.UseCases.csproj" />
+    <!-- The lookup declarations (Web/Lookups), checked with a recording builder. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Web\WebApi.Modules.DynamicFields.Web.csproj" />
   </ItemGroup>
 
   <!-- A JSON Schema 2020-12 validator, to check the dialect and the compiled schemas against the standard (tests only;

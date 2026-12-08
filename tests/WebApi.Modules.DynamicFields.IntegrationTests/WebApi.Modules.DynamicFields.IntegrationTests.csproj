@@ -12,6 +12,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Infrastructure\WebApi.Modules.DynamicFields.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.UseCases\WebApi.Modules.DynamicFields.UseCases.csproj" />
+    <!-- The lookups (Web/Lookups), run against SQLite with the unit tests' recording builder. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.DynamicFields.Web\WebApi.Modules.DynamicFields.Web.csproj" />
+    <Compile Include="..\WebApi.Modules.DynamicFields.UnitTests\Lookups\RecordingLookupBuilder.cs" Link="Lookups\RecordingLookupBuilder.cs" />
   </ItemGroup>
 
 </Project>
