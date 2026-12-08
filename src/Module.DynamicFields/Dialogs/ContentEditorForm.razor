@@ -846,8 +846,10 @@
     if (before != after) State.ClearDependents(value);
   }
 
-  private static IReadOnlyList<LookupFilter>? Filters(LookupBinding lookup) =>
-    lookup.PresetFilters is { Count: > 0 } filters ? filters.Select(f => new LookupFilter(f.Field, f.Op, f.Value, f.Values)).ToList() : null;
+  // Never null: LookupPicker spreads its PresetFilters, so a picker with no preset filters (a Reference to any post kind)
+  // threw a NullReferenceException and the whole dialog failed to render.
+  private static IReadOnlyList<LookupFilter> Filters(LookupBinding lookup) =>
+    lookup.PresetFilters is { Count: > 0 } filters ? filters.Select(f => new LookupFilter(f.Field, f.Op, f.Value, f.Values)).ToList() : [];
 
   private string ParentLabel(LookupBinding lookup) =>
     State.Values.FirstOrDefault(v => v.Property.Key == lookup.ParentProperty)?.Property.Label ?? lookup.ParentProperty ?? "";
