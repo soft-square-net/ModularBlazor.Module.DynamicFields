@@ -30,6 +30,7 @@ public static class FieldComparison
         ["accept"] = ChangeArea.Validation,
         ["lookup"] = ChangeArea.Validation,
         ["reference"] = ChangeArea.Validation,
+        ["embed"] = ChangeArea.Validation,
         ["group"] = ChangeArea.Group
     };
 

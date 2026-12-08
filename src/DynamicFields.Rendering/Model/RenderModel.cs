@@ -11,7 +11,7 @@ namespace soft.square.net.DynamicFields.Rendering.Model;
 [JsonConverter(typeof(JsonStringEnumConverter<PropertyKind>))]
 public enum PropertyKind
 {
-    Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url, Choice, Asset, Keyword, Term, Lookup, User, Reference
+    Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url, Choice, Asset, Keyword, Term, Lookup, User, Reference, Embed
 }
 
 /// <summary>One value of a field: its key in the content, its label, kind, whether it is a list, its schema.org property and group.</summary>

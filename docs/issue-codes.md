@@ -81,6 +81,10 @@ with `DF_UPDATE_DOCS=1` to rewrite it):
 | `reference-unavailable` | {label}: the posts could not be checked. {reason} | «{label}»: تعذّر التحقق من المنشورات. {reason} |
 | `reference-not-found` | {label}: '{key}' is not a published post. | «{label}»: «{key}» ليس منشوراً سبق نشره. |
 | `reference-not-of-kind` | {label}: '{key}' is not a published post of the kinds it takes: {kinds}. | «{label}»: «{key}» ليس منشوراً سبق نشره من الأنواع التي تقبلها هذه القيمة: {kinds}. |
+| `not-embed` | {label} is the https address of a post or a video, at most {max} characters. | «{label}» عنوان https لمنشور أو مقطع فيديو، بحد أقصى {max} حرفاً. |
+| `embed-unknown` | {label}: '{url}' is not the address of a post or a video the embeds know (a tweet, a YouTube video, an Instagram post, a Facebook video). | «{label}»: «{url}» ليس عنوان منشور أو فيديو تعرفه التضمينات (تغريدة، فيديو يوتيوب، منشور إنستغرام، فيديو فيسبوك). |
+| `embed-not-in-field` | {label} takes only {providers}; '{url}' is from {provider}. | «{label}» لا تقبل إلا {providers}؛ و«{url}» من {provider}. |
+| `embed-not-allowed` | {label}: this site does not allow embeds from {provider}. | «{label}»: لا يسمح هذا الموقع بالتضمين من {provider}. |
 | `withdrawn` | {label}: the file was withdrawn. Replace it before publishing. | «{label}»: سُحب الملف. استبدله قبل النشر. |
 | `withdrawn-unknown-member` | {label} (withdrawn) has no '{name}'. | ليس لـ«{label}» (المسحوب) «{name}». |
 | `withdrawn-not-object` | {label} (withdrawn): 'withdrawn' is { reason, at }. | «{label}» (المسحوب): «withdrawn» هو { reason, at }. |

@@ -108,6 +108,7 @@ public static class FieldJsonSchema
             PropertyKind.RichText => new JsonObject { ["type"] = "string", ["contentMediaType"] = "text/html" },
             PropertyKind.Lookup => Lookup(p.Lookup!),
             PropertyKind.Reference => Reference(p.Reference ?? new ReferenceTarget()),
+            PropertyKind.Embed => Embed(p.Embed),
             _ => new JsonObject { ["type"] = "string" }
         };
         if (p.MinLength is { } min) schema["minLength"] = min;
@@ -130,6 +131,20 @@ public static class FieldJsonSchema
         schema["x-reference"] = "post";
         if (target.PostKinds is { Count: > 0 } kinds) schema["x-post-kinds"] = new JsonArray([.. kinds.Select(k => (JsonNode)k)]);
         schema["x-relation"] = ReferenceTarget.SchemaName(target.Relation);
+        return schema;
+    }
+
+    /// <summary>
+    /// An embed: an https address (<c>format</c> <c>uri</c>), <c>x-embed</c> <c>true</c>, and the providers it may come from
+    /// in <c>x-embed-providers</c> (absent: any the tenant allows).
+    /// </summary>
+    private static JsonObject Embed(EmbedTarget? target)
+    {
+        var schema = new JsonObject
+        {
+            ["type"] = "string", ["format"] = "uri", ["pattern"] = "^https://", ["maxLength"] = EmbedProviders.MaxUrlLength, ["x-embed"] = true
+        };
+        if (target?.Providers is { Count: > 0 } providers) schema["x-embed-providers"] = new JsonArray([.. providers.Select(k => (JsonNode)k)]);
         return schema;
     }
 

@@ -169,6 +169,8 @@ public static class FieldSchemaCompiler
             PropertyKind.RichText => new JsonObject { ["type"] = "string", ["contentMediaType"] = "text/html" },
             PropertyKind.Lookup => Lookup(p.Lookup!),
             PropertyKind.Reference => Reference(p.Reference ?? new ReferenceTarget()),
+            // An address of another site; the providers (and the tenant's own list) are checked after the schema.
+            PropertyKind.Embed => Embed(p.Embed),
             _ => new JsonObject { ["type"] = "string" }
         };
         // Required text has something besides spaces, as the editor and Content require.
@@ -205,6 +207,22 @@ public static class FieldSchemaCompiler
         schema["refKind"] = "post";
         if (target.PostKinds is { Count: > 0 } kinds) schema["postKinds"] = new JsonArray([.. kinds.Select(k => (JsonNode)k)]);
         schema["relation"] = ReferenceTarget.SchemaName(target.Relation);
+        return schema;
+    }
+
+    /// <summary>
+    /// An embed: a string of 1 to <see cref="EmbedProviders.MaxUrlLength"/> characters with something besides spaces,
+    /// <c>refKind</c> <c>embed</c> and the providers it may come from in <c>providers</c> (none: any the tenant allows).
+    /// Whether it is an address a provider has, and whether the tenant allows that provider, is checked after the schema
+    /// (the same code for both engines).
+    /// </summary>
+    private static JsonObject Embed(EmbedTarget? target)
+    {
+        var schema = new JsonObject
+        {
+            ["type"] = "string", ["minLength"] = 1, ["maxLength"] = EmbedProviders.MaxUrlLength, ["pattern"] = @"\S", ["refKind"] = "embed"
+        };
+        if (target?.Providers is { Count: > 0 } providers) schema["providers"] = new JsonArray([.. providers.Select(k => (JsonNode)k)]);
         return schema;
     }
 

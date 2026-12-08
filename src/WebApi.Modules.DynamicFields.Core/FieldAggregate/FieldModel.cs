@@ -67,8 +67,24 @@ public enum PropertyKind
     /// and says how the post relates to the referenced one (JSON-LD <c>mentions</c>, <c>citation</c> or <c>isPartOf</c>).
     /// Picked with the posts picker, never typed; Content checks that the post was published.
     /// </summary>
-    Reference
+    Reference,
+
+    /// <summary>
+    /// A post or a video of another site, shown in the page (JSON string: its https address, such as a tweet or a YouTube
+    /// video). Only addresses of the providers the tenant allows are accepted (<see cref="EmbedProviders"/>: X, YouTube,
+    /// Instagram, Facebook video, and a generic iframe entry that is off unless the tenant turns it on);
+    /// <see cref="FieldProperty.Embed"/> may limit the providers further. Pages show a consent placeholder until the
+    /// reader asks for the provider's content, and AMP pages the provider's AMP component.
+    /// </summary>
+    Embed
 }
+
+/// <summary>
+/// What an <see cref="PropertyKind.Embed"/> value may come from: <see cref="Providers"/>, provider keys
+/// (<see cref="EmbedProviders.All"/>); null or empty: any provider the tenant allows. The tenant's settings always apply
+/// too: a field cannot turn on a provider the tenant has off.
+/// </summary>
+public sealed record EmbedTarget(IReadOnlyList<string>? Providers = null);
 
 /// <summary>How a post relates to a post a <see cref="PropertyKind.Reference"/> value names: its JSON-LD property.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ReferenceRelation>))]
@@ -121,6 +137,7 @@ public sealed record ReferenceTarget(IReadOnlyList<string>? PostKinds = null, Re
 /// organization unit a User property's picker starts in (that kind only; null: the picker's own start).
 /// <see cref="Reference"/>: the posts a Reference value names and its relation (that kind only; null on a Reference: any
 /// post, <c>mentions</c>).
+/// <see cref="Embed"/>: the providers an Embed value may come from (that kind only; null: any the tenant allows).
 /// <see cref="Widget"/>: the control the value is edited with in the whole form (<see cref="FormModes.WidgetsFor"/>: a text
 /// line or a text area, a select, radio buttons or buttons for a choice, ...; null: the kind's default).
 /// <see cref="Picker"/>: the dialog an Asset, Keyword or Term value is chosen with, before the kind's own list of pickers
@@ -147,7 +164,8 @@ public sealed record FieldProperty(
     string? UnitId = null,
     string? Widget = null,
     string? Picker = null,
-    ReferenceTarget? Reference = null);
+    ReferenceTarget? Reference = null,
+    EmbedTarget? Embed = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]

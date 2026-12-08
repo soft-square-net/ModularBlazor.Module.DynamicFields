@@ -315,6 +315,10 @@
         {
           <FileChip File="file" />
         }
+        @if (p.Kind == PropertyKind.Embed)
+        {
+          <EmbedPreviewCard Url="@value.Text" Culture="@System.Globalization.CultureInfo.CurrentUICulture.Name" Preview="EmbedPreviewSource" />
+        }
       }
     }
     @if (State.FileOfSlot(value) is not null)
@@ -506,6 +510,14 @@
   private bool _chipsBusy;
   private string? _chipNote;
   private string? _chipNoteKey;
+
+  /// <summary>Asks DynamicFields what an embed address is (GET /embeds/preview); null: one from the parameter, else the API.</summary>
+  [Parameter] public Func<string, CancellationToken, Task<EmbedPreview?>>? EmbedPreviews { get; set; }
+
+  private Func<string, CancellationToken, Task<EmbedPreview?>>? EmbedPreviewSource => EmbedPreviews
+    ?? (Services.GetService<IHttpClientFactory>() is { } factory
+        ? async (url, ct) => await new DynamicFieldsClient(factory.CreateClient(HttpClientNames.WebApi)).PreviewEmbedAsync(url, ct)
+        : null);
 
   private IConceptSuggestions? Source => SuggestionSource ?? Services.GetService<IConceptSuggestions>()
     ?? (Services.GetService<IHttpClientFactory>() is { } factory ? new SeoConceptSuggestions(factory.CreateClient(HttpClientNames.WebApi)) : null);
@@ -849,7 +861,7 @@
     PropertyKind.Integer or PropertyKind.Decimal => "number",
     PropertyKind.Date => "date",
     PropertyKind.DateTime => "datetime-local",
-    PropertyKind.Url => "url",
+    PropertyKind.Url or PropertyKind.Embed => "url",
     _ => "text"
   };
 
@@ -863,6 +875,7 @@
   private string? Placeholder(PropertyKind kind) => kind switch
   {
     PropertyKind.Url => "https://…",
+    PropertyKind.Embed => "https://x.com/… · https://youtu.be/…",
     PropertyKind.Asset => L["file id"],
     PropertyKind.Keyword => L["keyword id"],
     PropertyKind.Term => L["term id"],

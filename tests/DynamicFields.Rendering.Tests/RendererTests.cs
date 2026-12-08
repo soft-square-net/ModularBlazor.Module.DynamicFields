@@ -380,7 +380,7 @@ public sealed class RendererTests
                 new global::soft.square.net.DynamicFields.Contracts.DisplayDraft(display.Title, trees), [snapshot], publishing: true);
             check.Issues.ShouldBeEmpty($"{display.Field} {display.Key}: {string.Join("; ", check.Issues)}");
         }
-        StarterDisplays.All.Count.ShouldBe(8 * (4 + 4) + 8 + 4 + 2);
+        StarterDisplays.All.Count.ShouldBe(8 * (4 + 4) + 9 + 4 + 2);
     }
 
     [Fact]

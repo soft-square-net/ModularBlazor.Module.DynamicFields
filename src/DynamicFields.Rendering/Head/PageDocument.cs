@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using soft.square.net.DynamicFields.Rendering.Embeds;
 
 namespace soft.square.net.DynamicFields.Rendering.Head;
 
@@ -32,7 +33,9 @@ public static partial class PageDocument
         ["amp-carousel"] = "https://cdn.ampproject.org/v0/amp-carousel-0.2.js",
         ["amp-iframe"] = "https://cdn.ampproject.org/v0/amp-iframe-0.1.js",
         ["amp-twitter"] = "https://cdn.ampproject.org/v0/amp-twitter-0.1.js",
-        ["amp-youtube"] = "https://cdn.ampproject.org/v0/amp-youtube-0.1.js"
+        ["amp-youtube"] = "https://cdn.ampproject.org/v0/amp-youtube-0.1.js",
+        ["amp-instagram"] = "https://cdn.ampproject.org/v0/amp-instagram-0.1.js",
+        ["amp-facebook"] = "https://cdn.ampproject.org/v0/amp-facebook-0.1.js"
     };
 
     private const string Boilerplate =
@@ -69,7 +72,11 @@ public static partial class PageDocument
         else
             foreach (var sheet in options?.Stylesheets ?? [])
                 html.Append("<link rel=\"stylesheet\" href=\"").Append(WebUtility.HtmlEncode(sheet)).Append("\">\n");
-        html.Append("</head>\n<body>\n").Append(page.Html).Append("\n</body>\n</html>\n");
+        html.Append("</head>\n<body>\n").Append(page.Html);
+        // Embeds wait for the reader's consent: the small script that swaps a placeholder for its player (web pages only).
+        if (!page.Amp && page.Html.Contains(EmbedMarkup.LoadAttribute, StringComparison.Ordinal))
+            html.Append("\n<script>").Append(EmbedMarkup.ConsentScript).Append("</script>");
+        html.Append("\n</body>\n</html>\n");
         return html.ToString();
     }
 

@@ -33,7 +33,8 @@ public static class NodeKinds
         [PropertyKind.Choice] = ["text", "badge"],
         [PropertyKind.Lookup] = ["text", "badge"],
         [PropertyKind.User] = ["byline"],
-        [PropertyKind.Reference] = ["card", "link"]
+        [PropertyKind.Reference] = ["card", "link"],
+        [PropertyKind.Embed] = ["embed", "link"]
     };
 }
 
@@ -293,9 +294,12 @@ public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<strin
     /// <summary>The posts Reference values name, by post id (Content's; <see cref="Host.RenderSources.Posts"/>).</summary>
     public IReadOnlySet<string> Posts { get; init; } = new HashSet<string>();
 
+    /// <summary>The addresses Embed values hold, as stored (<see cref="Host.RenderSources.Embeds"/>: their oEmbed text).</summary>
+    public IReadOnlySet<string> Embeds { get; init; } = new HashSet<string>();
+
     public static RenderNeeds Collect(RenderContent root, IRenderCatalog catalog)
     {
-        HashSet<string> assets = [], concepts = [], users = [], posts = [];
+        HashSet<string> assets = [], concepts = [], users = [], posts = [], embeds = [];
         void Walk(RenderContent c, int depth)
         {
             if (depth > 12 || catalog.Field(c.Field, c.FieldVersion) is not { } field) return;
@@ -304,6 +308,10 @@ public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<strin
                     if (p.Kind == PropertyKind.Reference)
                     {
                         if (Values.Key(item) is { Length: > 0 } post) posts.Add(post);
+                    }
+                    else if (p.Kind == PropertyKind.Embed)
+                    {
+                        if (Values.Id(item) is { Length: > 0 } url) embeds.Add(url);
                     }
                     else if (Values.Id(item) is { Length: > 0 } id)
                         (p.Kind switch
@@ -318,7 +326,7 @@ public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<strin
         Walk(root, 1);
         // The kind's default social image, which the head shows when the post has none.
         if (catalog.Field(root.Field, root.FieldVersion)?.SeoDefaults?.Image is { Length: > 0 } image) assets.Add(image);
-        return new(assets, concepts, users) { Posts = posts };
+        return new(assets, concepts, users) { Posts = posts, Embeds = embeds };
     }
 }
 

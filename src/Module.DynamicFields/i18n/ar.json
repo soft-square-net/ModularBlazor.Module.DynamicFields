@@ -815,5 +815,17 @@
   "How this post relates to the one picked; search engines read it as schema.org {0}.": "كيف يرتبط هذا المنشور بالمنشور المختار؛ تقرؤها محركات البحث على أنها {0} في schema.org.",
   "Authors pick a published post with the posts picker (the Content module's); the post's id and headline are kept, and pages show it as a card.": "يختار المؤلفون منشوراً منشوراً بأداة اختيار المنشورات (من وحدة المحتوى)؛ ويُحفظ معرّف المنشور وعنوانه، وتعرضه الصفحات بطاقةً.",
   "A post reference is published under its relation (mentions, citation or isPartOf), chosen in Settings.": "تُنشر الإشارة إلى منشور تحت علاقتها (mentions أو citation أو isPartOf)، وتُختار في الإعدادات.",
-  "Posts are picked with the posts picker (the Content module's), never typed.": "تُختار المنشورات بأداة اختيار المنشورات (من وحدة المحتوى)، ولا تُكتب أبداً."
+  "Posts are picked with the posts picker (the Content module's), never typed.": "تُختار المنشورات بأداة اختيار المنشورات (من وحدة المحتوى)، ولا تُكتب أبداً.",
+  "Embed (post or video of another site)": "تضمين (منشور أو فيديو من موقع آخر)",
+  "not published (another site's)": "غير منشور (من موقع آخر)",
+  "An embed is another site's post or video: it is not published in the post's JSON-LD.": "التضمين منشور أو فيديو من موقع آخر: لا يُنشر في JSON-LD الخاص بالمنشور.",
+  "Providers": "المزوّدون",
+  "Facebook video": "فيديو فيسبوك",
+  "Web page (iframe)": "صفحة ويب (iframe)",
+  "The providers authors may embed from. None: any the site allows. The site's settings always apply: the generic web page entry is off unless the host turns it on.": "المزوّدون الذين يمكن للمؤلفين التضمين منهم. لا شيء: أي مزوّد يسمح به الموقع. تسري إعدادات الموقع دائماً: خيار صفحة الويب العام مُعطّل ما لم يفعّله المضيف.",
+  "Authors paste the address; a preview card shows what it is. Pages wait for the reader's consent before loading it.": "يلصق المؤلفون العنوان؛ وتعرض بطاقة معاينة ما هو. وتنتظر الصفحات موافقة القارئ قبل تحميله.",
+  "This site does not allow embeds from {0}.": "لا يسمح هذا الموقع بالتضمين من {0}.",
+  "Readers see a placeholder until they choose to load it.": "يرى القرّاء عنصراً نائباً حتى يختاروا تحميله.",
+  "Paste the address of a tweet, a YouTube video, an Instagram post or a Facebook video.": "الصق عنوان تغريدة أو فيديو يوتيوب أو منشور إنستغرام أو فيديو فيسبوك.",
+  "{0} is the https address of a post or a video.": "«{0}» عنوان https لمنشور أو فيديو."
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Packs;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Embeds;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Packs;
@@ -36,6 +37,17 @@ public static class ServiceConfigs
         services.AddScoped<ISeoAmpSource, GatewaySeoAmp>();
         services.AddSingleton<TenantAmpCache>();
         services.AddScoped<TenantAmp>();
+
+        // Embeds: the tenant's providers, and oEmbed previews asked of the providers with a timeout, kept a while (all
+        // tenants share an item's oEmbed text; the tenant's rules are applied on every request).
+        services.AddMemoryCache(o => o.SizeLimit = 5000);
+        services.AddHttpClient(OEmbedPreviews.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DynamicFields-oEmbed/1.0");
+        });
+        services.AddScoped<EmbedPolicy>();
+        services.AddSingleton<OEmbedPreviews>();
 
         // Configuration packs: this module's fields and displays (the manifest declares the provider).
         services.AddScoped<IConfigurationPackContributor, FieldPackContributor>();

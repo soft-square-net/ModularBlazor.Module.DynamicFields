@@ -31,7 +31,15 @@ public sealed class DynamicFieldsModule : IRuntimeModule
             ["DynamicFields:DisplayCacheSize"] = "2000",
             ["DynamicFields:DisplayCacheSeconds"] = "300",
             // The gateway, where Module.Seo's AMP setting is read (AMP off: display AMP trees block nothing; empty: not asked).
-            ["DynamicFields:ApiBaseUrl"] = "http://localhost:5080"
+            ["DynamicFields:ApiBaseUrl"] = "http://localhost:5080",
+            // Embeds: the providers every tenant allows (x, youtube, instagram, facebook, iframe; a tenant's own list under
+            // DynamicFields:Embeds:Tenants:{tenant}), the hosts the generic iframe accepts, and how oEmbed is asked.
+            ["DynamicFields:Embeds:Providers"] = "x,youtube,instagram,facebook",
+            ["DynamicFields:Embeds:IframeHosts"] = "",
+            ["DynamicFields:Embeds:OEmbedTimeoutSeconds"] = "5",
+            ["DynamicFields:Embeds:OEmbedCacheMinutes"] = "60",
+            // Instagram and Facebook answer oEmbed only with an app token (app-id|client-token); empty: no metadata.
+            ["DynamicFields:Embeds:FacebookAccessToken"] = ""
         },
         Permissions = DynamicFieldsPermissions.All,
         // Fields and displays in configuration packs.

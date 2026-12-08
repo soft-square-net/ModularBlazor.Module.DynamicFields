@@ -6,7 +6,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 public sealed record StarterField(string Key, FieldDraft Draft);
 
 /// <summary>
-/// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery), the two
+/// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery, embed), the two
 /// containers of a post's body (<c>block.section</c> and <c>block.body</c>, which hold blocks and sections) and posts
 /// (article, news, review, blog post, video, reportage, photo story, other) built on the schema.org catalog, with the
 /// values search engines ask for marked required. A post holds exactly one <c>block.body</c> (<see cref="BodyRule"/>:
@@ -33,7 +33,7 @@ public static class StarterFields
         };
 
     private static readonly string[] Blocks =
-        ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery"];
+        ["block.heading", "block.text", "block.paragraph", "block.quote", "block.image", "block.video", "block.audio", "block.gallery", Embed];
 
     /// <summary>The keys a post's body holds: the blocks and <c>block.section</c>.</summary>
     public static IReadOnlyList<string> BodyContentKeys { get; } = [.. Blocks, Section];
@@ -48,6 +48,14 @@ public static class StarterFields
     /// so JSON-LD leaves them out. ContentDesigner draws it with the posts' HTML from Content's public lists.
     /// </summary>
     public const string PostList = "block.posts";
+
+    /// <summary>
+    /// The embed block (research #19): a tweet, a YouTube video, an Instagram post or a Facebook video, by its address
+    /// (<see cref="PropertyKind.Embed"/>; the tenant's allowed providers only), with a caption. Pages show a consent
+    /// placeholder until the reader asks for the provider's content; AMP pages the provider's AMP component. Not a
+    /// schema.org value of the post: JSON-LD leaves it out.
+    /// </summary>
+    public const string Embed = "block.embed";
 
     /// <summary>The body's key.</summary>
     public const string Body = "block.body";
@@ -231,6 +239,13 @@ public static class StarterFields
             [StylePresets.Columns, StylePresets.Spacing],
             [new ChildRule("block.image", 1, 100)],
             "A gallery of images.")),
+
+        new(Embed, new FieldDraft("Embed", "WebPageElement", false,
+            [new FieldProperty("url", "Address", PropertyKind.Embed, Required: true,
+                 HelpText: "The address of a tweet, a YouTube video, an Instagram post or a Facebook video."),
+             new FieldProperty("caption", "Caption", PropertyKind.Text, HelpText: "Shown under it.", MaxLength: 300)],
+            [StylePresets.Width, StylePresets.Align], [],
+            "A post or a video of another site (X, YouTube, Instagram, Facebook), shown after the reader agrees to load it.")),
 
         new(PostList, new FieldDraft("Post list", "WebPageElement", false,
             [new FieldProperty("source", "Which posts", PropertyKind.Choice, Required: true,

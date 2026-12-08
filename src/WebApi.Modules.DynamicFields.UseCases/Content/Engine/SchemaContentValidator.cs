@@ -458,6 +458,7 @@ public sealed class SchemaContentValidator : IContentValidator
                 PropertyKind.Url => IssueCodes.NotUrl.At(here, ("label", label)),
                 PropertyKind.Choice => IssueCodes.NotOption.At(here, ("label", label), ("options", p.Options ?? [])),
                 PropertyKind.User => IssueCodes.NotUserId.At(here, ("label", label), ("max", ContentTreeValidator.MaxIdLength)),
+                PropertyKind.Embed => IssueCodes.NotEmbed.At(here, ("label", label), ("max", EmbedProviders.MaxUrlLength)),
                 _ => IssueCodes.NotId.At(here, ("label", label), ("max", ContentTreeValidator.MaxIdLength))
             });
         }

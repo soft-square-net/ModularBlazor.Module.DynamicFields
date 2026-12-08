@@ -88,6 +88,10 @@ public static class ContentChecks
             case PropertyKind.Url:
                 return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
                     ? null : new(at, "{0} is an http or https address.", p.Label);
+            case PropertyKind.Embed:
+                // The shape here; the provider and the tenant's list are the server's (its iframe hosts are not known here).
+                return text.Length <= 2048 && Uri.TryCreate(text, UriKind.Absolute, out var embed) && embed.Scheme == "https"
+                    ? null : new(at, "{0} is the https address of a post or a video.", p.Label);
             case PropertyKind.Choice:
                 return p.Options?.Contains(text) == true ? null : new(at, "{0} is one of: {1}.", p.Label, string.Join(", ", p.Options ?? []));
             case PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User:

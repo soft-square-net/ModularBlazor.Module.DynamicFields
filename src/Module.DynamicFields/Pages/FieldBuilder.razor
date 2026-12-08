@@ -302,6 +302,7 @@
                     @if (r.Kind == PropertyKind.Reference) { <span class="df-schema">schema.org: @FieldBuilderState.PropertyRow.RelationName(r.Relation)</span> }
                     else if (r.SchemaProperty is { Length: > 0 } sp) { <span class="df-schema">schema.org: @sp</span> }
                     else if (r.Kind == PropertyKind.User) { <span class="df-schema">@L["not published (members)"]</span> }
+                    else if (r.Kind == PropertyKind.Embed) { <span class="df-schema">@L["not published (another site's)"]</span> }
                     else { <span class="df-schema df-warn-text">@L["no schema.org property"]</span> }
                   </button>
                   <span class="df-row-tools">
@@ -357,6 +358,13 @@
                         <div class="mud-input-control">
                           <span class="mud-input-label">@L["schema.org property"]</span>
                           <p class="mud-input-helper-text">@L["A post reference is published under its relation (mentions, citation or isPartOf), chosen in Settings."]</p>
+                        </div>
+                      }
+                      else if (r.Kind == PropertyKind.Embed)
+                      {
+                        <div class="mud-input-control">
+                          <span class="mud-input-label">@L["schema.org property"]</span>
+                          <p class="mud-input-helper-text">@L["An embed is another site's post or video: it is not published in the post's JSON-LD."]</p>
                         </div>
                       }
                       else
@@ -495,6 +503,25 @@
                       </div>
                       <p class="mud-typography mud-typography-body2 mn-muted">
                         @L["Authors pick a published post with the posts picker (the Content module's); the post's id and headline are kept, and pages show it as a card."]
+                      </p>
+                    }
+                    @if (r.Kind == PropertyKind.Embed)
+                    {
+                      <fieldset class="mud-input-control df-embed-providers" aria-describedby="@($"{id}-embed-help")">
+                        <legend class="mud-input-label">@L["Providers"]</legend>
+                        @foreach (var provider in soft.square.net.DynamicFields.Rendering.Embeds.EmbedProviders.All)
+                        {
+                          var key = provider.Key;
+                          <label class="df-check">
+                            <input type="checkbox" checked="@r.EmbedProviders.Contains(key)"
+                                   @onchange="e => { if (e.Value is true) r.EmbedProviders.Add(key); else r.EmbedProviders.Remove(key); }" />
+                            @EmbedProviderLabel(key)
+                          </label>
+                        }
+                        <p id="@($"{id}-embed-help")" class="mud-input-helper-text">@L["The providers authors may embed from. None: any the site allows. The site's settings always apply: the generic web page entry is off unless the host turns it on."]</p>
+                      </fieldset>
+                      <p class="mud-typography mud-typography-body2 mn-muted">
+                        @L["Authors paste the address; a preview card shows what it is. Pages wait for the reader's consent before loading it."]
                       </p>
                     }
                     @if (r.IsLookup)
@@ -867,6 +894,16 @@
     _ => L["Review and publish"]
   };
 
+  /// <summary>An embed provider's name in the builder.</summary>
+  private string EmbedProviderLabel(string key) => key switch
+  {
+    "x" => "X (Twitter)",
+    "youtube" => "YouTube",
+    "instagram" => "Instagram",
+    "facebook" => L["Facebook video"],
+    _ => L["Web page (iframe)"]
+  };
+
   private string PartLabel(FieldBuilderState.ValuePart part) => part switch
   {
     FieldBuilderState.ValuePart.Kind => L["Kind"],
@@ -877,14 +914,14 @@
 
   /// <summary>Whether a value's kind has settings of its own (lengths, range, options, files, list, people).</summary>
   private static bool HasSettings(FieldBuilderState.PropertyRow r) =>
-    r.IsText || r.IsNumber || r.IsLookup || r.Kind is PropertyKind.Choice or PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User or PropertyKind.Reference;
+    r.IsText || r.IsNumber || r.IsLookup || r.Kind is PropertyKind.Choice or PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User or PropertyKind.Reference or PropertyKind.Embed;
 
   /// <summary>
   /// A value an author or a search engine would miss: no label, or no schema.org property. A User value needs none:
   /// JSON-LD never carries members.
   /// </summary>
   private static bool NeedsAttention(FieldBuilderState.PropertyRow row) =>
-    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind is not (PropertyKind.User or PropertyKind.Reference));
+    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind is not (PropertyKind.User or PropertyKind.Reference or PropertyKind.Embed));
 
   private bool BasicsDone => _s is not null && _s.Title.Trim().Length > 0 && (!IsNew || _s.Key.Trim().Length > 0)
     && (!_s.CanBeRoot || (_s.UrlPrefixIsValid && !string.IsNullOrWhiteSpace(_s.UrlPrefix)));

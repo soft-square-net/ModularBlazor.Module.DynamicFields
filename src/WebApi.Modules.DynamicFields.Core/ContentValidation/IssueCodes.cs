@@ -90,6 +90,12 @@ public static class IssueCodes
     public static readonly IssueCode ReferenceNotFound = new("reference-not-found", "{label}: '{key}' is not a published post.");
     public static readonly IssueCode ReferenceNotOfKind = new("reference-not-of-kind", "{label}: '{key}' is not a published post of the kinds it takes: {kinds}.");
 
+    // Embeds: the shape in both engines, then the providers (the field's and the tenant's)
+    public static readonly IssueCode NotEmbed = new("not-embed", "{label} is the https address of a post or a video, at most {max} characters.");
+    public static readonly IssueCode EmbedUnknown = new("embed-unknown", "{label}: '{url}' is not the address of a post or a video the embeds know (a tweet, a YouTube video, an Instagram post, a Facebook video).");
+    public static readonly IssueCode EmbedNotInField = new("embed-not-in-field", "{label} takes only {providers}; '{url}' is from {provider}.");
+    public static readonly IssueCode EmbedNotAllowed = new("embed-not-allowed", "{label}: this site does not allow embeds from {provider}.");
+
     // Withdrawn files (MD3)
     public static readonly IssueCode Withdrawn = new("withdrawn", "{label}: the file was withdrawn. Replace it before publishing.");
     public static readonly IssueCode WithdrawnUnknownMember = new("withdrawn-unknown-member", "{label} (withdrawn) has no '{name}'.");

@@ -2,6 +2,7 @@ using Carter;
 using Catalog = soft.square.net.WebApi.Modules.DynamicFields.Web.Catalog;
 using Content = soft.square.net.WebApi.Modules.DynamicFields.Web.Content;
 using Displays = soft.square.net.WebApi.Modules.DynamicFields.Web.Displays;
+using Embeds = soft.square.net.WebApi.Modules.DynamicFields.Web.Embeds;
 using Fields = soft.square.net.WebApi.Modules.DynamicFields.Web.Fields;
 using Schemas = soft.square.net.WebApi.Modules.DynamicFields.Web.Schemas;
 
@@ -64,6 +65,11 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Catalog.StarterFields.Map(catalog);
         Catalog.InstallStarterFields.Map(catalog);
         Catalog.UpgradeStarterPostsToBody.Map(catalog);
+
+        var embeds = app.MapGroup("/embeds").WithTags("Embeds").AddEndpointFilter<DynamicFieldsProblemsFilter>();
+
+        Embeds.GetEmbedSettings.Map(embeds);
+        Embeds.PreviewEmbed.Map(embeds);
 
         // The dialect and its meta-schemas: public files, no problems filter (nothing to translate).
         var schemas = app.MapGroup("/schemas").WithTags("Schemas");

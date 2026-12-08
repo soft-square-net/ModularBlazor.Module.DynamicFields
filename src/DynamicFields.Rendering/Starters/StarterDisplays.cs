@@ -261,6 +261,10 @@ public static class StarterDisplays
             L(Rendering.NodeKinds.Grid, "images", new { columns = "3", spacing = "sm" },
                 Children("image-list", new Dictionary<string, string> { ["block.image"] = "default" })))));
 
+        yield return new("block.embed", "default", d, new(L(Rendering.NodeKinds.Stack, "embed", new { spacing = "sm" },
+            V("url", "url", "embed"),
+            V("caption", "caption", "text", tokens: new { size = "sm", tone = "muted" }, ifHas: "caption"))));
+
         foreach (var key in (string[])["default", "full"])
         {
             var title = key == "full" ? T("Full", "كاملة") : d;
