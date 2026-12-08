@@ -22,7 +22,7 @@
     <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.0" />
     <!-- The pages' base class catches its AccessTokenNotAvailableException; the host provides it at run time (the Module
          SDK's version). -->
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
