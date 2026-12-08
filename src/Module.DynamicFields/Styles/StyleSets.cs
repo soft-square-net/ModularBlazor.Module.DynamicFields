@@ -1,17 +1,19 @@
+using soft.square.net.DesignTokens;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
 
 namespace soft.square.net.Module.DynamicFields;
 
 /// <summary>
-/// The typed style sets as the client shows them: Core's <c>StyleVocabulary</c> (the API checks against it, and serves it
-/// in the catalog's <c>styleTypes</c>). Keep the two in step; <c>StyleSetsTests</c> compares them.
+/// The typed style sets as the client shows them: the <c>soft.square.net.DesignTokens</c> package's table, the same one
+/// Core's <c>StyleVocabulary</c> checks against and serves in the catalog's <c>styleTypes</c> (<c>StyleSetsTests</c>
+/// compares them), generated from MudTail's <c>design-tokens.json</c>.
 /// </summary>
 public static class StyleSets
 {
-    public static IReadOnlyList<string> Colors { get; } = ["primary", "secondary", "surface", "text", "muted", "accent", "inverse", "brand-1", "brand-2"];
-    public static IReadOnlyList<string> Fonts { get; } = ["body", "heading", "serif", "sans", "mono"];
-    public static IReadOnlyList<string> Scale { get; } = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"];
-    public static IReadOnlyList<string> Counts { get; } = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+    public static IReadOnlyList<string> Colors => StyleTable.Colors;
+    public static IReadOnlyList<string> Fonts => StyleTable.Fonts;
+    public static IReadOnlyList<string> Scale => StyleTable.Scale;
+    public static IReadOnlyList<string> Counts => StyleTable.Counts;
 
     /// <summary>A type's whole set; null for a token type (it lists its own).</summary>
     public static IReadOnlyList<string>? Of(StyleType type) => type switch
@@ -24,12 +26,12 @@ public static class StyleSets
     };
 
     /// <summary>The type of a vocabulary token (the display tokens, the base set's keys); others are tokens.</summary>
-    public static StyleType TypeOf(string token) => token switch
+    public static StyleType TypeOf(string token) => StyleTable.TypeOf(token) switch
     {
-        "foreground" or "background" => StyleType.Color,
+        "color" => StyleType.Color,
         "font" => StyleType.Font,
-        "fontSize" => StyleType.Scale,
-        "columns" or "rows" => StyleType.Count,
+        "scale" => StyleType.Scale,
+        "count" => StyleType.Count,
         _ => StyleType.Token
     };
 
@@ -61,19 +63,7 @@ public static class StyleSets
     /// <summary>The CSS font family of a theme font token, for a sample.</summary>
     public static string FontFamily(string font) => $"var(--mb-font-{font}, {FallbackFont(font)})";
 
-    private static string PaletteOf(string color) => color switch
-    {
-        "primary" => "--mud-palette-primary",
-        "secondary" => "--mud-palette-secondary",
-        "surface" => "--mud-palette-surface",
-        "text" => "--mud-palette-text-primary",
-        "muted" => "--mud-palette-text-secondary",
-        "accent" => "--mud-palette-info",
-        "inverse" => "--mud-palette-text-primary",
-        "brand-1" => "--mud-palette-primary",
-        "brand-2" => "--mud-palette-secondary",
-        _ => "--mud-palette-text-primary"
-    };
+    private static string PaletteOf(string color) => ThemeColors.PaletteVariable.GetValueOrDefault(color, "--mud-palette-text-primary");
 
     private static string FallbackFont(string font) => font switch
     {

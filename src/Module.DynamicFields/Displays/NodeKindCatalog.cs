@@ -42,26 +42,11 @@ public static class NodeKindCatalog
     };
 
     /// <summary>
-    /// The style tokens and their values: DynamicFields' <c>StyleVocabulary</c> (Core), which the API checks a node's
-    /// tokens against. Keep the two in step (and the Content Designer's <c>StyleTokens</c>, and MudTail's stylesheet).
+    /// The style tokens and their values: the <c>soft.square.net.DesignTokens</c> package's table, which DynamicFields'
+    /// <c>StyleVocabulary</c> (Core) checks a node's tokens against too.
     /// </summary>
-    public static IReadOnlyDictionary<string, string[]> Tokens { get; } = new Dictionary<string, string[]>(StringComparer.Ordinal)
-    {
-        ["width"] = ["content", "wide", "full", "half", "third"],
-        ["align"] = ["start", "center", "end"],
-        ["spacing"] = ["none", "sm", "md", "lg", "xl"],
-        ["tone"] = ["default", "muted", "accent", "inverse"],
-        ["size"] = ["sm", "md", "lg", "xl"],
-        ["level"] = ["h1", "h2", "h3", "h4", "h5", "h6"],
-        ["aspect"] = ["auto", "1-1", "4-3", "3-2", "16-9", "21-9", "3-4", "9-16"],
-        ["columns"] = [.. StyleSets.Counts],
-        ["layout"] = ["standard", "wide", "full"],
-        ["foreground"] = [.. StyleSets.Colors],
-        ["background"] = [.. StyleSets.Colors],
-        ["font"] = [.. StyleSets.Fonts],
-        ["fontSize"] = [.. StyleSets.Scale],
-        ["rows"] = [.. StyleSets.Counts]
-    };
+    public static IReadOnlyDictionary<string, string[]> Tokens { get; } =
+        soft.square.net.DesignTokens.StyleTable.Values.ToDictionary(t => t.Key, t => t.Value.ToArray(), StringComparer.Ordinal);
 
     /// <summary>The token labels (i18n keys).</summary>
     public static string TokenLabel(string token) => token switch

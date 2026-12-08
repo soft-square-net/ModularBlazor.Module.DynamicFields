@@ -12,6 +12,8 @@
   -->
 
   <ItemGroup>
+    <!-- The style vocabulary (MudTail's design-tokens.json): source only, nothing shipped. -->
+    <PackageReference Include="soft.square.net.DesignTokens" Version="$(DesignTokensVersion)" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
     <!-- IStringLocalizer<T>: the host provides it (and reads this module's i18n/{culture}.json). -->
     <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using soft.square.net.DesignTokens;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 
@@ -29,9 +30,10 @@ public enum StyleType
 
 /// <summary>
 /// Every style token and value the platform's stylesheet styles (MudTail's <c>_style-tokens.scss</c>, written as
-/// <c>data-mb-{attribute}</c>, see <see cref="AttributeOf"/>). It is the same table as the Content Designer's
-/// <c>StyleTokens</c>: change all three together, or a value a field offers is not styled, or the designer refuses it. A
-/// preset (<see cref="StylePresets"/>) may offer only some of a token's values.
+/// <c>data-mb-{attribute}</c>, see <see cref="AttributeOf"/>). The table is the <c>soft.square.net.DesignTokens</c>
+/// package's (<see cref="StyleTable"/>), generated from MudTail's <c>design-tokens.json</c>, the one source the Content
+/// Designer and MudTail use too: a token change is made there and arrives with the package. A preset
+/// (<see cref="StylePresets"/>) may offer only some of a token's values.
 /// </summary>
 public static class StyleVocabulary
 {
@@ -39,58 +41,28 @@ public static class StyleVocabulary
     /// The theme colors (agreed 2026-11-28: theme tokens only, no hex). The theme maps each to a palette color, with its
     /// dark-mode variant, so a color stays readable in both modes, in AMP and in the Studio.
     /// </summary>
-    public static IReadOnlyList<string> Colors { get; } = ["primary", "secondary", "surface", "text", "muted", "accent", "inverse", "brand-1", "brand-2"];
+    public static IReadOnlyList<string> Colors => StyleTable.Colors;
 
     /// <summary>The theme's font families: the body and heading fonts, then the generic ones.</summary>
-    public static IReadOnlyList<string> Fonts { get; } = ["body", "heading", "serif", "sans", "mono"];
+    public static IReadOnlyList<string> Fonts => StyleTable.Fonts;
 
     /// <summary>The type scale.</summary>
-    public static IReadOnlyList<string> Scale { get; } = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"];
+    public static IReadOnlyList<string> Scale => StyleTable.Scale;
 
     /// <summary>Counts for columns and rows.</summary>
-    public static IReadOnlyList<string> Counts { get; } = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+    public static IReadOnlyList<string> Counts => StyleTable.Counts;
 
-    public static IReadOnlyDictionary<string, IReadOnlyList<string>> Values { get; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-    {
-        ["width"] = ["content", "wide", "full", "half", "third"],
-        ["align"] = ["start", "center", "end"],
-        ["spacing"] = ["none", "sm", "md", "lg", "xl"],
-        ["tone"] = ["default", "muted", "accent", "inverse"],
-        ["size"] = ["sm", "md", "lg", "xl"],
-        ["level"] = ["h1", "h2", "h3", "h4", "h5", "h6"],
-        ["aspect"] = ["auto", "1-1", "4-3", "3-2", "16-9", "21-9", "3-4", "9-16"],
-        ["columns"] = Counts,
-        ["layout"] = ["standard", "wide", "full"],
-        ["foreground"] = Colors,
-        ["background"] = Colors,
-        ["font"] = Fonts,
-        ["fontSize"] = Scale,
-        ["rows"] = Counts
-    };
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> Values => StyleTable.Values;
 
     /// <summary>The type of each token of the table (the rest are <see cref="StyleType.Token"/>).</summary>
-    public static IReadOnlyDictionary<string, StyleType> Types { get; } = new Dictionary<string, StyleType>(StringComparer.Ordinal)
-    {
-        ["foreground"] = StyleType.Color,
-        ["background"] = StyleType.Color,
-        ["font"] = StyleType.Font,
-        ["fontSize"] = StyleType.Scale,
-        ["columns"] = StyleType.Count,
-        ["rows"] = StyleType.Count
-    };
+    public static IReadOnlyDictionary<string, StyleType> Types { get; } =
+        StyleTable.Types.ToDictionary(t => t.Key, t => Enum.Parse<StyleType>(t.Value, ignoreCase: true), StringComparer.Ordinal);
 
     /// <summary>A token's type in the table; one it doesn't list is a <see cref="StyleType.Token"/>.</summary>
     public static StyleType TypeOf(string token) => Types.GetValueOrDefault(token, StyleType.Token);
 
     /// <summary>The values a typed property may take: its type's whole set; null for <see cref="StyleType.Token"/>.</summary>
-    public static IReadOnlyList<string>? ValuesOf(StyleType type) => type switch
-    {
-        StyleType.Color => Colors,
-        StyleType.Font => Fonts,
-        StyleType.Scale => Scale,
-        StyleType.Count => Counts,
-        _ => null
-    };
+    public static IReadOnlyList<string>? ValuesOf(StyleType type) => type == StyleType.Token ? null : StyleTable.SetOf(type.ToString().ToLowerInvariant());
 
     /// <summary>
     /// The picker capability an editor looks for first for a type (the platform's <c>picker:color</c> and
@@ -107,10 +79,5 @@ public static class StyleVocabulary
     /// The stylesheet attribute of a token, after <c>data-mb-</c>: <c>fg</c> and <c>bg</c> for the colors, the kebab case of
     /// the rest (<c>fontSize</c> → <c>font-size</c>).
     /// </summary>
-    public static string AttributeOf(string token) => token switch
-    {
-        "foreground" => "fg",
-        "background" => "bg",
-        _ => string.Concat(token.Select((c, i) => char.IsUpper(c) ? (i == 0 ? "" : "-") + char.ToLowerInvariant(c) : c.ToString()))
-    };
+    public static string AttributeOf(string token) => StyleTable.AttributeOf(token);
 }
