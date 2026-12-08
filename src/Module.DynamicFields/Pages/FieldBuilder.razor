@@ -680,7 +680,7 @@
             break;
 
           case StepId.Find:
-            <FindFilterStep State="_s" />
+            <FindFilterStep State="_s" Names="_indexNames" />
             break;
 
           case StepId.Review:
@@ -985,6 +985,7 @@
   private FieldBuilderState? _s;
   private FieldDetailDto? _detail;
   private IReadOnlyList<FieldSummaryDto> _fields = [];
+  private IndexNamesDto? _indexNames;
   private string? _savedSignature;
   private string _propertyFilter = "";
   private enum Tab { Builder, Json, Displays }
@@ -1011,6 +1012,10 @@
     {
       _catalog ??= await Api.GetSchemaOrgCatalogAsync();
       _fields = (await Api.ListFieldsAsync(1, 100, null, null)).Items;
+      // The tenant's Search names, for the "Find and filter" step's hints; without them the step still works (the
+      // server checks the names when the field is published).
+      try { _indexNames = await Api.ListIndexNamesAsync(); }
+      catch (DynamicFieldsApiException) { _indexNames = null; }
       if (FieldKey is null)
       {
         _detail = null;
@@ -1149,24 +1154,7 @@
   private static string Humanize(string type) =>
     string.Concat(type.Select((c, i) => i > 0 && char.IsUpper(c) && !char.IsUpper(type[i - 1]) ? $" {char.ToLowerInvariant(c)}" : c.ToString()));
 
-  private string KindLabel(PropertyKind kind) => L[kind switch
-  {
-    PropertyKind.Text => "Text",
-    PropertyKind.RichText => "Formatted text",
-    PropertyKind.Integer => "Whole number",
-    PropertyKind.Decimal => "Number",
-    PropertyKind.Boolean => "Yes / no",
-    PropertyKind.Date => "Date",
-    PropertyKind.DateTime => "Date and time",
-    PropertyKind.Url => "Web address",
-    PropertyKind.Choice => "Choice",
-    PropertyKind.Asset => "File or media",
-    PropertyKind.Keyword => "Keyword",
-    PropertyKind.Term => "Taxonomy term",
-    PropertyKind.Lookup => "Item of a list",
-    PropertyKind.User => "Person (member)",
-    _ => kind.ToString()
-  }];
+  private string KindLabel(PropertyKind kind) => L[FieldBuilderState.KindName(kind)];
 
   // ------------------------------------------------------------------ preview window
 

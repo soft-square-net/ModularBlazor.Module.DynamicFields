@@ -7,7 +7,9 @@
   - at most 20 indexed values per field, each Search name once, no name nested in another (a.b beside a.b.c);
   - facet never on full text; sort only on keyword, number and date;
   - per tenant, one type per shared name across fields, and at most MaxIndexedNames (200) names ever published: checked
-    when the field is published, since it depends on the other fields.
+    when the field is published, since it depends on the other fields. With the tenant's names (Names, from
+    GET /catalog/index-names) the step shows them before that: which fields share a value's name, with their value's kind
+    and type, a clash or a nesting with another field, and a picker of the names other fields use (IndexNameHints).
 *@
 
 <p class="mud-typography mud-typography-body2 mn-muted">
@@ -17,6 +19,10 @@
 <div class="df-index-meter" role="status" aria-live="polite">
   <meter min="0" max="@FieldBuilderState.MaxIndexedValues" value="@Count" low="15" high="19" optimum="0" aria-hidden="true"></meter>
   <span>@L["{0} of {1} values indexed", Count, FieldBuilderState.MaxIndexedValues]</span>
+  @if (Hints.Loaded)
+  {
+    <span class="mud-typography mud-typography-caption mn-muted df-index-tenant">@L["The tenant's fields use {0} of {1} Search names.", Hints.NamesInUse, Hints.MaxNames]</span>
+  }
 </div>
 <details class="df-index-why">
   <summary class="mud-typography mud-typography-body2">@L["Why there are limits"]</summary>
@@ -51,6 +57,11 @@
       var allowed = FieldBuilderState.IndexableAs(r.Kind);
       var id = $"fb-x-{State.Properties.IndexOf(r)}";
       var problems = State.IndexProblems().Where(p => p.Value == r.Key).Select(p => p.Problem).ToList();
+      var name = r.Indexed ? State.IndexNameOf(r) : null;
+      var shared = name is null ? [] : Hints.SharedWith(name);
+      var clash = name is null ? null : Hints.Clash(name, r.Index!.As);
+      var nested = name is null ? null : Hints.Nested(name);
+      var choices = r.Indexed ? Hints.Choices(r.Kind) : [];
       <tr @key="r" class="@(problems.Count > 0 ? "df-row-warn" : "")">
         <th scope="row">
           @if (allowed.Count == 0)
@@ -82,8 +93,22 @@
               <input id="@($"{id}-name")" class="mud-input-slot" dir="ltr" maxlength="160" aria-label="@L["Search name of {0}", Label(r)]"
                      placeholder="@State.IndexNameOf(new FieldBuilderState.PropertyRow { Key = r.Key })"
                      value="@r.Index!.Name" @onchange="e => r.Index!.Name = string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString()!.Trim()"
-                     aria-invalid="@(problems.Count > 0 ? "true" : "false")" aria-describedby="@(problems.Count > 0 ? $"{id}-problems" : null)" />
+                     aria-invalid="@(problems.Count > 0 || clash is not null || nested is not null ? "true" : "false")"
+                     aria-describedby="@(problems.Count > 0 || shared.Count > 0 || nested is not null ? $"{id}-problems" : null)" />
             </div>
+            @if (choices.Count > 0)
+            {
+              <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-index-shared-pick">
+                <select class="mud-input-slot" aria-label="@L["Use a Search name other fields use, for {0}", Label(r)]"
+                        value="" @onchange="e => UseShared(r, e.Value?.ToString())">
+                  <option value="">@L["Share a name with other fields…"]</option>
+                  @foreach (var c in choices)
+                  {
+                    <option value="@c.Name">@L["{0} · {1} · {2} field(s)", c.Name, L[AsLabel(c.As)], c.Uses.Select(u => u.FieldKey).Distinct().Count()]</option>
+                  }
+                </select>
+              </div>
+            }
           </td>
           <td>
             <input type="checkbox" checked="@(r.Index!.Facet == true)" disabled="@(!FieldBuilderState.CanFacet(r.Index.As))"
@@ -101,9 +126,44 @@
           <td colspan="4" class="mn-muted">@(allowed.Count == 0 ? "" : L["Not indexed"])</td>
         }
       </tr>
-      @if (problems.Count > 0)
+      @if (problems.Count > 0 || shared.Count > 0 || nested is not null)
       {
-        <tr class="df-index-problems"><td colspan="5"><div id="@($"{id}-problems")" class="mud-input-helper-text mn-error" role="alert">@string.Join(" ", problems)</div></td></tr>
+        <tr class="df-index-problems">
+          <td colspan="5">
+            <div id="@($"{id}-problems")">
+              @if (problems.Count > 0)
+              {
+                <div class="mud-input-helper-text mn-error" role="alert">@string.Join(" ", problems)</div>
+              }
+              @if (clash is not null)
+              {
+                <div class="mud-input-helper-text mn-error df-index-clash" role="alert">
+                  @L["'{0}' is indexed as \"{1}\" by {2} ({3}); publishing would be refused. Index it the same way here, or give it another name.", name!, L[AsLabel(clash.As)], Use(clash), L[FieldBuilderState.KindName(clash.Kind)]]
+                  @if (FieldBuilderState.IndexableAs(r.Kind).Contains(clash.As))
+                  {
+                    <button type="button" class="mud-button-root mud-button mud-button-text mud-button-text-primary mud-button-text-size-small" @onclick="() => r.SetIndexAs(clash.As)">@L["Index as \"{0}\"", L[AsLabel(clash.As)]]</button>
+                  }
+                </div>
+              }
+              @if (nested is not null)
+              {
+                <div class="mud-input-helper-text mn-error df-index-clash" role="alert">@L["'{0}' and '{1}' of {2} would nest one inside the other in Search; publishing would be refused. Rename one.", name!, nested.Name, Use(nested)]</div>
+              }
+              @if (shared.Count > 0 && clash is null)
+              {
+                <div class="mud-input-helper-text mn-muted df-index-hint">
+                  <span>@L["Shared with other fields, filtered together:"]</span>
+                  <ul>
+                    @foreach (var u in shared)
+                    {
+                      <li><bdi>@Use(u)</bdi> · @L[FieldBuilderState.KindName(u.Kind)] · @L[AsLabel(u.As)]</li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          </td>
+        </tr>
       }
     }
   </tbody>
@@ -116,6 +176,33 @@
 
 @code {
   [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  /// <summary>The tenant's Search names (GET /catalog/index-names); null: not read, no hints.</summary>
+  [Parameter] public IndexNamesDto? Names { get; set; }
+
+  private IndexNameHints? _hints;
+  private (IndexNamesDto? Names, string Key) _hintsFor;
+
+  private IndexNameHints Hints
+  {
+    get
+    {
+      if (_hints is null || !ReferenceEquals(_hintsFor.Names, Names) || _hintsFor.Key != State.Key)
+        (_hints, _hintsFor) = (new IndexNameHints(Names, State.Key), (Names, State.Key));
+      return _hints;
+    }
+  }
+
+  /// <summary>Gives the value a name other fields use, indexed as they index it.</summary>
+  private void UseShared(FieldBuilderState.PropertyRow r, string? name)
+  {
+    if (string.IsNullOrEmpty(name) || Hints.Choices(r.Kind).FirstOrDefault(c => c.Name == name) is not { } choice) return;
+    r.Index!.Name = choice.Name;
+    r.SetIndexAs(choice.As);
+  }
+
+  /// <summary>Another field's value, as "Field title › Value label".</summary>
+  private static string Use(IndexNameUseDto u) => $"{u.FieldTitle} › {u.ValueLabel}";
 
   private int Count => State.Indexed.Count();
 

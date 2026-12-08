@@ -159,3 +159,46 @@ public sealed class InstallStarterFieldsHandler(IRepository<FieldDefinition> fie
         return new StarterInstallReport(installed, skipped, drafts);
     }
 }
+
+/// <summary>
+/// One indexed value of a published field, under its Search name: the field (<see cref="FieldKey"/>, its newest
+/// version's <see cref="FieldTitle"/>), the value (<see cref="ValueKey"/>, <see cref="ValueLabel"/>, <see cref="Kind"/>)
+/// and how it is indexed (<see cref="As"/>, <see cref="Facet"/>, <see cref="Sort"/>), as its <c>x-index</c> says.
+/// </summary>
+public sealed record IndexNameUseDto(
+    string Name, IndexAs As, bool Facet, bool Sort, string FieldKey, string FieldTitle, string ValueKey, string ValueLabel, PropertyKind Kind);
+
+/// <summary>
+/// The Search names the tenant's fields index: <see cref="Uses"/>, every indexed value of every field's newest
+/// published version (the ones the tenant-wide rules compare a field with when it is published);
+/// <see cref="NamesInUse"/>, the distinct names of every published version ever (what counts toward
+/// <see cref="MaxNames"/>, <c>DynamicFields:MaxIndexedNames</c>).
+/// </summary>
+public sealed record IndexNamesDto(IReadOnlyList<IndexNameUseDto> Uses, int NamesInUse, int MaxNames);
+
+/// <summary>
+/// The tenant's Search names, so the field builder can show, before a field is saved, which names other fields share
+/// and the type they are indexed as (<see cref="FieldRules.CheckTenantIndex"/> refuses a clash at publish).
+/// </summary>
+public sealed record ListIndexNamesQuery : IQuery<Result<IndexNamesDto>>;
+
+public sealed class ListIndexNamesHandler(IReadRepository<FieldDefinition> fields, Microsoft.Extensions.Options.IOptions<DynamicFieldsOptions> options)
+    : IQueryHandler<ListIndexNamesQuery, Result<IndexNamesDto>>
+{
+    public async ValueTask<Result<IndexNamesDto>> Handle(ListIndexNamesQuery query, CancellationToken ct)
+    {
+        var published = await fields.ListAsync(new PublishedFieldsSpec(), ct);
+        var uses = new List<IndexNameUseDto>();
+        foreach (var field in published.OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            if (field.GetVersion(field.LatestVersion)?.Snapshot is not { } newest) continue;
+            uses.AddRange(newest.Properties.Where(p => p.Index is not null).Select(p => new IndexNameUseDto(
+                FieldRules.IndexName(field.Key, p), p.Index!.As, p.Index.Facet, p.Index.Sort,
+                field.Key, newest.Title, p.Key, p.Label, p.Kind)));
+        }
+        var ever = published
+            .SelectMany(f => f.Versions.SelectMany(v => FieldRules.Indexed(f.Key, v.Snapshot.Properties)))
+            .Select(i => i.Name).Distinct(StringComparer.Ordinal).Count();
+        return new IndexNamesDto([.. uses.OrderBy(u => u.Name, StringComparer.Ordinal)], ever, options.Value.MaxIndexedNames);
+    }
+}

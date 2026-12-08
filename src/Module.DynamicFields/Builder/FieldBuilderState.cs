@@ -205,6 +205,26 @@ public sealed partial class FieldBuilderState
         _ => []
     };
 
+    /// <summary>A kind's name as the builder shows it (an English text key, translated by the caller).</summary>
+    public static string KindName(PropertyKind kind) => kind switch
+    {
+        PropertyKind.Text => "Text",
+        PropertyKind.RichText => "Formatted text",
+        PropertyKind.Integer => "Whole number",
+        PropertyKind.Decimal => "Number",
+        PropertyKind.Boolean => "Yes / no",
+        PropertyKind.Date => "Date",
+        PropertyKind.DateTime => "Date and time",
+        PropertyKind.Url => "Web address",
+        PropertyKind.Choice => "Choice",
+        PropertyKind.Asset => "File or media",
+        PropertyKind.Keyword => "Keyword",
+        PropertyKind.Term => "Taxonomy term",
+        PropertyKind.Lookup => "Item of a list",
+        PropertyKind.User => "Person (member)",
+        _ => kind.ToString()
+    };
+
     /// <summary>Whether a value indexed as this can be faceted (counts per value): everything but full text.</summary>
     public static bool CanFacet(IndexAs @as) => @as != IndexAs.Text;
 
@@ -387,7 +407,7 @@ public sealed partial class FieldBuilderState
         public string? Group { get; set; }
 
         /// <summary>
-        /// How Search indexes the value, as loaded (the builder has no step for it yet, P3): kept as it is while the kind
+        /// How Search indexes the value (the "Find and filter" step, FindFilterStep): kept as it is while the kind
         /// stays the one it was set for (<see cref="IndexKind"/>), dropped when the kind changes.
         /// </summary>
         public ValueIndex? Index { get; set; }

@@ -29,6 +29,19 @@ public sealed class RootPostFields : IEndpoint
         (await sender.Send(new ListRootPostFieldsQuery(), ct)).ToOkResult();
 }
 
+/// <summary>GET /catalog/index-names: the Search names the tenant's published fields index, for the builder's hints.</summary>
+public sealed class IndexNames : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder catalog) =>
+        catalog.MapGet("/index-names", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_ListIndexNames")
+            .WithSummary("The Search names (x-index) of the newest published version of every field, each with its field, value, kind and type; and how many names the tenant uses of its cap.");
+
+    private static async Task<Results<Ok<IndexNamesDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ListIndexNamesQuery(), ct)).ToOkResult();
+}
+
 /// <summary>GET /catalog/starter-fields: the starter library, marked with the fields the tenant has already.</summary>
 public sealed class StarterFields : IEndpoint
 {
