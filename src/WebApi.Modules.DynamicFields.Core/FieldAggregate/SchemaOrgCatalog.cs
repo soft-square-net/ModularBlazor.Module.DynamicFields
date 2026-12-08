@@ -383,6 +383,9 @@ public static class StylePresets
     public static StyleProperty FontSize { get; } = new("fontSize", "Font size", StyleVocabulary.Scale, Responsive: true, Default: "md", Type: StyleType.Scale);
     public static StyleProperty Rows { get; } = new("rows", "Rows", StyleVocabulary.Counts, Responsive: true, Type: StyleType.Count);
 
+    /// <summary>A block's font weight: in the shared vocabulary since 2026-12-08 (it was a page-only override before).</summary>
+    public static StyleProperty Weight { get; } = new("weight", "Font weight", ["normal", "bold"], Responsive: true, Default: "normal");
+
     public static IReadOnlyList<StyleProperty> All { get; } =
-        [Foreground, Background, Align, Font, FontSize, Columns, Rows, Width, Spacing, Tone, Size, Level, Aspect, Layout];
+        [Foreground, Background, Align, Font, FontSize, Weight, Columns, Rows, Width, Spacing, Tone, Size, Level, Aspect, Layout];
 }

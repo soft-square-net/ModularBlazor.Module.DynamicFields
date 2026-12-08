@@ -65,6 +65,7 @@ public static class NodeKindCatalog
         "font" => "Font",
         "fontSize" => "Font size",
         "rows" => "Rows",
+        "weight" => "Font weight",
         _ => token
     };
 

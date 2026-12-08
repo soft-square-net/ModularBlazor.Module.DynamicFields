@@ -27,6 +27,7 @@ dark theme, works in AMP and in the Studio. A `custom` token with a checked hex 
 | `align` | Token | start, center, end |
 | `font` | Font | default `body` |
 | `fontSize` | Scale | responsive, default `md` |
+| `weight` | Token | normal, bold; responsive, default `normal`, `data-mb-weight` (shared since 2026-12-08) |
 | `columns` | Count | responsive, default 3 |
 | `rows` | Count | responsive |
 | `width`, `spacing`, `tone`, `level`, `aspect`, `layout`, `size` | Token | as before |
