@@ -82,7 +82,9 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
     /// URL prefix, and it must not be one of <paramref name="takenUrlPrefixes"/>: the prefixes of the tenant's other
     /// published root fields. <paramref name="tenantIndex"/>: what the tenant's other fields index for Search, for the
     /// tenant-wide rules of indexed values (<see cref="FieldRules.CheckTenantIndex"/>); null: not checked. The version
-    /// records the dialect it compiles to (<see cref="FieldDialect.Uri"/>).
+    /// records the dialect it compiles to (<see cref="FieldDialect.Uri"/>). A draft's migration spec
+    /// (<see cref="FieldDraft.Migration"/>) must start from the newest version and pass <see cref="FieldMigrationRules.Check"/>;
+    /// the version keeps it and the draft is cleared of it.
     /// </summary>
     public FieldVersion Publish(IReadOnlyDictionary<string, int> publishedChildren, string publishedBy, DateTimeOffset now,
         IReadOnlyCollection<string>? takenUrlPrefixes = null, TenantIndex? tenantIndex = null)
@@ -104,6 +106,14 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
                 throw new DomainException($"The URL prefix '{draft.UrlPrefix}' belongs to another published post field; choose another.");
         }
 
+        if (draft.Migration is { } migration)
+        {
+            if (LatestVersion == 0) throw new DomainException(Texts.T(ContentValidation.IssueCodes.MigrationFirstVersion.Text));
+            var check = FieldMigrationRules.Check(migration, FieldShape.Of(GetVersion(LatestVersion)!.Snapshot), FieldShape.Of(draft, number));
+            if (!check.Valid)
+                throw new DomainException(Texts.T("The migration cannot be published: {0}", string.Join(" ", check.Issues.Select(i => $"{i.Path}: {i.Message}"))));
+        }
+
         if (tenantIndex is not null)
             FieldRules.CheckTenantIndex(Key, draft.Properties, tenantIndex.Others,
                 [.. tenantIndex.EverPublished.Concat(_versions.SelectMany(v => FieldRules.Indexed(Key, v.Snapshot.Properties).Select(i => i.Name)))],
@@ -113,7 +123,7 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == Key ? number : publishedChildren[c.FieldKey], c.Min, c.Max, c.SchemaProperty))],
             draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri, draft.FormModes, draft.DefaultFormMode,
-            draft.CanBeRoot ? draft.SeoDefaults : null);
+            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration);
 
         var version = new FieldVersion(snapshot, publishedBy, now);
         _versions.Add(version);
@@ -122,6 +132,12 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
         HasDraftChanges = false;
         UpdatedAt = now;
         Version++;
+        // The migration belongs to the version it was published with; the next draft starts without one.
+        if (draft.Migration is not null)
+        {
+            _draft = draft with { Migration = null };
+            DraftJson = JsonSerializer.Serialize(_draft, FieldJson.Options);
+        }
         return version;
     }
 

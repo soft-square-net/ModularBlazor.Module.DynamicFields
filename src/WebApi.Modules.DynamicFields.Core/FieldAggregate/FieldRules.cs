@@ -235,8 +235,10 @@ public static partial class FieldRules
         var (formModes, defaultFormMode) = CheckFormModes(draft.FormModes, draft.DefaultFormMode, properties, groups);
         var seoDefaults = CheckSeoDefaults(draft.SeoDefaults, draft.CanBeRoot);
 
+        var migration = FieldMigrationRules.CheckShape(draft.Migration);
+
         return new FieldDraft(title, draft.SchemaType!, draft.CanBeRoot, properties, style, children, description, dialog, groups, urlPrefix,
-            formModes, defaultFormMode, seoDefaults);
+            formModes, defaultFormMode, seoDefaults, migration);
     }
 
     /// <summary>

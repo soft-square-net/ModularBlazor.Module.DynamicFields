@@ -259,6 +259,12 @@ public sealed record ChildRule(string FieldKey, int Min = 0, int? Max = null, st
 /// A root field's search and sharing defaults (<see cref="FieldAggregate.SeoDefaults"/>): templates with tokens a post of
 /// the kind gets when it has no value of its own; null: none. Not allowed on other fields.
 /// </param>
+/// <param name="Migration">
+/// How stored values move from the newest published version to the one this draft becomes (proposal #22,
+/// <see cref="FieldMigrationSpec"/>): its <c>fromVersion</c> must be that newest version. Checked against both when the
+/// draft is published (<see cref="FieldMigrationRules"/>), then kept with the new version and cleared from the draft.
+/// Null: none (Content moves values as they are, or not at all).
+/// </param>
 public sealed record FieldDraft(
     string Title,
     string SchemaType,
@@ -272,7 +278,8 @@ public sealed record FieldDraft(
     string? UrlPrefix = null,
     IReadOnlyList<FormMode>? FormModes = null,
     string? DefaultFormMode = null,
-    SeoDefaults? SeoDefaults = null);
+    SeoDefaults? SeoDefaults = null,
+    FieldMigrationSpec? Migration = null);
 
 /// <summary>
 /// A child rule as published: the child field pinned to the version that was current then (a field that contains itself:
@@ -289,7 +296,8 @@ public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max
 /// a later dialect never changes an old version; null: published before versions recorded it, compiled with the
 /// 2026-12 dialect (<see cref="FieldDialect.Of"/>). <see cref="FormModes"/> and <see cref="DefaultFormMode"/>: the editor
 /// layouts as published (<see cref="FieldDraft"/>). <see cref="SeoDefaults"/>: a root's search and sharing defaults as
-/// published; posts made with this version get them (a post's own value always wins).
+/// published; posts made with this version get them (a post's own value always wins). <see cref="Migration"/>: how values
+/// of the previous version (its <c>fromVersion</c>) move to this one, as published (null: none was given).
 /// </summary>
 public sealed record FieldSnapshot(
     string Key,
@@ -307,7 +315,8 @@ public sealed record FieldSnapshot(
     string? Dialect = null,
     IReadOnlyList<FormMode>? FormModes = null,
     string? DefaultFormMode = null,
-    SeoDefaults? SeoDefaults = null)
+    SeoDefaults? SeoDefaults = null,
+    FieldMigrationSpec? Migration = null)
 {
     /// <summary>The values of one group, in the field's order (the first group also has the values with no group).</summary>
     public IReadOnlyList<FieldProperty> PropertiesIn(string group) =>

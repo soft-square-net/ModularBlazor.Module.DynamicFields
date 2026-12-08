@@ -106,4 +106,29 @@ with `DF_UPDATE_DOCS=1` to rewrite it):
 | `translation-hash` | The translation of {label} needs the hash of its source value. | ترجمة «{label}» تحتاج إلى بصمة قيمتها الأصلية. |
 | `translation-not-list` | {label} is a list of texts. | «{label}» قائمة نصوص. |
 | `translation-empty` | The translation of {label} is empty: leave it out instead. | ترجمة «{label}» فارغة: احذفها بدلاً من ذلك. |
+| `migration-from-version` | The migration is written from version {from}, but it must start from version {expected}. | الترحيل مكتوب من الإصدار {from}، لكن يجب أن يبدأ من الإصدار {expected}. |
+| `migration-first-version` | A field's first version has nothing to migrate from: remove the migration. | لا يوجد ما يُرحَّل منه في الإصدار الأول للحقل: احذف الترحيل. |
+| `migration-op-unknown` | '{op}' is not an operation; use one of: {ops}. | «{op}» ليست عملية؛ استخدم إحدى: {ops}. |
+| `migration-needs` | {op} needs {member}. | تحتاج {op} إلى {member}. |
+| `migration-path-invalid` | '{path}' is not a value path: keys joined by '/'. | «{path}» ليس مسار قيمة: مفاتيح يفصل بينها '/'. |
+| `migration-scope-invalid` | The scope is content or style, not '{scope}'. | النطاق هو content أو style، وليس «{scope}». |
+| `migration-no-value` | There is no value '{key}' at this step: version {version} has none, or an earlier operation moved it. | لا توجد قيمة «{key}» في هذه الخطوة: ليست في الإصدار {version}، أو نقلتها عملية سابقة. |
+| `migration-not-in-new` | The new version has no value '{key}'. | لا يحتوي الإصدار الجديد على القيمة «{key}». |
+| `migration-same-path` | '{path}' is moved onto itself. | «{path}» منقولة إلى نفسها. |
+| `migration-rename-parent` | A rename keeps the value where it is, so '{from}' and '{to}' need the same parent; use move. | إعادة التسمية تُبقي القيمة في مكانها، لذا يجب أن يكون لـ«{from}» و«{to}» الأصل نفسه؛ استخدم النقل. |
+| `migration-target-twice` | '{path}' is written twice (also by operation {other}). | «{path}» مكتوبة مرتين (أيضاً بالعملية {other}). |
+| `migration-target-kept` | '{key}' still holds its own value: drop or move it before writing to it. | ما زالت «{key}» تحمل قيمتها: احذفها أو انقلها قبل الكتابة فيها. |
+| `migration-kind-unknown` | convert takes one of: {kinds}; not '{kind}'. | يقبل التحويل أحد: {kinds}؛ وليس «{kind}». |
+| `migration-default-kind` | The default of {label} is not a {kind} value. | القيمة الافتراضية لـ«{label}» ليست من نوع {kind}. |
+| `migration-needs-default` | {label} is required in the new version and nothing fills it: add a setDefault. | «{label}» مطلوبة في الإصدار الجديد ولا شيء يملؤها: أضف قيمة افتراضية (setDefault). |
+| `migration-may-be-missing` | {label} is required, but '{key}' it comes from is optional: add a setDefault after it. | «{label}» مطلوبة، لكن «{key}» التي تأتي منها اختيارية: أضف بعدها قيمة افتراضية (setDefault). |
+| `migration-left-over` | '{key}' is not in the new version: drop it or move it. | «{key}» ليست في الإصدار الجديد: احذفها أو انقلها. |
+| `migration-child-old` | Version {version} cannot contain '{field}'. | لا يمكن أن يحتوي الإصدار {version} على «{field}». |
+| `migration-child-new` | The new version cannot contain '{field}'. | لا يمكن أن يحتوي الإصدار الجديد على «{field}». |
+| `migration-target-taken` | '{path}' already holds a value, so '{from}' was left where it is. | «{path}» تحمل قيمة بالفعل، لذا تُركت «{from}» في مكانها. |
+| `migration-not-object` | '{path}' is not an object, so nothing can be put under it. | «{path}» ليست كائناً، لذا لا يمكن وضع شيء تحتها. |
+| `migration-not-splittable` | '{path}' cannot be split this way, so it was left as it is. | لا يمكن تقسيم «{path}» بهذه الطريقة، لذا تُركت كما هي. |
+| `migration-split-extra` | '{path}' had {count} parts for {targets} targets; the rest was dropped. | كان في «{path}» {count} أجزاء لـ{targets} أهداف؛ حُذف الباقي. |
+| `migration-not-convertible` | '{path}' could not be converted to {kind}, so it was left as it is. | تعذّر تحويل «{path}» إلى {kind}، لذا تُركت كما هي. |
+| `migration-list-cut` | '{path}' held {count} values; only the first was kept. | كانت «{path}» تحمل {count} قيم؛ أُبقي الأول فقط. |
 <!-- /codes -->

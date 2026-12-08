@@ -322,6 +322,102 @@
         }
       }
     },
+    "/api/dynamicfields/fields/{key}/migration/check": {
+      "post": {
+        "tags": [
+          "Fields"
+        ],
+        "summary": "Check a field-version migration spec: what it reads is there, what it writes is the new version's, written once, nothing is left that the new version refuses, and every required value is filled. to is 'draft' (the default) or a version number.",
+        "operationId": "DynamicFields_CheckFieldMigration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldMigrationSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/migration/dry-run": {
+      "post": {
+        "tags": [
+          "Fields"
+        ],
+        "summary": "Try a field-version migration spec on sample nodes: the spec's check, and each sample migrated with its report and the target version's checks of its values. Nothing is stored.",
+        "operationId": "DynamicFields_DryRunFieldMigration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationDryRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationDryRunReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/fields/{key}/displays": {
       "get": {
         "tags": [
@@ -2824,6 +2920,35 @@
                 "$ref": "#/components/schemas/SeoDefaults"
               }
             ]
+          },
+          "migration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldMigrationSpec"
+              }
+            ]
+          }
+        }
+      },
+      "FieldMigrationSpec": {
+        "required": [
+          "fromVersion",
+          "ops"
+        ],
+        "type": "object",
+        "properties": {
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationOp"
+            }
           }
         }
       },
@@ -3115,6 +3240,16 @@
               },
               {
                 "$ref": "#/components/schemas/SeoDefaults"
+              }
+            ]
+          },
+          "migration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldMigrationSpec"
               }
             ]
           }
@@ -3677,6 +3812,203 @@
             ],
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "MigratedSample": {
+        "required": [
+          "node",
+          "report",
+          "issues",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/ContentNode"
+          },
+          "report": {
+            "$ref": "#/components/schemas/MigrationReport"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          }
+        }
+      },
+      "MigrationChange": {
+        "required": [
+          "op",
+          "kind",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MigrationDryRun": {
+        "required": [
+          "spec"
+        ],
+        "type": "object",
+        "properties": {
+          "spec": {
+            "$ref": "#/components/schemas/FieldMigrationSpec"
+          },
+          "samples": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContentNode"
+            }
+          }
+        }
+      },
+      "MigrationDryRunReport": {
+        "required": [
+          "check",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/ContentReport"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigratedSample"
+            }
+          }
+        }
+      },
+      "MigrationOp": {
+        "required": [
+          "op"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": { },
+          "into": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SplitPart"
+            }
+          },
+          "separator": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MigrationReport": {
+        "required": [
+          "changed",
+          "changes",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationChange"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
             }
           }
         }
@@ -4503,6 +4835,23 @@
           "None"
         ],
         "type": "string"
+      },
+      "SplitPart": {
+        "required": [
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "StarterFieldDto": {
         "required": [

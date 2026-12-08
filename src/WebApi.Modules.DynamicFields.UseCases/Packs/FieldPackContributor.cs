@@ -271,7 +271,7 @@ public sealed class FieldPackContributor(
                     if (!write) continue;
                     var tracked = await fields.FirstOrDefaultAsync(new FieldByKeySpec(source.Key), ct) ?? throw new Blocked(run);
                     var previous = tracked.Draft;
-                    tracked.EditDraft(draft, now);
+                    tracked.EditDraft(Rebased(draft, tracked.LatestVersion), now);
                     await fields.UpdateAsync(tracked, ct);
                     run.Undo.ReplacedFields.Add(new(source.Key, tracked.Version, previous));
                 }
@@ -291,7 +291,8 @@ public sealed class FieldPackContributor(
             FieldDefinition field;
             try
             {
-                field = FieldDefinition.Create(source.Key, draft, author, now);
+                // A new field has no earlier version here to migrate from.
+                field = FieldDefinition.Create(source.Key, draft with { Migration = null }, author, now);
                 if (source.Version > 0)
                 {
                     // The platform's own installs have no user to ask the catalog as; a missing lookup shows when used.
@@ -465,15 +466,27 @@ public sealed class FieldPackContributor(
 
     private static FieldDraft DraftOf(FieldSnapshot s) => new(s.Title, s.SchemaType, s.CanBeRoot, s.Properties, s.Style,
         [.. s.Children.Select(c => new ChildRule(c.FieldKey, c.Min, c.Max, c.SchemaProperty))], s.Description, s.EditorDialog, s.Groups,
-        s.UrlPrefix, s.FormModes, s.DefaultFormMode, s.SeoDefaults);
+        s.UrlPrefix, s.FormModes, s.DefaultFormMode, s.SeoDefaults, s.Migration);
 
-    /// <summary>The draft, or the published version, is what the pack brings.</summary>
+    /// <summary>
+    /// A pack's migration spec as this tenant's: it starts from the field's newest version here (the pack's numbers are the
+    /// source tenant's); a field never published here has nothing to migrate from, so it is left out. Publishing checks it.
+    /// </summary>
+    internal static FieldDraft Rebased(FieldDraft draft, int latestHere) =>
+        draft.Migration is not { } migration ? draft
+        : latestHere == 0 ? draft with { Migration = null }
+        : draft with { Migration = migration with { FromVersion = latestHere } };
+
+    /// <summary>
+    /// The draft, or the published version, is what the pack brings. The migration spec is left out: it says how values
+    /// reach the version, not what the version is.
+    /// </summary>
     private static bool Same(FieldDefinition field, FieldDraft incoming)
     {
-        var wanted = Json(incoming);
-        if (Json(field.Draft) == wanted) return true;
+        var wanted = Json(incoming with { Migration = null });
+        if (Json(field.Draft with { Migration = null }) == wanted) return true;
         if (field.GetVersion(field.LatestVersion) is not { } latest) return false;
-        try { return Json(FieldRules.Check(field.Key, DraftOf(latest.Snapshot))) == wanted; }
+        try { return Json(FieldRules.Check(field.Key, DraftOf(latest.Snapshot)) with { Migration = null }) == wanted; }
         catch (DomainException) { return false; }
     }
 

@@ -29,6 +29,8 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Fields.EditDraft.Map(fields);
         Fields.Publish.Map(fields);
         Fields.Delete.Map(fields);
+        Fields.CheckMigration.Map(fields);
+        Fields.DryRunMigration.Map(fields);
 
         // A field's displays, under /fields/{key}/displays, and many at once for renderers.
         var fieldDisplays = app.MapGroup("/fields").WithTags("Displays").AddEndpointFilter<DynamicFieldsProblemsFilter>();

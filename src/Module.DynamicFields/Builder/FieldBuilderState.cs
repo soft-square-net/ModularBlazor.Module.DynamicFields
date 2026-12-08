@@ -53,6 +53,12 @@ public sealed partial class FieldBuilderState
     /// <summary>The mode editors open with until the user chooses (null: the whole form).</summary>
     public string? DefaultFormMode { get; set; }
 
+    /// <summary>
+    /// How stored values move from the newest published version to the one this draft becomes (proposal #22); null: none.
+    /// Edited on the Review step (<see cref="MigrationEditor"/>); publishing keeps it with the new version.
+    /// </summary>
+    public FieldMigrationSpec? Migration { get; set; }
+
     /// <summary>Whether the values are grouped: a root field with at least one group.</summary>
     public bool Grouped => CanBeRoot && Groups.Count > 0;
 
@@ -79,6 +85,7 @@ public sealed partial class FieldBuilderState
         state.Groups.AddRange((draft.Groups ?? []).Select(g => new GroupRow { Key = g.Key, Label = g.Label, Description = g.Description }));
         state.FormModes.AddRange((draft.FormModes ?? []).Select(FormModeRow.From));
         state.DefaultFormMode = draft.DefaultFormMode;
+        state.Migration = draft.Migration;
         return state;
     }
 
@@ -96,7 +103,8 @@ public sealed partial class FieldBuilderState
         Style = [.. Style.Select(s => s.ToModel())],
         Children = [.. Children.Select(c => new ChildRule { FieldKey = c.FieldKey, Min = c.Min, Max = c.Max })],
         FormModes = FormModesModel() is { Count: > 0 } modes ? modes : null,
-        DefaultFormMode = DefaultFormMode is { } d && FormModesModel().Any(m => m.Key == d) ? d : null
+        DefaultFormMode = DefaultFormMode is { } d && FormModesModel().Any(m => m.Key == d) ? d : null,
+        Migration = Migration
     };
 
     /// <summary>The defaults as the API takes them; null when none is set.</summary>
