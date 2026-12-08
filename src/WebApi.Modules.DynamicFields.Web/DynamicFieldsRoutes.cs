@@ -69,6 +69,8 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Catalog.StarterFields.Map(catalog);
         Catalog.InstallStarterFields.Map(catalog);
         Catalog.UpgradeStarterPostsToBody.Map(catalog);
+        Catalog.ListStarterUpdates.Map(catalog);
+        Catalog.ApplyStarterUpdates.Map(catalog);
 
         var embeds = app.MapGroup("/embeds").WithTags("Embeds").AddEndpointFilter<DynamicFieldsProblemsFilter>();
 

@@ -298,6 +298,8 @@ public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max
 /// layouts as published (<see cref="FieldDraft"/>). <see cref="SeoDefaults"/>: a root's search and sharing defaults as
 /// published; posts made with this version get them (a post's own value always wins). <see cref="Migration"/>: how values
 /// of the previous version (its <c>fromVersion</c>) move to this one, as published (null: none was given).
+/// <see cref="StarterUpgrade"/>: what a starter update added in this version, or the children it was published again to
+/// reach (<see cref="StarterUpgrades"/>); null: published by hand.
 /// </summary>
 public sealed record FieldSnapshot(
     string Key,
@@ -316,7 +318,8 @@ public sealed record FieldSnapshot(
     IReadOnlyList<FormMode>? FormModes = null,
     string? DefaultFormMode = null,
     SeoDefaults? SeoDefaults = null,
-    FieldMigrationSpec? Migration = null)
+    FieldMigrationSpec? Migration = null,
+    StarterUpgradeNote? StarterUpgrade = null)
 {
     /// <summary>The values of one group, in the field's order (the first group also has the values with no group).</summary>
     public IReadOnlyList<FieldProperty> PropertiesIn(string group) =>

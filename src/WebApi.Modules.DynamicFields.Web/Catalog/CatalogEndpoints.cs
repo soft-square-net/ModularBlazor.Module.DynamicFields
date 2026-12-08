@@ -88,6 +88,43 @@ public sealed class UpgradeStarterPostsToBody : IEndpoint
 }
 
 /// <summary>
+/// GET /catalog/starter-fields/updates: what applying the starter updates would do (a dry run of
+/// <c>POST /catalog/starter-fields/updates/apply</c>): the installed starter fields the library has added children,
+/// values or style values to, the conflicts left out, the blocks installed first and the fields published again.
+/// </summary>
+public sealed class ListStarterUpdates : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder catalog) =>
+        catalog.MapGet("/starter-fields/updates", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_ListStarterUpdates")
+            .WithSummary("The starter updates waiting for the tenant's installed starter fields: only additions, never over the tenant's changes; available = versions applying publishes.");
+
+    private static async Task<Results<Ok<StarterUpdatesReport>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ListStarterUpdatesQuery(), ct)).ToOkResult();
+}
+
+/// <summary>
+/// POST /catalog/starter-fields/updates/apply: give installed starter fields what the library added since they were
+/// installed (only additions, keeping the tenant's changes), installing needed blocks first and publishing again the
+/// fields that contain them. Admin only (manage); each version records who applied it and what it added.
+/// </summary>
+public sealed class ApplyStarterUpdates : IEndpoint
+{
+    /// <summary>The request body; no keys: every starter field; dryRun: report only.</summary>
+    public sealed record StarterUpdatesApply(IReadOnlyList<string>? Keys, bool DryRun = false);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder catalog) =>
+        catalog.MapPost("/starter-fields/updates/apply", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Manage)
+            .WithName("DynamicFields_ApplyStarterUpdates")
+            .WithSummary("Apply starter updates (none given: all) as new field versions, additions only; conflicts with the tenant's changes are skipped and reported. Idempotent.");
+
+    private static async Task<Results<Ok<StarterUpdatesReport>, ProblemHttpResult>> HandleAsync(StarterUpdatesApply request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ApplyStarterUpdatesCommand(request.Keys, request.DryRun), ct)).ToOkResult();
+}
+
+/// <summary>
 /// GET /catalog/rich-results: Google's rich-result requirements per schema.org type (required and recommended
 /// properties), the one table Module.Seo's rich-result rule reads. A type without its own entry takes its nearest
 /// ancestor's.

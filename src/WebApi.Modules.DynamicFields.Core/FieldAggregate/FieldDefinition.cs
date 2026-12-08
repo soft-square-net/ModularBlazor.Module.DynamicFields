@@ -84,10 +84,11 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
     /// tenant-wide rules of indexed values (<see cref="FieldRules.CheckTenantIndex"/>); null: not checked. The version
     /// records the dialect it compiles to (<see cref="FieldDialect.Uri"/>). A draft's migration spec
     /// (<see cref="FieldDraft.Migration"/>) must start from the newest version and pass <see cref="FieldMigrationRules.Check"/>;
-    /// the version keeps it and the draft is cleared of it.
+    /// the version keeps it and the draft is cleared of it. <paramref name="starterUpgrade"/>: what a starter update adds
+    /// in this version (<see cref="StarterUpgrades"/>), kept on it for the field's history.
     /// </summary>
     public FieldVersion Publish(IReadOnlyDictionary<string, int> publishedChildren, string publishedBy, DateTimeOffset now,
-        IReadOnlyCollection<string>? takenUrlPrefixes = null, TenantIndex? tenantIndex = null)
+        IReadOnlyCollection<string>? takenUrlPrefixes = null, TenantIndex? tenantIndex = null, StarterUpgradeNote? starterUpgrade = null)
     {
         if (string.IsNullOrWhiteSpace(publishedBy)) throw new DomainException("Publishing needs its author.");
         if (!HasDraftChanges) throw new DomainException($"Field '{Key}' has no changes since version {LatestVersion}.");
@@ -123,7 +124,7 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == Key ? number : publishedChildren[c.FieldKey], c.Min, c.Max, c.SchemaProperty))],
             draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri, draft.FormModes, draft.DefaultFormMode,
-            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration);
+            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration, starterUpgrade);
 
         var version = new FieldVersion(snapshot, publishedBy, now);
         _versions.Add(version);
