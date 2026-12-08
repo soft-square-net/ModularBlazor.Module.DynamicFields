@@ -29,6 +29,7 @@ AMP وفي الاستوديو. قد يأتي لاحقاً رمز `custom` بقي
 | `align` | Token | start، center، end |
 | `font` | Font | الافتراضي `body` |
 | `fontSize` | Scale | متجاوب، الافتراضي `md` |
+| `weight` | Token | normal، bold؛ متجاوب، الافتراضي `normal`، `data-mb-weight` (مشترك منذ 2026-12-08) |
 | `columns` | Count | متجاوب، الافتراضي 3 |
 | `rows` | Count | متجاوب |
 | `width`، `spacing`، `tone`، `level`، `aspect`، `layout`، `size` | Token | كما كانت |

@@ -73,7 +73,7 @@ public sealed class RendererTests
         catalog.Add("post.news", 1, "full", Display("full", Tree("""
             { "kind": "stack", "id": "p", "tokens": { "background": "surface", "rows": { "base": "2", "md": "3" } }, "children": [
               { "kind": "value", "id": "a", "property": "author", "as": "text",
-                "tokens": { "foreground": "brand-1", "font": "serif", "fontSize": { "base": "sm", "lg": "4xl" }, "unknown": "x" } } ] }
+                "tokens": { "foreground": "brand-1", "font": "serif", "fontSize": { "base": "sm", "lg": "4xl" }, "weight": "bold", "unknown": "x" } } ] }
             """)));
         var body = SeoFacts.Body(Page(TestData.News("en"), catalog).Html);
 
@@ -86,6 +86,7 @@ public sealed class RendererTests
         author.GetAttribute("data-mb-font").ShouldBe("serif");
         author.GetAttribute("data-mb-font-size").ShouldBe("sm");
         author.GetAttribute("data-mb-font-size-lg").ShouldBe("4xl");
+        author.GetAttribute("data-mb-weight").ShouldBe("bold");
         author.GetAttribute("data-mb-foreground").ShouldBeNull();
         author.GetAttribute("data-mb-unknown").ShouldBeNull();
     }

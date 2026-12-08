@@ -146,7 +146,7 @@ internal static class Values
 /// per wider breakpoint (the same as ContentDesigner's <c>TokenMap</c>). Only the vocabulary's tokens are written; the
 /// heading level token is the heading's size (<c>data-mb-size</c>), never its level. The typed tokens (P2) have their
 /// own attributes: <c>foreground</c> and <c>background</c> are <c>data-mb-fg</c> and <c>data-mb-bg</c> (theme colors),
-/// <c>fontSize</c> is <c>data-mb-font-size</c>.
+/// <c>fontSize</c> is <c>data-mb-font-size</c>. <c>weight</c> (normal, bold) is in the shared vocabulary since 2026-12-08.
 /// </summary>
 internal static class Tokens
 {
@@ -155,7 +155,7 @@ internal static class Tokens
         ["width"] = "width", ["align"] = "align", ["spacing"] = "spacing", ["tone"] = "tone", ["size"] = "size",
         ["level"] = "heading-size", ["aspect"] = "aspect", ["columns"] = "columns", ["layout"] = "layout",
         ["keyword-link"] = "keyword-link",
-        ["foreground"] = "fg", ["background"] = "bg", ["font"] = "font", ["fontSize"] = "font-size", ["rows"] = "rows"
+        ["foreground"] = "fg", ["background"] = "bg", ["font"] = "font", ["fontSize"] = "font-size", ["rows"] = "rows", ["weight"] = "weight"
     };
 
     private static readonly string[] Breakpoints = ["sm", "md", "lg", "xl"];

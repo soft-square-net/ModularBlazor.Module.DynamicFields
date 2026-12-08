@@ -20,6 +20,6 @@
     <MediatorVersion>3.0.2</MediatorVersion>
     <JsonSchemaNetVersion>9.4.0</JsonSchemaNetVersion>
     <!-- The platform's style tokens (MudTail's design-tokens.json), a source-only package: no assembly to ship. -->
-    <DesignTokensVersion Condition="'$(DesignTokensVersion)' == ''">1.0.0-preview.23</DesignTokensVersion>
+    <DesignTokensVersion Condition="'$(DesignTokensVersion)' == ''">1.0.0-preview.24</DesignTokensVersion>
   </PropertyGroup>
 </Project>
