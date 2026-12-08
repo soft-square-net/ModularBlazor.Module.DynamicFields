@@ -803,5 +803,17 @@
   "The assistant could not help.": "تعذّر على المساعد المساعدة.",
   "The assistant is taking too long. Try again later.": "يستغرق المساعد وقتًا طويلًا. حاول لاحقًا.",
   "The assistant could not be reached: {0}": "تعذّر الوصول إلى المساعد: {0}",
-  "Nothing to suggest: the templates are already as the assistant would write them.": "لا شيء لاقتراحه: القوالب كما كان المساعد سيكتبها."
+  "Nothing to suggest: the templates are already as the assistant would write them.": "لا شيء لاقتراحه: القوالب كما كان المساعد سيكتبها.",
+  "Post reference": "إشارة إلى منشور",
+  "Post kinds": "أنواع المنشورات",
+  "Any post": "أي منشور",
+  "The kinds of post authors may pick. Empty: any published post.": "أنواع المنشورات التي يمكن للمؤلفين اختيارها. فارغ: أي منشور منشور.",
+  "Relation": "العلاقة",
+  "Mentions it (related reading)": "يذكره (قراءة ذات صلة)",
+  "Cites it as a source": "يستشهد به مصدراً",
+  "Is part of it (a series, a dossier)": "جزء منه (سلسلة، ملف)",
+  "How this post relates to the one picked; search engines read it as schema.org {0}.": "كيف يرتبط هذا المنشور بالمنشور المختار؛ تقرؤها محركات البحث على أنها {0} في schema.org.",
+  "Authors pick a published post with the posts picker (the Content module's); the post's id and headline are kept, and pages show it as a card.": "يختار المؤلفون منشوراً منشوراً بأداة اختيار المنشورات (من وحدة المحتوى)؛ ويُحفظ معرّف المنشور وعنوانه، وتعرضه الصفحات بطاقةً.",
+  "A post reference is published under its relation (mentions, citation or isPartOf), chosen in Settings.": "تُنشر الإشارة إلى منشور تحت علاقتها (mentions أو citation أو isPartOf)، وتُختار في الإعدادات.",
+  "Posts are picked with the posts picker (the Content module's), never typed.": "تُختار المنشورات بأداة اختيار المنشورات (من وحدة المحتوى)، ولا تُكتب أبداً."
 }

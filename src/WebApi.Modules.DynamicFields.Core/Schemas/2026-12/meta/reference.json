@@ -3,7 +3,7 @@
   "$id": "https://schemas.soft-square.net/dynamicfields/2026-12/meta/reference",
   "$dynamicAnchor": "meta",
   "title": "DynamicFields reference vocabulary",
-  "description": "Asserting keywords: what a value refers to (a file, a keyword, a term, a lookup item, a member of the tenant), the files an asset value takes, and the limits of a whole content tree. The owner module checks that a reference exists; the tree keywords sit on a root (post) field's schema.",
+  "description": "Asserting keywords: what a value refers to (a file, a keyword, a term, a lookup item, a member of the tenant, another post), the files an asset value takes, and the limits of a whole content tree. The owner module checks that a reference exists; the tree keywords sit on a root (post) field's schema.",
   "type": [
     "object",
     "boolean"
@@ -16,7 +16,26 @@
         "keyword",
         "term",
         "lookup",
-        "user"
+        "user",
+        "post"
+      ]
+    },
+    "postKinds": {
+      "description": "The post kinds (root field keys) a post reference may name; absent: any post.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "maxItems": 20,
+      "uniqueItems": true
+    },
+    "relation": {
+      "description": "The JSON-LD property a post reference is published under.",
+      "enum": [
+        "mentions",
+        "citation",
+        "isPartOf"
       ]
     },
     "accept": {

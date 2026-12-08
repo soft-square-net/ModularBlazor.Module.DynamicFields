@@ -29,6 +29,9 @@ public static partial class FieldRules
     public const int UrlPrefixMaxLength = 200;
     public const int UnitIdMaxLength = 128;
 
+    /// <summary>The most post kinds a Reference value may be limited to.</summary>
+    public const int MaxReferenceKinds = 20;
+
     /// <summary>The most values of one field Search indexes (<see cref="FieldProperty.Index"/>), so mappings stay small.</summary>
     public const int MaxIndexedValues = 20;
     public const int IndexNameMaxLength = 160;
@@ -99,6 +102,7 @@ public static partial class FieldRules
         [PropertyKind.Term] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Keyword] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Lookup] = [IndexAs.Keyword, IndexAs.Exists],
+        [PropertyKind.Reference] = [IndexAs.Keyword, IndexAs.Exists],
         [PropertyKind.Asset] = [IndexAs.Exists],
         [PropertyKind.User] = [IndexAs.Keyword, IndexAs.Exists]
     };
@@ -341,6 +345,16 @@ public static partial class FieldRules
         if (unitId is { Length: > UnitIdMaxLength })
             throw new DomainException($"User '{key}': an organization unit id is at most {UnitIdMaxLength} characters.");
 
+        ReferenceTarget? reference = null;
+        if (p.Kind == PropertyKind.Reference)
+        {
+            if (schemaProperty is not null)
+                throw new DomainException($"Reference '{key}' is published under its relation (mentions, citation or isPartOf), not a schema.org property.");
+            reference = CheckReference(key, p.Reference);
+        }
+        else if (p.Reference is not null)
+            throw new DomainException($"Property '{key}': only a Reference property has reference targets.");
+
         var group = string.IsNullOrWhiteSpace(p.Group) ? null : p.Group.Trim();
         var index = p.Index is null ? null : CheckIndex(key, p.Kind, p.Index);
         var widget = CheckWidget($"Property '{key}'", p with { Key = key }, p.Widget);
@@ -353,7 +367,25 @@ public static partial class FieldRules
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
-            UnitId = unitId, Widget = widget, Picker = picker };
+            UnitId = unitId, Widget = widget, Picker = picker, Reference = reference };
+    }
+
+    /// <summary>
+    /// A Reference value's targets: the post kinds trimmed, each a field key, once, at most <see cref="MaxReferenceKinds"/>
+    /// (none: any post), and a known relation. Null means any post, mentioned.
+    /// </summary>
+    private static ReferenceTarget CheckReference(string key, ReferenceTarget? target)
+    {
+        target ??= new ReferenceTarget();
+        if (!Enum.IsDefined(target.Relation)) throw new DomainException($"Reference '{key}' has an unknown relation.");
+        var kinds = (target.PostKinds ?? []).Select(k => k?.Trim() ?? "").ToList();
+        if (kinds.Count > MaxReferenceKinds)
+            throw new DomainException($"Reference '{key}' is limited to at most {MaxReferenceKinds} post kinds.");
+        foreach (var kind in kinds)
+            if (kind.Length is 0 or > KeyMaxLength || !FieldKey().IsMatch(kind))
+                throw new DomainException($"Reference '{key}': a post kind is a field key (e.g. post.news): '{kind}'.");
+        Unique(kinds, $"post kind of '{key}'");
+        return target with { PostKinds = kinds.Count > 0 ? kinds : null };
     }
 
     /// <summary>

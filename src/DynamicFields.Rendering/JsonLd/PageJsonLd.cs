@@ -21,6 +21,8 @@ namespace soft.square.net.DynamicFields.Rendering.JsonLd;
 /// (<c>creditText</c>, <c>creator</c>, <c>copyrightNotice</c>, <c>license</c>, <c>acquireLicensePage</c>) when known.</item>
 /// <item>A review's rating is a <c>Rating</c>, its item a <c>Thing</c>; the publisher an <c>Organization</c>.</item>
 /// <item>User values are never written (no user ids in public data).</item>
+/// <item>A Reference value's posts (anywhere in the tree) go on the post under their relation (<c>mentions</c>,
+/// <c>citation</c>, <c>isPartOf</c>) as <c>{ @type, @id, url, headline }</c>, from <see cref="RenderSources.Posts"/>.</item>
 /// </list>
 /// </summary>
 public static class PageJsonLd
@@ -143,6 +145,8 @@ public static class PageJsonLd
                         Add(ld, "citation", quote);
                         break;
                     default:
+                        foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Reference))
+                            References(ld, p, child.Content);
                         if (!texts.TryGetValue(target, out var body)) texts[target] = body = [];
                         foreach (var p in field.Properties.Where(p => p.Kind != PropertyKind.User && p.SchemaProperty is { } s && TextProperties.Contains(s)))
                             foreach (var item in Rendering.Values.Items(Rendering.Values.Get(child.Content, p.Key)))
@@ -182,6 +186,11 @@ public static class PageJsonLd
             var lead = root ? SeoRoles.LeadImageOf(field)?.Key : null;
             foreach (var p in field.Properties)
             {
+                if (p.Kind == PropertyKind.Reference)
+                {
+                    References(target, p, content);
+                    continue;
+                }
                 if (p.SchemaProperty is not { } name || p.Kind == PropertyKind.User) continue;
                 var value = Rendering.Values.Get(content, p.Key);
                 // MD3: a withdrawn file is left out (never a placeholder text, even in a preview).
@@ -207,6 +216,34 @@ public static class PageJsonLd
                 if (target[name] is not null) foreach (var item in items) Add(target, name, item);
                 else target[name] = p.Multiple ? new JsonArray([.. items]) : items[0];
             }
+        }
+
+        /// <summary>
+        /// A Reference value's posts under its relation: the host's post (type, absolute address, current headline), else
+        /// a CreativeWork with the headline it was picked with.
+        /// </summary>
+        private void References(JsonObject target, RenderProperty p, JsonElement content)
+        {
+            var name = (p.Reference ?? new RenderReference()).SchemaName;
+            var added = false;
+            foreach (var item in Rendering.Values.Items(Rendering.Values.Get(content, p.Key)))
+            {
+                if (Rendering.Values.Key(item) is not { Length: > 0 } key) continue;
+                var post = sources.Post(key);
+                var headline = post?.Title is { Length: > 0 } title ? title : Rendering.Values.Text(item);
+                var url = post?.Url is { Length: > 0 } u && Uri.TryCreate(u, UriKind.Absolute, out var abs) && abs.Scheme is "http" or "https" ? u : null;
+                if (string.IsNullOrWhiteSpace(headline) && url is null) continue;
+                var work = new JsonObject { ["@type"] = post?.Type is { Length: > 0 } type ? type : "CreativeWork" };
+                if (url is not null)
+                {
+                    work["@id"] = url;
+                    work["url"] = url;
+                }
+                if (!string.IsNullOrWhiteSpace(headline)) work["headline"] = headline.Trim();
+                Add(target, name, work);
+                added = true;
+            }
+            if (!added && placeholders) Add(target, name, JsonValue.Create($"‹{p.Label}›"));
         }
 
         /// <summary>The kind's fallback image (W9 P2): its crops like a lead image, else one ImageObject; null when Storage has no such image.</summary>

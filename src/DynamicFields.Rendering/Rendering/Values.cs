@@ -32,7 +32,8 @@ public static class NodeKinds
         [PropertyKind.Url] = ["link", "embed"],
         [PropertyKind.Choice] = ["text", "badge"],
         [PropertyKind.Lookup] = ["text", "badge"],
-        [PropertyKind.User] = ["byline"]
+        [PropertyKind.User] = ["byline"],
+        [PropertyKind.Reference] = ["card", "link"]
     };
 }
 
@@ -98,6 +99,10 @@ internal static class Values
     };
 
     public static string? Id(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>A lookup item's (or a post reference's) key; null when the value is not one.</summary>
+    public static string? Key(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
 
     /// <summary>A text per language: the culture, its parent language, English, then any.</summary>
     public static string? Localized(IReadOnlyDictionary<string, string>? texts, string culture)
@@ -285,15 +290,22 @@ public static partial class Rich
 /// </summary>
 public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<string> Concepts, IReadOnlySet<string> Users)
 {
+    /// <summary>The posts Reference values name, by post id (Content's; <see cref="Host.RenderSources.Posts"/>).</summary>
+    public IReadOnlySet<string> Posts { get; init; } = new HashSet<string>();
+
     public static RenderNeeds Collect(RenderContent root, IRenderCatalog catalog)
     {
-        HashSet<string> assets = [], concepts = [], users = [];
+        HashSet<string> assets = [], concepts = [], users = [], posts = [];
         void Walk(RenderContent c, int depth)
         {
             if (depth > 12 || catalog.Field(c.Field, c.FieldVersion) is not { } field) return;
             foreach (var p in field.Properties)
                 foreach (var item in Values.Items(Values.Get(c.Content, p.Key)))
-                    if (Values.Id(item) is { Length: > 0 } id)
+                    if (p.Kind == PropertyKind.Reference)
+                    {
+                        if (Values.Key(item) is { Length: > 0 } post) posts.Add(post);
+                    }
+                    else if (Values.Id(item) is { Length: > 0 } id)
                         (p.Kind switch
                         {
                             PropertyKind.Asset => assets,
@@ -306,7 +318,7 @@ public sealed record RenderNeeds(IReadOnlySet<string> Assets, IReadOnlySet<strin
         Walk(root, 1);
         // The kind's default social image, which the head shows when the post has none.
         if (catalog.Field(root.Field, root.FieldVersion)?.SeoDefaults?.Image is { Length: > 0 } image) assets.Add(image);
-        return new(assets, concepts, users);
+        return new(assets, concepts, users) { Posts = posts };
     }
 }
 

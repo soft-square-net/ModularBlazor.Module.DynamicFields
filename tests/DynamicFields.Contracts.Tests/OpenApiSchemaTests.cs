@@ -42,7 +42,7 @@ public sealed class OpenApiSchemaTests
     {
         var names = WireTypes().Select(row => row.Data).ToHashSet();
         string[] expected = [
-            "ContentNode", "ContentTree", "NodeValues", "ContentReport", "ContentIssue", "JsonLdAsset", "JsonLdReport",
+            "ContentNode", "ContentTree", "NodeValues", "ContentReport", "ContentIssue", "JsonLdAsset", "JsonLdReference", "JsonLdReport",
             "DisplayTrees", "DisplayNode", "DisplayCondition", "DisplayDraft", "DisplayIssue", "DisplayRevisionInfo",
             "DisplaySummaryDto", "DisplayDetailDto", "DisplayCheckDto"];
         expected.Where(n => !names.Contains(n)).ShouldBeEmpty();

@@ -78,6 +78,9 @@ with `DF_UPDATE_DOCS=1` to rewrite it):
 | `lookup-not-leaf` | {label}: choose a more specific item than '{text}'. | «{label}»: اختر عنصراً أدق من «{text}». |
 | `users-unavailable` | {label}: the people could not be checked. {reason} | «{label}»: تعذّر التحقق من الأشخاص. {reason} |
 | `user-not-member` | {label}: '{user}' is not a member of this tenant. | «{label}»: «{user}» ليس عضواً في هذا المستأجر. |
+| `reference-unavailable` | {label}: the posts could not be checked. {reason} | «{label}»: تعذّر التحقق من المنشورات. {reason} |
+| `reference-not-found` | {label}: '{key}' is not a published post. | «{label}»: «{key}» ليس منشوراً سبق نشره. |
+| `reference-not-of-kind` | {label}: '{key}' is not a published post of the kinds it takes: {kinds}. | «{label}»: «{key}» ليس منشوراً سبق نشره من الأنواع التي تقبلها هذه القيمة: {kinds}. |
 | `withdrawn` | {label}: the file was withdrawn. Replace it before publishing. | «{label}»: سُحب الملف. استبدله قبل النشر. |
 | `withdrawn-unknown-member` | {label} (withdrawn) has no '{name}'. | ليس لـ«{label}» (المسحوب) «{name}». |
 | `withdrawn-not-object` | {label} (withdrawn): 'withdrawn' is { reason, at }. | «{label}» (المسحوب): «withdrawn» هو { reason, at }. |

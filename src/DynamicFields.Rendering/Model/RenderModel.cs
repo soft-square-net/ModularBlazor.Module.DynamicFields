@@ -11,7 +11,7 @@ namespace soft.square.net.DynamicFields.Rendering.Model;
 [JsonConverter(typeof(JsonStringEnumConverter<PropertyKind>))]
 public enum PropertyKind
 {
-    Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url, Choice, Asset, Keyword, Term, Lookup, User
+    Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url, Choice, Asset, Keyword, Term, Lookup, User, Reference
 }
 
 /// <summary>One value of a field: its key in the content, its label, kind, whether it is a list, its schema.org property and group.</summary>
@@ -22,7 +22,26 @@ public sealed record RenderProperty(
     bool Multiple = false,
     string? SchemaProperty = null,
     string? Group = null,
-    bool Required = false);
+    bool Required = false)
+{
+    /// <summary>A Reference value's targets and relation (that kind only; null: any post, mentioned).</summary>
+    public RenderReference? Reference { get; init; }
+}
+
+/// <summary>
+/// What a Reference value names (DynamicFields' <c>ReferenceTarget</c>): the post kinds a referenced post may be of, and
+/// the relation it is published under in JSON-LD (<c>Mentions</c>, <c>Citation</c>, <c>IsPartOf</c>).
+/// </summary>
+public sealed record RenderReference(IReadOnlyList<string>? PostKinds = null, string? Relation = null)
+{
+    /// <summary>The relation's schema.org name: <c>mentions</c> (the default), <c>citation</c> or <c>isPartOf</c>.</summary>
+    public string SchemaName => Relation?.Replace("-", "").ToLowerInvariant() switch
+    {
+        "citation" => "citation",
+        "ispartof" => "isPartOf",
+        _ => "mentions"
+    };
+}
 
 /// <summary>A child rule as published: the child field, and the schema.org property of the parent its children fill.</summary>
 public sealed record RenderChildRule(string FieldKey, int Version = 0, string? SchemaProperty = null);

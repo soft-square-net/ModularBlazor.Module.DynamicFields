@@ -2646,6 +2646,16 @@
               "null",
               "string"
             ]
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReferenceTarget"
+              }
+            ]
           }
         }
       },
@@ -3059,6 +3069,29 @@
           }
         }
       },
+      "JsonLdReference": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "JsonLdReport": {
         "required": [
           "jsonLd",
@@ -3137,6 +3170,15 @@
               "null",
               "boolean"
             ]
+          },
+          "references": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonLdReference"
+            }
           }
         }
       },
@@ -3416,7 +3458,8 @@
           "Keyword",
           "Term",
           "Lookup",
-          "User"
+          "User",
+          "Reference"
         ],
         "type": "string"
       },
@@ -3429,6 +3472,32 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ReferenceRelation": {
+        "enum": [
+          "Mentions",
+          "Citation",
+          "IsPartOf"
+        ],
+        "type": "string",
+        "default": "Mentions"
+      },
+      "ReferenceTarget": {
+        "type": "object",
+        "properties": {
+          "postKinds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ReferenceRelation"
           }
         }
       },

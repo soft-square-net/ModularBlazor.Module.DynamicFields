@@ -430,6 +430,25 @@ Starter posts installed before this version have no `staffAuthors`: installing a
 add the value in the builder (key `staffAuthors`, kind Person, Multiple) and publish, or delete and reinstall an
 unused starter.
 
+### Post references
+
+A **Reference** value names another post of the tenant: `{ "key": "<post id>", "text": "<headline when picked>" }` (an
+item of Content's `content.posts` lookup), or an array of them when the value is multiple. It is configured with
+`reference: { postKinds?, relation }`: the post kinds a referenced post may be of (field keys picked from
+`dynamicfields.post-kinds`; none: any post) and its JSON-LD relation, `Mentions` (default), `Citation` or `IsPartOf`.
+A reference has no schema.org property of its own: its relation is where JSON-LD puts it. Details, rendering and the
+host's part: [docs/reference-kind.md](docs/reference-kind.md) ([العربية](docs/reference-kind.ar.md)).
+
+- **Schemas:** JSON Schema `"x-reference": "post"`, `"x-post-kinds"`, `"x-relation"`; the dialect `"refKind": "post"`,
+  `"postKinds"`, `"relation"` (the `reference` vocabulary).
+- **The builder** lists it as "Post reference"; its settings pick the post kinds (an autocomplete over
+  `dynamicfields.post-kinds`) and the relation. **The editor** picks posts with the platform's lookup picker over
+  `content.posts`, filtered by those kinds; ids are never typed.
+- **Validation:** both engines check the shape (a lookup item's: `lookup-not-item`, `lookup-key`, ...); then Content
+  answers through `content.posts` (in-process or through the gateway): `reference-not-found`, `reference-not-of-kind`,
+  or `reference-unavailable` at every reference when Content cannot answer. A post that was unpublished still resolves.
+- **Search** may index it as `keyword` (the post id) or `exists`. **Displays** show it as a `card` or a `link`.
+
 ### A file's caption, alt and credit (MD2)
 
 A content's caption, alternative text and credit of a file value (its "slots": `imageAlt` / `alt`, `caption`, `credit`,
@@ -448,7 +467,8 @@ A withdrawn file (MD3) renders as a sized placeholder: [docs/withdrawn-assets.md
 `POST /content/jsonld` serves it, and the field builder's preview uses it. The request's `root` is the post with its
 contents as children, in reading order. This module only has ids, so the caller sends what it knows about them: `assets`
 (by id: `{ url, width?, height?, encodingFormat? }`, from Storage) and `names` (keyword concepts and taxonomy terms, by id);
-`url` and `language` give `url`/`mainEntityOfPage` and `inLanguage`.
+`url` and `language` give `url`/`mainEntityOfPage` and `inLanguage`; `references` (by post id: `{ url?, headline?, type? }`,
+from Content) the posts Reference values name.
 
 | Source | JSON-LD |
 | --- | --- |
@@ -458,6 +478,7 @@ contents as children, in reading order. This module only has ids, so the caller 
 | A gallery (`MediaGallery`) | Its images and videos, to `associatedMedia` |
 | A quotation | `citation`: a `Quotation` (`spokenByCharacter` a `Person`) |
 | Any other content | Its `text`/`headline` values to `articleBody` (`text` when the kind is not an Article), in reading order, a blank line between |
+| A Reference value (the root's or any content's) | Under its relation on the post (`mentions`, `citation`, `isPartOf`): `{ @type, @id, url, headline }` from `references`, else a `CreativeWork` with the headline it was picked with |
 
 A User value is always left out, even when it names a schema.org property (JSON-LD never carries user ids; a public
 site resolves staff authors' names itself). A value whose file or name is not given is left out, and so is a media content without its file; a node whose field
@@ -543,7 +564,7 @@ API, so they don't keep private copies that drift:
 | Endpoint | Types |
 |---|---|
 | `POST /content/validate`, `POST /content/validate-node` | `ContentTree`, `NodeValues`, `ContentNode` → `ContentReport` (`Valid`, `Issues`, `Warnings` of `ContentIssue`) |
-| `POST /content/jsonld` | `JsonLdAsset` (the files the request names) → `JsonLdReport` (`JsonLd`, `Skipped`) |
+| `POST /content/jsonld` | `JsonLdAsset` (the files the request names), `JsonLdReference` (the posts it names) → `JsonLdReport` (`JsonLd`, `Skipped`) |
 | `/fields/{key}/displays…` | `DisplayTrees`, `DisplayNode`, `DisplayCondition`, `DisplayDraft` → `DisplaySummaryDto`, `DisplayDetailDto`, `DisplayCheckDto`, `DisplayRevisionInfo`, `DisplayIssue` |
 
 `ContentIssue` carries `Path` (a JSON Pointer) and `Message`, plus `Code` and `Args` (a flat code such as `required` and

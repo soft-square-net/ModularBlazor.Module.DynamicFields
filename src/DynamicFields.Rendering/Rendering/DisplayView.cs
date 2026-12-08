@@ -317,6 +317,12 @@ public sealed class DisplayView : ComponentBase
                 return;
             }
 
+            if (p.Kind == PropertyKind.Reference)
+            {
+                foreach (var item in Values.Items(value)) Reference(node, scope, p, item, attributes, card: shownAs == "card");
+                return;
+            }
+
             switch (shownAs)
             {
                 case "heading":
@@ -667,6 +673,84 @@ public sealed class DisplayView : ComponentBase
                     b.CloseElement();
                 }
                 else b.AddContent(_seq++, concept.Name);
+                b.CloseElement();
+            }
+            b.CloseElement();
+        }
+
+        /// <summary>
+        /// A post a Reference value names (<see cref="RenderSources.Post"/>): as a <c>card</c>, an <c>article</c> with the
+        /// post's image (an <c>amp-img</c> on AMP, which needs its size), its headline linked to it and its summary; as a
+        /// <c>link</c>, the headline linked. A post the host knows nothing of shows the headline it was picked with, and a
+        /// post no longer live (or without an address, or inside another link) shows its headline without a link.
+        /// </summary>
+        private void Reference(DisplayNode node, Scope scope, RenderProperty p, JsonElement item, Dictionary<string, object> attributes, bool card)
+        {
+            if (Values.Key(item) is not { Length: > 0 } key) return;
+            var post = _sources.Post(key);
+            var title = post?.Title is { Length: > 0 } current ? current : Values.Text(item) ?? key;
+            var url = post is { Live: true, Url: { Length: > 0 } address } && _inLink == 0 ? address : null;
+            var own = new Dictionary<string, object>(attributes)
+            {
+                ["data-df-role"] = "reference",
+                ["data-df-relation"] = (p.Reference ?? new RenderReference()).SchemaName
+            };
+            if (post is { Live: false }) own["data-df-gone"] = "";
+
+            if (!card)
+            {
+                b.OpenElement(_seq++, url is null ? "span" : "a");
+                if (url is not null) b.AddAttribute(_seq++, "href", url);
+                Common(node, NodeKinds.Value, own);
+                b.AddContent(_seq++, title);
+                b.CloseElement();
+                return;
+            }
+
+            own["data-df-card"] = "";
+            b.OpenElement(_seq++, "article");
+            Common(node, NodeKinds.Value, own);
+            if (post?.Image is { } image)
+            {
+                var aspect = node.Option("aspect") ?? node.Token("aspect") ?? "16:9";
+                var markup = Renditions.Markup(image, Renditions.CropFor(aspect), node.Option("sizes") ?? Renditions.SizesFor("card"), image.Url,
+                    Renditions.FallbackFor("card"));
+                // The headline names the post: the picture is decoration (empty alt), and AMP needs its size.
+                if (markup is not null && (!_amp || (markup.Width is not null && markup.Height is not null)))
+                {
+                    b.OpenElement(_seq++, _amp ? "amp-img" : "img");
+                    b.AddAttribute(_seq++, "src", markup.Src);
+                    b.AddAttribute(_seq++, "alt", "");
+                    if (markup.SrcSet is { } srcset) b.AddAttribute(_seq++, "srcset", srcset);
+                    if (markup.Sizes is { } sizes) b.AddAttribute(_seq++, "sizes", sizes);
+                    if (markup.Width is { } w) b.AddAttribute(_seq++, "width", w.ToString(CultureInfo.InvariantCulture));
+                    if (markup.Height is { } h) b.AddAttribute(_seq++, "height", h.ToString(CultureInfo.InvariantCulture));
+                    if (_amp) b.AddAttribute(_seq++, "layout", "responsive");
+                    else
+                    {
+                        b.AddAttribute(_seq++, "loading", "lazy");
+                        b.AddAttribute(_seq++, "decoding", "async");
+                    }
+                    b.AddAttribute(_seq++, "data-df-card-image", "");
+                    b.CloseElement();
+                }
+            }
+            b.OpenElement(_seq++, "p");
+            b.AddAttribute(_seq++, "data-df-card-title", "");
+            if (url is not null)
+            {
+                b.OpenElement(_seq++, "a");
+                b.AddAttribute(_seq++, "href", url);
+                b.AddContent(_seq++, title);
+                b.CloseElement();
+            }
+            else b.AddContent(_seq++, title);
+            b.CloseElement();
+            if (post?.Summary is { Length: > 0 } summary)
+            {
+                b.OpenElement(_seq++, "p");
+                b.AddAttribute(_seq++, "data-df-card-summary", "");
+                b.AddContent(_seq++, Cut(summary.Replace('\n', ' '), 240));
                 b.CloseElement();
             }
             b.CloseElement();

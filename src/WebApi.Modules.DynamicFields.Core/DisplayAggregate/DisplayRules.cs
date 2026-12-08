@@ -33,7 +33,8 @@ public static class DisplayNodeKinds
         [PropertyKind.Url] = ["link", "embed"],
         [PropertyKind.Choice] = ["text", "badge"],
         [PropertyKind.Lookup] = ["text", "badge"],
-        [PropertyKind.User] = ["byline"]
+        [PropertyKind.User] = ["byline"],
+        [PropertyKind.Reference] = ["card", "link"]
     };
 }
 
