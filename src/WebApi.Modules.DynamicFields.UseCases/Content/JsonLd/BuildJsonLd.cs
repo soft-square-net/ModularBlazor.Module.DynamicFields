@@ -5,9 +5,6 @@ using soft.square.net.WebApi.Modules.DynamicFields.Core.JsonLd;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.JsonLd;
 
-/// <summary>A post's schema.org JSON-LD, and the nodes left out because their field version is not published.</summary>
-public sealed record JsonLdReport(JsonElement JsonLd, IReadOnlyList<ContentIssue> Skipped);
-
 /// <summary>
 /// A post as schema.org JSON-LD (<see cref="JsonLdBuilder"/>): the root's values by their schema.org property, then its
 /// contents in reading order. <see cref="Draft"/>: build the root with this draft instead of a published version (the

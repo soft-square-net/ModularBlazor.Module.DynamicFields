@@ -374,10 +374,10 @@ public sealed class RendererTests
         {
             var draft = Core.FieldAggregate.StarterFields.Find(display.Field)!.Draft;
             var snapshot = TestData.Snapshot(display.Field, draft);
-            var trees = JsonSerializer.Deserialize<Core.DisplayAggregate.DisplayTrees>(
+            var trees = JsonSerializer.Deserialize<global::soft.square.net.DynamicFields.Contracts.DisplayTrees>(
                 JsonSerializer.Serialize(display.Trees, RenderJson.Options), Core.DisplayAggregate.DisplayJson.Options)!;
             var check = Core.DisplayAggregate.DisplayRules.Check(display.Field, display.Key,
-                new Core.DisplayAggregate.DisplayDraft(display.Title, trees), [snapshot], publishing: true);
+                new global::soft.square.net.DynamicFields.Contracts.DisplayDraft(display.Title, trees), [snapshot], publishing: true);
             check.Issues.ShouldBeEmpty($"{display.Field} {display.Key}: {string.Join("; ", check.Issues)}");
         }
         StarterDisplays.All.Count.ShouldBe(8 * (4 + 4) + 8 + 4 + 2);

@@ -8,12 +8,6 @@ using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.JsonLd;
 
 /// <summary>
-/// What the caller knows about a file an Asset value names (this module only has its id): its public address and, for
-/// an image or a video, its size in pixels. Storage gives them (the file's public URL, width and height).
-/// </summary>
-public sealed record JsonLdAsset(string Url, int? Width = null, int? Height = null, string? EncodingFormat = null);
-
-/// <summary>
 /// What the builder needs besides the content. <paramref name="Assets"/>: the files Asset values name, by id (a value
 /// whose file is not given is left out). <paramref name="Names"/>: the names of the Keyword concepts and Taxonomy terms
 /// the values name, by id (left out when not given). <paramref name="Url"/>: the post's canonical address

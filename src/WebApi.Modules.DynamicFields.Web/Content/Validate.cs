@@ -12,9 +12,6 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Content;
 /// </summary>
 public sealed class Validate : IEndpoint
 {
-    /// <summary>The request body: the tree's root node (the post).</summary>
-    public sealed record ContentTree(ContentNode Root);
-
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder content) =>
         content.MapPost("/validate", HandleAsync)
             .RequirePermission(DynamicFieldsPermissions.Read)
@@ -32,9 +29,6 @@ public sealed class Validate : IEndpoint
 /// </summary>
 public sealed class ValidateNode : IEndpoint
 {
-    /// <summary>The request body.</summary>
-    public sealed record NodeValues(string Field, int FieldVersion, JsonElement Content, JsonElement Style);
-
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder content) =>
         content.MapPost("/validate-node", HandleAsync)
             .RequirePermission(DynamicFieldsPermissions.Read)

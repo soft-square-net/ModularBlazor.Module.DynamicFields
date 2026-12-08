@@ -17,4 +17,8 @@
     <Compile Include="..\WebApi.Modules.DynamicFields.UnitTests\Lookups\RecordingLookupBuilder.cs" Link="Lookups\RecordingLookupBuilder.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="soft.square.net.DynamicFields.Contracts" />
+  </ItemGroup>
+
 </Project>

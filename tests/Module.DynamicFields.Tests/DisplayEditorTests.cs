@@ -42,7 +42,7 @@ public class DisplayEditorTests
     private static Core.DisplayAggregate.DisplayCheck Check(string field, DisplayEditor editor, bool publishing = false)
     {
         var json = JsonSerializer.Serialize(editor.ToDraft(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        var draft = JsonSerializer.Deserialize<Core.DisplayAggregate.DisplayDraft>(json, Core.DisplayAggregate.DisplayJson.Options)!;
+        var draft = JsonSerializer.Deserialize<global::soft.square.net.DynamicFields.Contracts.DisplayDraft>(json, Core.DisplayAggregate.DisplayJson.Options)!;
         var version = CoreSnapshot(field, Core.FieldAggregate.StarterFields.Find(field)!.Draft);
         return Core.DisplayAggregate.DisplayRules.Check(field, editor.Key, draft, [version], publishing);
     }

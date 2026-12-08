@@ -30,7 +30,7 @@ public sealed class ListDisplaysHandler(IReadRepository<FieldDefinition> fields,
             return Result<IReadOnlyList<DisplaySummaryDto>>.NotFound(FieldResults.NotFoundMessage(query.Field));
         var latest = versions.Count == 0 ? null : versions[^1];
         var list = await displays.ListAsync(new DisplaysOfFieldSpec(query.Field), ct);
-        return Result<IReadOnlyList<DisplaySummaryDto>>.Success([.. list.Select(d => DisplaySummaryDto.From(d, latest))]);
+        return Result<IReadOnlyList<DisplaySummaryDto>>.Success([.. list.Select(d => DisplayDtos.Summary(d, latest))]);
     }
 }
 
@@ -48,11 +48,11 @@ public sealed class GetDisplayHandler(IReadRepository<FieldDisplay> displays) : 
     {
         if (await displays.FirstOrDefaultAsync(new DisplayDetailSpec(query.Field, query.Key), ct) is not { } display)
             return Result<DisplayDetailDto>.NotFound(DisplayResults.NotFoundMessage(query.Field, query.Key));
-        if (query.Draft) return DisplayDetailDto.Draft(display);
+        if (query.Draft) return DisplayDtos.Draft(display);
 
         var number = query.Revision is > 0 ? query.Revision.Value : display.LatestRevision;
         return display.GetRevision(number) is { } revision
-            ? DisplayDetailDto.Of(display, revision)
+            ? DisplayDtos.Of(display, revision)
             : Result<DisplayDetailDto>.NotFound(number == 0
                 ? $"Display '{query.Key}' of '{query.Field}' is not published yet; ask for its draft."
                 : $"Display '{query.Key}' of '{query.Field}' has no revision {number}.");
@@ -103,20 +103,11 @@ public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fie
             display.SaveDraft(check, now);
             await displays.UpdateAsync(display, ct);
         }
-        return DisplayDetailDto.Draft(display, [.. check.Warnings]);
+        return DisplayDtos.Draft(display, [.. check.Warnings]);
     }
 }
 
 // ---- POST /fields/{key}/displays/{display}/check ----
-
-/// <summary>
-/// What a dry-run check found: whether the draft would be accepted (<see cref="Valid"/>: no errors), whether it was
-/// checked as for publishing (then the page roles of a <c>full</c> or <c>full-…</c> display are errors), the field
-/// versions it fits, the newest version it was checked against, the errors and warnings (each with its JSON Pointer),
-/// and the draft as it would be saved (trimmed, every node with an id).
-/// </summary>
-public sealed record DisplayCheckDto(bool Valid, bool Publishing, string Fits, int CheckedThrough,
-    IReadOnlyList<DisplayIssue> Errors, IReadOnlyList<DisplayIssue> Warnings, DisplayDraft Draft);
 
 /// <summary>
 /// Checks a display draft against the field's versions without saving anything (a dry run of the draft save, or of
@@ -175,7 +166,7 @@ public sealed class PublishDisplayHandler(IReadRepository<FieldDefinition> field
         events.Published(revision.Snapshot, now);
         await displays.UpdateAsync(display, ct);
         if (tenant.TenantId is { } id) cache.Forget(id, display.FieldKey);
-        return DisplayDetailDto.Of(display, revision);
+        return DisplayDtos.Of(display, revision);
     }
 }
 

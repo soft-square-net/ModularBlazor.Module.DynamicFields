@@ -3,37 +3,16 @@ using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
 
-/// <summary>
-/// A display in its field's list: its title (the published revision's, else the draft's), the newest revision and what it
-/// fits, whether the draft has unpublished changes, and whether the published revision fits the field's newest version
-/// (<see cref="FitsLatestVersion"/> false: a display to fix; content made with the newest version falls back to the
-/// starter layout). <see cref="Version"/> goes back with a save, a publish or a delete.
-/// </summary>
-public sealed record DisplaySummaryDto(
-    string Field, string Key, IReadOnlyDictionary<string, string> Title, int LatestRevision, string? Fits, bool HasDraftChanges,
-    bool? FitsLatestVersion, DateTimeOffset UpdatedAt, int Version)
+/// <summary>The display answers (<see cref="DisplaySummaryDto"/>, <see cref="DisplayDetailDto"/>) made from the aggregate.</summary>
+public static class DisplayDtos
 {
-    public static DisplaySummaryDto From(FieldDisplay d, FieldSnapshot? latest)
+    public static DisplaySummaryDto Summary(FieldDisplay d, FieldSnapshot? latest)
     {
         var published = d.Published?.Snapshot;
         return new(d.FieldKey, d.Key, published?.Title ?? d.Draft.Title, d.LatestRevision, published?.Fits, d.HasDraftChanges,
             published is null || latest is null ? null : DisplayRules.FitsVersion(published, latest), d.UpdatedAt, d.Version);
     }
-}
 
-/// <summary>One published revision in a display's history.</summary>
-public sealed record DisplayRevisionInfo(int Number, string Fits, DateTimeOffset PublishedAt, string PublishedBy);
-
-/// <summary>
-/// One display as asked for: the draft (<see cref="IsDraft"/>; <see cref="Revision"/> 0) or a published revision, with the
-/// display's history. <see cref="Warnings"/>: what the check found that does not stop saving or publishing (unknown
-/// custom kinds, empty layout nodes, a page display's missing SEO role in a draft).
-/// </summary>
-public sealed record DisplayDetailDto(
-    string Field, string Key, bool IsDraft, int Revision, IReadOnlyDictionary<string, string> Title, string? Fits, DisplayTrees Trees,
-    int LatestRevision, bool HasDraftChanges, IReadOnlyList<DisplayRevisionInfo> Revisions, string CreatedBy, DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt, int Version, IReadOnlyList<DisplayIssue> Warnings)
-{
     public static DisplayDetailDto Draft(FieldDisplay d, IReadOnlyList<DisplayIssue>? warnings = null) =>
         new(d.FieldKey, d.Key, true, 0, d.Draft.Title, d.Draft.Fits, d.Draft.Trees, d.LatestRevision, d.HasDraftChanges, History(d),
             d.CreatedBy, d.CreatedAt, d.UpdatedAt, d.Version, warnings ?? []);
