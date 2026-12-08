@@ -1039,6 +1039,7 @@
   "Skipped: it has draft changes not published yet. Publish or undo them, then apply again.": "تُرك: في مسودته تغييرات لم تُنشر بعد. انشرها أو تراجع عنها، ثم طبّق مجددًا.",
   "Skipped: it changed while the update ran. Apply again.": "تُرك: تغيّر أثناء التحديث. طبّق مجددًا.",
   "Skipped: a field it may contain is not published.": "تُرك: حقل يمكن أن يحويه غير منشور.",
+  "Skipped: content made before may not pass the newer version of a field it contains ({0}). Publish it by hand once its content is ready.": "تُرك: قد لا يجتاز المحتوى السابق الإصدار الأحدث من حقل يحويه ({0}). انشره يدويًا حين يصبح محتواه جاهزًا.",
   "Skipped: its URL prefix belongs to another published post field.": "تُرك: بادئة رابطه تخص حقل منشور آخر.",
   "Skipped: {0}": "تُرك: {0}",
   "Updated {0} fields.": "حُدّث {0} من الحقول.",

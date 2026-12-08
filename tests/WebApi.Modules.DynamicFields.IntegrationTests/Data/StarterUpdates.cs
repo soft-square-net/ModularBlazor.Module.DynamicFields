@@ -183,4 +183,101 @@ public sealed class StarterUpdates : IDisposable
         body.Draft.Title.ShouldBe("Body (being edited)");
         (await FieldAsync("block.section")).LatestVersion.ShouldBe(3);
     }
+
+    // ───── acme (fix3): the admin added the blocks to section and body by hand, the post kinds still pin the old body ─────
+
+    /// <summary>
+    /// <see cref="SeedOldTenantAsync"/>, then what acme's admin did by hand: installed the embed, factbox and correction
+    /// blocks, and published section and body again with them (no starter note), plus <paramref name="bodyChange"/>. Every
+    /// post kind (and the tenant's own <c>post.column</c>) still pins the body as it was.
+    /// </summary>
+    private async Task SeedHandPatchedTenantAsync(Func<FieldDraft, FieldDraft>? bodyChange = null)
+    {
+        await SeedOldTenantAsync();
+        await using var context = _database.For("acme");
+        var repository = new EfRepository<FieldDefinition>(context);
+        var published = (await repository.ListAsync(new PublishedFieldsSpec(), Ct)).ToDictionary(f => f.Key, f => f.LatestVersion, StringComparer.Ordinal);
+        foreach (var key in Newer)
+        {
+            var block = FieldDefinition.Create(key, StarterFields.Find(key)!.Draft, "admin-0", Installed);
+            block.Publish(published, "admin-0", Installed);
+            published[key] = 1;
+            await repository.AddAsync(block, Ct);
+        }
+        foreach (var key in new[] { "block.section", "block.body" })
+        {
+            var field = (await repository.FirstOrDefaultAsync(new FieldByKeySpec(key), Ct))!;
+            var draft = StarterUpgrades.Merge(StarterFields.Find(key)!.Draft,
+                [.. field.Versions.OrderBy(v => v.Number).Select(v => v.Snapshot)], field.Draft).Draft;
+            if (key == "block.body" && bodyChange is not null) draft = bodyChange(draft);
+            field.EditDraft(draft, Installed);
+            published[key] = field.Publish(published, "admin-0", Installed).Number;
+            await repository.UpdateAsync(field, Ct);
+        }
+    }
+
+    [Fact]
+    public async Task PostKindsPinningTheBodyBeforeTheAdminsHandVersionAreRepinned()
+    {
+        await SeedHandPatchedTenantAsync();
+        var postKinds = StarterFields.All.Where(s => s.Draft.CanBeRoot).Select(s => s.Key).Append("post.column").ToList();
+        var froms = new Dictionary<string, int>();
+        foreach (var key in postKinds) froms[key] = (await FieldAsync(key)).LatestVersion;
+
+        // The preview: nothing to merge (the body already has it all), every post kind re-pinned, nothing published.
+        var dry = await ApplyAsync(dryRun: true);
+        dry.Installed.ShouldBeEmpty();
+        dry.Updates.ShouldBeEmpty();
+        dry.Repins.Select(r => r.Key).ShouldBe(postKinds, ignoreOrder: true);
+        dry.Repins.ShouldAllBe(r => r.SkipCode == null && r.ToVersion == r.FromVersion + 1 && r.Children.SequenceEqual(new[] { "block.body" }));
+        dry.Available.ShouldBe(postKinds.Count);
+        (await FieldAsync("post.news")).LatestVersion.ShouldBe(froms["post.news"]);
+
+        var run = await ApplyAsync(dryRun: false);
+        run.Repins.Select(r => (r.Key, r.ToVersion)).ShouldBe(dry.Repins.Select(r => (r.Key, r.ToVersion)), ignoreOrder: true);
+        var body = (await FieldAsync("block.body")).LatestVersion;
+        body.ShouldBe(3);
+        foreach (var key in postKinds)
+        {
+            var kind = await FieldAsync(key);
+            kind.LatestVersion.ShouldBe(froms[key] + 1, key);
+            var newest = kind.GetVersion(kind.LatestVersion)!;
+            newest.PublishedBy.ShouldBe("admin-1");
+            newest.Snapshot.Children.ShouldContain(c => c.FieldKey == "block.body" && c.Version == body, key);
+            newest.Snapshot.StarterUpgrade!.Repinned.ShouldBe(["block.body"]);
+        }
+
+        var again = await ApplyAsync(dryRun: true);
+        again.Available.ShouldBe(0);
+        again.Repins.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AHandVersionThatContentMadeBeforeMayNotPassIsNotRepinned()
+    {
+        // The admin's body also made a new value required: posts made with the old body have none.
+        await SeedHandPatchedTenantAsync(body => body with
+        {
+            Properties = [.. body.Properties, new FieldProperty("dek", "Dek", PropertyKind.Text, Required: true)]
+        });
+
+        var run = await ApplyAsync(dryRun: false);
+
+        run.Available.ShouldBe(0);
+        run.Repins.ShouldNotBeEmpty();
+        run.Repins.ShouldAllBe(r => r.SkipCode == StarterSkipCodes.RepinUnsafe && r.ToVersion == null);
+        run.Repins.First().SkipReason.ShouldNotBeNull().ShouldContain("dek");
+        (await FieldAsync("post.news")).GetVersion((await FieldAsync("post.news")).LatestVersion)!.Snapshot
+            .Children.ShouldContain(c => c.FieldKey == "block.body" && c.Version == 1);
+    }
+
+    [Fact]
+    public async Task AskedKeysLimitTheHandRepinsToThoseFieldsAndWhatContainsThem()
+    {
+        await SeedHandPatchedTenantAsync();
+
+        (await ApplyAsync(dryRun: true, keys: ["block.section"])).Repins.ShouldBeEmpty();
+        (await ApplyAsync(dryRun: true, keys: ["post.article"])).Repins.ShouldHaveSingleItem().Key.ShouldBe("post.article");
+        (await ApplyAsync(dryRun: true, keys: ["block.body"])).Repins.Count.ShouldBeGreaterThan(1);
+    }
 }

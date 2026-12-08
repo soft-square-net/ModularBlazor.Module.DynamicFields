@@ -186,4 +186,100 @@ public class StarterUpgradesTests
         StarterUpgrades.BehindAStarterUpdate(new PinnedChild("block.section", 1, 0, null), versions).ShouldBeTrue();
         StarterUpgrades.BehindAStarterUpdate(new PinnedChild("block.section", 2, 0, null), versions).ShouldBeFalse();
     }
+
+    // ───── Re-pins to a newer version published by hand (fix3) ─────
+
+    private static IReadOnlyList<FieldSnapshot> History(FieldDefinition field) => [.. field.Versions.OrderBy(v => v.Number).Select(v => v.Snapshot)];
+
+    [Fact]
+    public void AHandPublishedVersionWithTheStartersAdditionsIsACatchUp()
+    {
+        // acme: v1 as installed, v2 published by an admin with the new blocks added by hand (no starter note).
+        var field = Published("block.section", OldSection, NewSection);
+
+        var catchUp = StarterUpgrades.HandCatchUp(NewSection, History(field), pinned: 1).ShouldNotBeNull();
+
+        catchUp.Version.ShouldBe(2);
+        catchUp.Brings.ShouldBe(["block.embed", "block.factbox", "block.correction"]);
+        StarterUpgrades.HandCatchUp(NewSection, History(field), pinned: 2).ShouldBeNull();
+    }
+
+    [Fact]
+    public void AHandVersionThatTookSomethingOutStillCatchesUp()
+    {
+        // The tenant took the quote out in v2 and added the blocks: the merge has nothing to add (the quote stays out).
+        var mine = NewSection with { Children = [.. NewSection.Children.Where(c => c.FieldKey != "block.quote")] };
+        var field = Published("block.section", OldSection, mine);
+
+        StarterUpgrades.HandCatchUp(NewSection, History(field), pinned: 1).ShouldNotBeNull().Brings.ShouldNotContain("block.quote");
+    }
+
+    [Fact]
+    public void AHandVersionMissingSomeOfTheStartersAdditionsIsNoCatchUp()
+    {
+        // v2 has the embed only: the starter update itself brings the rest (and re-pins on its own note).
+        var partial = NewSection with { Children = [.. NewSection.Children.Where(c => c.FieldKey is not ("block.factbox" or "block.correction"))] };
+        var field = Published("block.section", OldSection, partial);
+
+        StarterUpgrades.HandCatchUp(NewSection, History(field), pinned: 1).ShouldBeNull();
+    }
+
+    [Fact]
+    public void AHandVersionWithNothingOfTheStartersIsNoCatchUp()
+    {
+        // v2 only relabels: nothing the starter added comes with the re-pin, so the update has no business publishing it.
+        var relabeled = OldSection with { Title = "قسم" };
+        var field = Published("block.section", OldSection, relabeled, NewSection);
+
+        StarterUpgrades.HandCatchUp(NewSection, History(field), pinned: 2).ShouldNotBeNull().Version.ShouldBe(3);
+        StarterUpgrades.HandCatchUp(NewSection, History(Published("block.section", OldSection, relabeled)), pinned: 1).ShouldBeNull();
+    }
+
+    [Fact]
+    public void TheTenantsOwnFieldUnderAStarterKeyIsNoCatchUp()
+    {
+        var own = OldSection with { SchemaType = "CreativeWork" };
+        var field = Published("block.section", own, own with { Children = NewSection.Children });
+
+        StarterUpgrades.HandCatchUp(NewSection, History(field), pinned: 1).ShouldBeNull();
+    }
+
+    [Fact]
+    public void RepinConflictsNameWhatContentMadeBeforeWouldFail()
+    {
+        var before = OldSection with
+        {
+            Properties = [new FieldProperty("note", "Note", PropertyKind.Text), new FieldProperty("count", "Count", PropertyKind.Integer)]
+        };
+        var after = before with
+        {
+            Properties =
+            [
+                new FieldProperty("note", "Note", PropertyKind.Text, Required: true),
+                new FieldProperty("count", "Count", PropertyKind.Text),
+                new FieldProperty("extra", "Extra", PropertyKind.Text, Required: true),
+                new FieldProperty("optional", "Optional", PropertyKind.Text),
+            ],
+            Children = [.. before.Children.Select(c => c.FieldKey == "block.quote" ? c with { Min = 1 } : c), new ChildRule("block.mine", Min: 2), new ChildRule("block.free")]
+        };
+
+        var conflicts = StarterUpgrades.RepinConflicts(before, after);
+
+        conflicts.Select(c => (c.Key, c.Code)).ShouldBe(
+        [
+            ("note", StarterConflictCodes.Required),
+            ("count", StarterConflictCodes.KindChanged),
+            ("extra", StarterConflictCodes.Required),
+            ("block.quote", StarterConflictCodes.Required),
+            ("block.mine", StarterConflictCodes.Required),
+        ]);
+    }
+
+    [Fact]
+    public void AddingOptionalBlocksAndTakingThingsOutIsSafe()
+    {
+        var to = NewSection with { Children = [.. NewSection.Children.Where(c => c.FieldKey != "block.quote")] };
+
+        StarterUpgrades.RepinConflicts(OldSection, to).ShouldBeEmpty();
+    }
 }
