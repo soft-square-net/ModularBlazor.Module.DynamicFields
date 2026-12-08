@@ -8,8 +8,8 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UnitTests.Core.FieldAggre
 public class StyleVocabularyTests
 {
     /// <summary>
-    /// The table, written out. The Content Designer's tests hold the same lines; a change here needs one there and in
-    /// MudTail's _style-tokens.scss.
+    /// The table, written out: it comes from the soft.square.net.DesignTokens package (MudTail's design-tokens.json), so
+    /// a package version with another table shows up here, where the change to the presets and the reports is decided.
     /// </summary>
     [Fact]
     public void TheVocabularyIsTheSharedTable() =>
