@@ -1,11 +1,12 @@
-@attribute [ClientDialog("Module.DynamicFields/edit-content", Title = "Edit content", MaxWidth = "720px")]
+@attribute [ClientDialog("Module.DynamicFields/edit-content", Title = "Edit content", MaxWidth = "720px", Provides = new[] { EditorDialogs.Capability, EditorDialogs.ReadOnlyCapability })]
 @using System.Text.Json
 @using soft.square.net.Module.DynamicFields.Dialogs
 @inherits DynamicFieldsPageBase
 
 @*
   Dialog "Module.DynamicFields/edit-content": edits one content node with the form its field defines. For any module
-  (IModuleDialogs.ShowAsync); the Contents editor opens it for each node of a post.
+  (IModuleDialogs.ShowAsync); the Contents editor opens it for each node of a post. It provides "editor:content" (a
+  content editor any field may name) and "editor:read-only" (it honours readOnly); see docs/hosting-the-editor.md.
     parameters  { field: "block.image", version?: number (0 or none: the newest), content?: {...}, style?: {...},
                   nodeId?: "n3f9c2a1b7d04", group?: "seo" (a root field's value group: only its values, no style),
                   suggestions?: { "<value key>": ["name", ...] } (names for a Keyword or Term value's picker, e.g. an

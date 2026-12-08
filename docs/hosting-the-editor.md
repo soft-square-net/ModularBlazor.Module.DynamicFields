@@ -29,6 +29,61 @@ await ModuleDialogs.ShowAsync("Module.DynamicFields/edit-content",
     new { field = "block.image", content, style, nodeId, focus = "image", readOnly = !canEdit, reason });
 ```
 
+## A field's own editor dialog
+
+A field may name another module's dialog that edits its content instead of the generic editor (the field's
+`editorDialog`, for example `"Module.Media/edit-image"`). The field builder lists the candidates with a picker; the id
+is never typed.
+
+### Offering a dialog
+
+A dialog is offered as a content editor when it declares the capability `editor:content`:
+
+```csharp
+[ClientDialog("Module.Media/edit-image", Title = "Edit image",
+    Provides = new[] { "editor:content", "editor:read-only" })]
+```
+
+| Capability | Meaning |
+| --- | --- |
+| `editor:content` | The dialog edits one content node and accepts the parameters below. Only dialogs that declare it are listed in the builder (`IModuleDialogs.FindProviders`, read from the catalog, no module loaded). |
+| `editor:read-only` | The dialog honours `readOnly`: it shows the values, changes nothing, and has no Save. **A dialog that doesn't declare it gets a disabled button in the Studio** wherever the values may not be changed, with the reason as its description. |
+
+DynamicFields' own `Module.DynamicFields/edit-content` declares both.
+
+Declare a `Title` too: the builder's picker and the Content Designer's "Open the editor" button show it (read from
+`FindProviders("editor:content")`).
+
+### The parameters a field dialog must accept
+
+The caller always supplies these run-time parameters. A dialog must accept them all, and must ignore the ones it does
+not use rather than fail. A field never overrides them.
+
+| Parameter | Type | Meaning |
+| --- | --- | --- |
+| `field` | string | The field's key, such as `"block.image"`. |
+| `version` | number? | The field version the content was written with; none or 0: the newest. |
+| `content` | object | The node's values, keyed by value key. |
+| `style` | object | The node's style choices. |
+| `nodeId` | string? | The node's id. Return it unchanged: translations and design overlays key on it. |
+| `readOnly` | bool? | `true`: show the values, change nothing, no Save (only Close). Honoured only by a dialog that declares `editor:read-only`; other dialogs are not opened read only. |
+| `reason` | string? | Why it is read only, such as "Held by Sara until 10:30". Show it above the form. |
+| `focus` | string? | A value key to open on: outline that value and give it the keyboard focus. An unknown key changes nothing. |
+| `richTextReadOnly` | bool? | `true`: the rich text values are shown, not changed, while the others stay editable. With nothing else to change there is no Save. |
+| `richTextReason` | string? | Why the rich text values are read only. Show it under each of them. |
+| `postId` | string or number? | The post the node belongs to, for suggestions and lookups. |
+| `culture` | string? | The language being edited, such as `"ar"`. Text values are in that language. |
+
+The dialog closes with `{ field, version, nodeId, content, style }`; a caller needs at least `content` and `style`. Content and the Content Designer still check and
+save the answer, so the server stays the rule: a dialog that ignored `readOnly` is refused at save, after the user
+has done the work. That is why read-only support is declared, not assumed.
+
+### Which dialog opens
+
+The field's own dialog when the user's catalog has it (`IModuleDialogs.IsAvailable`), otherwise
+`Module.DynamicFields/edit-content`. A stored id that is no longer available is kept: the builder shows it, marked
+"not available", and saves it back unchanged, so the field's dialog returns when its module is installed again.
+
 ## The inline panel
 
 The panel is a dock panel of a **hosting point** that no dock lists:
