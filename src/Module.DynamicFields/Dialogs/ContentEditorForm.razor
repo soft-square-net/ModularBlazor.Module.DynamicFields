@@ -152,10 +152,17 @@
       @if (p.Kind == PropertyKind.RichText && RichTextReadOnly)
       {
         @* The caller may not change rich text: read, select and copy it, no more. *@
-        <div class="mud-input-wrapper">
-          <textarea id="@id" class="mud-input-slot mn-body" rows="6" readonly aria-readonly="true" aria-describedby="@($"{id}-locked")"
-                    value="@(value.Multiple ? string.Join("\n", value.Items) : value.Text)"></textarea>
-        </div>
+        @if (value.Multiple)
+        {
+          @foreach (var item in value.Items)
+          {
+            <MudTailRichText Value="@item" Level="none" AriaLabel="@p.Label" MinHeight="3em" aria-describedby="@($"{id}-locked")" />
+          }
+        }
+        else
+        {
+          <MudTailRichText id="@id" Value="@value.Text" Level="none" AriaLabel="@p.Label" MinHeight="3em" aria-describedby="@($"{id}-locked")" />
+        }
         <div id="@($"{id}-locked")" class="mud-input-helper-text df-readonly-rich">@(RichTextReason ?? L["You can read these values, not change them."])</div>
       }
       else if (value.IsChoice && widget == "buttons")
@@ -266,10 +273,10 @@
       }
       else if (p.Kind == PropertyKind.RichText)
       {
-        <div class="mud-input-wrapper">
-          <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text" @bind:event="oninput"
-                    placeholder="@State.Inherited(value)" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)"></textarea>
-        </div>
+        @* The platform's one rich text editor (MudTail, ProseMirror): it writes only Content's tag set, in the caller's
+           level; the server's sanitizer still decides what is kept. *@
+        <MudTailRichText id="@id" @bind-Value="value.Text" Level="@RichTextLevel" AriaLabel="@p.Label" Placeholder="@State.Inherited(value)"
+                         MaxHeight="24em" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(value, id)" />
       }
       else if (p.Kind == PropertyKind.Asset && WithdrawnAsset.FromText(value.Text) is { } gone)
       {
@@ -460,6 +467,9 @@
 
   /// <summary>Why, said under each of them; null: a general "read, not change".</summary>
   [Parameter] public string? RichTextReason { get; set; }
+
+  /// <summary>What the rich text editor offers: "basic" or "full" (the caller's rich text right). Default "full".</summary>
+  [Parameter] public string RichTextLevel { get; set; } = "full";
 
   /// <summary>Where the suggestions come from; null: one from the container, else Module.Seo's API (<see cref="SeoConceptSuggestions"/>).</summary>
   [Parameter] public IConceptSuggestions? SuggestionSource { get; set; }

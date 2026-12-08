@@ -18,7 +18,9 @@
                   readOnly?: true (the values are shown, not changed: no Save; the caller may not edit them now),
                   reason?: "..." (why it is read only, shown above the form),
                   richTextReadOnly?: true (the rich text values are shown, not changed; with nothing else to change there
-                  is no Save), richTextReason?: "..." (why, shown under each of them) }
+                  is no Save), richTextReason?: "..." (why, shown under each of them),
+                  richTextLevel?: "basic" | "full" (what the rich text editor offers: the caller's rich text right, e.g.
+                  Content's content.richtext.basic / .full; default "full". The server still checks it on save) }
     result      { field, version, nodeId, content, style }   checked by the server before the dialog closes
   The result always has a node id: the one given, else a new one (NodeIds.New). Translation and design overlays key on
   it, so a caller keeps it with the node. With a group, the other values come back as they were given.
@@ -43,7 +45,7 @@
     }
     <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions"
                        PostId="@_postId" Culture="@_culture" Mode="@_mode" ModeChanged="m => _mode = m" Focus="@_focus" ReadOnly="_readOnly" FocusOnIssues="true"
-                       RichTextReadOnly="_richTextReadOnly" RichTextReason="@_richTextReason" />
+                       RichTextReadOnly="_richTextReadOnly" RichTextReason="@_richTextReason" RichTextLevel="@_richTextLevel" />
   }
 </div>
 <div class="mud-dialog-actions">
@@ -70,13 +72,15 @@
   /// <summary>The caller's parameters (web JSON).</summary>
   private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style, string? NodeId, string? Group,
     Dictionary<string, List<string>?>? Suggestions, JsonElement? PostId, string? Culture, string? Mode, string? Focus = null,
-    bool? ReadOnly = null, string? Reason = null, bool? RichTextReadOnly = null, string? RichTextReason = null);
+    bool? ReadOnly = null, string? Reason = null, bool? RichTextReadOnly = null, string? RichTextReason = null,
+    string? RichTextLevel = null);
 
   private string? _focus;
   private bool _readOnly;
   private string? _reason;
   private bool _richTextReadOnly;
   private string? _richTextReason;
+  private string _richTextLevel = "full";
 
   /// <summary>Read only altogether, or rich text is all there is and the caller may not change it: only Close.</summary>
   private bool NothingToSave => _readOnly || (_richTextReadOnly && _state?.OnlyRichText == true);
@@ -123,6 +127,7 @@
       _reason = string.IsNullOrWhiteSpace(parameters.Reason) ? null : parameters.Reason.Trim();
       _richTextReadOnly = parameters.RichTextReadOnly == true;
       _richTextReason = string.IsNullOrWhiteSpace(parameters.RichTextReason) ? null : parameters.RichTextReason.Trim();
+      _richTextLevel = parameters.RichTextLevel?.Trim().ToLowerInvariant() is "basic" ? "basic" : "full";
     }, toast: false);
   }
 

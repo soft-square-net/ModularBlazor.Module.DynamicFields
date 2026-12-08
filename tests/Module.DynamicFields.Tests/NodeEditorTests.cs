@@ -355,9 +355,10 @@ public sealed class NodeEditorTests : BunitContext
     {
         var cut = Render<ContentEditorForm>(p => p.Add(x => x.State, RichState(withTitle: true))
             .Add(x => x.RichTextReadOnly, true).Add(x => x.RichTextReason, "Not yours to format"));
-        var rich = cut.Find("textarea");
-        rich.HasAttribute("readonly").ShouldBeTrue();
-        rich.GetAttribute("value").ShouldBe("<p>Hello</p>");
+        var rich = cut.FindComponent<MudTailRichText>().Instance;
+        rich.Level.ShouldBe("none");
+        rich.Value.ShouldBe("<p>Hello</p>");
+        rich.AriaLabel.ShouldBe("Text");
         cut.Find(".df-readonly-rich").TextContent.ShouldBe("Not yours to format");
         cut.Find("input").HasAttribute("readonly").ShouldBeFalse(); // the other values stay editable
         cut.Find("fieldset.df-form-set").HasAttribute("disabled").ShouldBeFalse();
@@ -367,8 +368,21 @@ public sealed class NodeEditorTests : BunitContext
     public void RichTextStaysEditableWithTheRight()
     {
         var cut = Render<ContentEditorForm>(p => p.Add(x => x.State, RichState(withTitle: false)));
-        cut.Find("textarea").HasAttribute("readonly").ShouldBeFalse();
+        cut.FindComponent<MudTailRichText>().Instance.Level.ShouldBe("full");
         cut.FindAll(".df-readonly-rich").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RichTextIsEditedInTheCallersLevelAndTheValueComesBack()
+    {
+        var state = RichState(withTitle: false);
+        var cut = Render<ContentEditorForm>(p => p.Add(x => x.State, state).Add(x => x.RichTextLevel, "basic"));
+        var rich = cut.FindComponent<MudTailRichText>();
+        rich.Instance.Level.ShouldBe("basic");
+
+        cut.InvokeAsync(() => rich.Instance.ValueChanged.InvokeAsync("<p>Hello <strong>you</strong></p>"));
+
+        state.Content()["text"]!.GetValue<string>().ShouldBe("<p>Hello <strong>you</strong></p>");
     }
 
     [Theory]
