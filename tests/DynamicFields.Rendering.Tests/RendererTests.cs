@@ -393,7 +393,9 @@ public sealed class RendererTests
         amp.ShouldContain("custom-element=\"amp-video\"");
         amp.ShouldNotContain("custom-element=\"amp-img\"");
         amp.ShouldContain("<style amp-boilerplate>");
-        amp.ShouldContain("<style amp-custom>h1{font-size:2rem}</style>");
+        // DynamicFields' own layout rules first, the site's after them (so the site's win).
+        amp.ShouldContain("<style amp-custom>" + LayoutAmpCss.Layout);
+        amp.ShouldContain("h1{font-size:2rem}</style>");
         amp.ShouldNotContain("/site.css");
 
         var web = GoldenTests.RenderPage("news", "ar", Device.Default, ampOn: true).Document(new DocumentOptions(["/site.css"]));

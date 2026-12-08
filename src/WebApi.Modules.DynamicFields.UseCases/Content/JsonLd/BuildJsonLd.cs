@@ -41,12 +41,14 @@ public sealed class BuildJsonLdHandler(IReadRepository<FieldDefinition> fields) 
             return Result<JsonLdReport>.Invalid(new ValidationError("url", "The post's url is an http or https address."));
 
         var resolve = await PublishedFields.ForTreeAsync(fields, query.Root, ct);
-        var options = new JsonLdOptions(query.Assets, query.Names, query.Url, query.Language, query.Placeholders, References: query.References);
+        var preview = query.Draft is { } draft ? Preview(query.Root.Field, draft) : null;
+        var kindTypes = await PublishedFields.KindTypesAsync(fields, query.Root, resolve, preview, ct);
+        var options = new JsonLdOptions(query.Assets, query.Names, query.Url, query.Language, query.Placeholders, References: query.References,
+            KindTypes: kindTypes);
 
         JsonLdDocument document;
-        if (query.Draft is { } draft)
+        if (preview is { } snapshot)
         {
-            var snapshot = Preview(query.Root.Field, draft);
             document = JsonLdBuilder.Build(snapshot, query.Root, resolve, options);
         }
         else

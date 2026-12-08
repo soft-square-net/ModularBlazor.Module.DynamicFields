@@ -222,11 +222,11 @@ public class ReferenceFieldTests
 
     // ---- JSON-LD ------------------------------------------------------------------------------------------------
 
-    private static FieldSnapshot Post(ReferenceRelation relation, bool multiple = false) =>
+    private static FieldSnapshot Post(ReferenceRelation relation, bool multiple = false, IReadOnlyList<string>? kinds = null) =>
         Publish("post.ref" + relation.ToString().ToLowerInvariant(), new FieldDraft("Story", "NewsArticle", true,
             [
                 new FieldProperty("headline", "Headline", PropertyKind.Text, Required: true, SchemaProperty: "headline"),
-                new FieldProperty("related", "Related", PropertyKind.Reference, Multiple: multiple, Reference: new(null, relation))
+                new FieldProperty("related", "Related", PropertyKind.Reference, Multiple: multiple, Reference: new(kinds, relation))
             ], [], []), new Dictionary<string, int>());
 
     private static JsonObject JsonLd(FieldSnapshot post, string content, JsonLdOptions? options = null) =>
@@ -249,6 +249,39 @@ public class ReferenceFieldTests
         work["@id"]!.GetValue<string>().ShouldBe("https://news.example/news/budget");
         work["url"]!.GetValue<string>().ShouldBe("https://news.example/news/budget");
         work["headline"]!.GetValue<string>().ShouldBe("Budget passes, finally");
+    }
+
+    private static readonly Dictionary<string, string> KindTypes = new()
+    {
+        ["post.news"] = "NewsArticle", ["post.breaking"] = "NewsArticle", ["post.reportage"] = "ReportageNewsArticle", ["post.blog"] = "BlogPosting"
+    };
+
+    [Theory]
+    [InlineData(new[] { "post.news" }, "NewsArticle")]
+    [InlineData(new[] { "post.news", "post.breaking" }, "NewsArticle")] // two kinds, one type
+    [InlineData(new[] { "post.news", "post.blog" }, "CreativeWork")] // the kinds differ: nothing truer to say
+    [InlineData(new[] { "post.unknown" }, "CreativeWork")]
+    public void WithoutATypeFromTheCallerAReferenceIsTypedAsTheKindsItAllows(string[] kinds, string type)
+    {
+        var ld = JsonLd(Post(ReferenceRelation.Mentions, kinds: kinds), """{ "headline": "Hi", "related": { "key": "p-1", "text": "Budget passes" } }""",
+            new JsonLdOptions(KindTypes: KindTypes));
+
+        ld["mentions"].ShouldBeOfType<JsonObject>()["@type"]!.GetValue<string>().ShouldBe(type);
+    }
+
+    [Fact]
+    public void AReferenceToAnyKindStaysACreativeWork() =>
+        JsonLd(Post(ReferenceRelation.Mentions), """{ "headline": "Hi", "related": { "key": "p-1", "text": "Budget passes" } }""",
+                new JsonLdOptions(KindTypes: KindTypes))["mentions"].ShouldBeOfType<JsonObject>()["@type"]!.GetValue<string>()
+            .ShouldBe("CreativeWork");
+
+    [Fact]
+    public void TheCallersTypeWinsOverTheKinds()
+    {
+        var ld = JsonLd(Post(ReferenceRelation.Mentions, kinds: ["post.news"]), """{ "headline": "Hi", "related": { "key": "p-1", "text": "Budget passes" } }""",
+            new JsonLdOptions(References: new Dictionary<string, JsonLdReference> { ["p-1"] = new(Type: "ReportageNewsArticle") }, KindTypes: KindTypes));
+
+        ld["mentions"].ShouldBeOfType<JsonObject>()["@type"]!.GetValue<string>().ShouldBe("ReportageNewsArticle");
     }
 
     [Fact]

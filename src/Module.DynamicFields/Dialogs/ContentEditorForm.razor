@@ -37,11 +37,11 @@
 *@
 
 <p class="mud-typography mud-typography-body2 mn-muted df-editor-type">
-  @State.Field.Title · schema.org <strong>@State.Field.SchemaType</strong> · @State.Field.Key@(State.Field.Version > 0 ? $" v{State.Field.Version}" : "")
+  @L[State.Field.Title] · schema.org <strong>@State.Field.SchemaType</strong> · @State.Field.Key@(State.Field.Version > 0 ? $" v{State.Field.Version}" : "")
 </p>
 @if (State.Field.Description is { Length: > 0 } description)
 {
-  <p class="mud-typography mud-typography-body2">@description</p>
+  <p class="mud-typography mud-typography-body2">@L[description]</p>
 }
 @if (State.Values.Count == 0 && State.Styles.Count == 0)
 {
@@ -64,15 +64,15 @@
 }
 
 <fieldset class="df-form-set" disabled="@ReadOnly">
-<legend class="mn-sr-only">@State.Field.Title</legend>
+<legend class="mn-sr-only">@L[State.Field.Title]</legend>
 @foreach (var section in Sections)
 {
   @if (section.Group is { } group)
   {
-    <h3 class="mud-typography mud-typography-subtitle2 df-group">@group.Label</h3>
+    <h3 class="mud-typography mud-typography-subtitle2 df-group">@L[group.Label]</h3>
     @if (group.Description is { Length: > 0 } groupHelp)
     {
-      <p class="mud-typography mud-typography-body2 mn-muted df-group-help">@groupHelp</p>
+      <p class="mud-typography mud-typography-body2 mn-muted df-group-help">@L[groupHelp]</p>
     }
   }
 @foreach (var (value, widget) in section.Values)
@@ -84,7 +84,7 @@
        tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]" id="@($"{id}-row")">
     @if (value.IsLookup && value.Lookup is { } lookup)
     {
-      <label class="mud-input-label" for="@id">@p.Label@(value.Required ? " *" : "")</label>
+      <label class="mud-input-label" for="@id">@L[p.Label]@(value.Required ? " *" : "")</label>
       <div id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">
         @if (lookup.Recursive == true)
         {
@@ -124,7 +124,7 @@
     else if (p.Kind == PropertyKind.Boolean && !value.Multiple && widget == "radios")
     {
       <fieldset class="df-radios" id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">
-        <legend class="mud-input-label">@p.Label@(value.Required ? " *" : "")</legend>
+        <legend class="mud-input-label">@L[p.Label]@(value.Required ? " *" : "")</legend>
         <label class="mn-check"><input type="radio" name="@id" checked="@value.Flag" @onchange="() => value.Flag = true" /> @L["Yes"]</label>
         <label class="mn-check"><input type="radio" name="@id" checked="@(!value.Flag)" @onchange="() => value.Flag = false" /> @L["No"]</label>
       </fieldset>
@@ -134,12 +134,12 @@
       <label class="mn-check @(widget == "switch" ? "df-switch" : "")">
         <input id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" type="checkbox" role="@(widget == "switch" ? "switch" : null)" @bind="value.Flag" />
         @if (widget == "switch") { <span class="df-switch-track" aria-hidden="true"></span> }
-        @p.Label
+        @L[p.Label]
       </label>
     }
     else
     {
-      <label class="mud-input-label" for="@id">@p.Label@(value.Required ? " *" : "")</label>
+      <label class="mud-input-label" for="@id">@L[p.Label]@(value.Required ? " *" : "")</label>
       @if (p.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(p.Key) is { Count: > 0 } suggested)
       {
         <p class="mud-typography mud-typography-caption mn-muted df-suggested" dir="auto">@L["Suggested: {0} (Choose… lists them)", string.Join(", ", suggested)]</p>
@@ -172,7 +172,7 @@
           {
             var on = value.Multiple ? value.Items.Contains(option) : value.Text == option;
             <button type="button" class="mn-chip df-choice-button" aria-pressed="@(on ? "true" : "false")"
-                    @onclick="() => PressOption(value, option)">@option</button>
+                    @onclick="() => PressOption(value, option)">@OptionText(option)</button>
           }
         </div>
       }
@@ -185,7 +185,7 @@
           }
           @foreach (var option in p.Options ?? [])
           {
-            <label class="mn-check"><input type="radio" name="@id" value="@option" checked="@(value.Text == option)" @onchange="() => value.Text = option" /> @option</label>
+            <label class="mn-check"><input type="radio" name="@id" value="@option" checked="@(value.Text == option)" @onchange="() => value.Text = option" /> @OptionText(option)</label>
           }
         </div>
       }
@@ -195,7 +195,7 @@
           @foreach (var option in p.Options ?? [])
           {
             <label class="mn-check">
-              <input type="checkbox" checked="@value.Items.Contains(option)" @onchange="e => Toggle(value, option, e.Value is true)" /> @option
+              <input type="checkbox" checked="@value.Items.Contains(option)" @onchange="e => Toggle(value, option, e.Value is true)" /> @OptionText(option)
             </label>
           }
         </div>
@@ -247,10 +247,10 @@
       {
         <div class="mud-input-wrapper mud-input-wrapper--select">
           <select id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)" class="mud-input-slot" @bind="value.Text">
-            <option value="">@(value.Required ? "Choose…" : "—")</option>
+            <option value="">@(value.Required ? L["Choose…"] : "—")</option>
             @foreach (var option in p.Options ?? [])
             {
-              <option value="@option">@option</option>
+              <option value="@option">@OptionText(option)</option>
             }
           </select>
         </div>
@@ -884,10 +884,16 @@
     _ => null
   };
 
+  /// <summary>
+  /// A choice's label: the stored key (e.g. correction) is code, so its words come from i18n as "option: {key}",
+  /// and a key with no translation shows as it is.
+  /// </summary>
+  private string OptionText(string option) => L[$"option: {option}"] is { ResourceNotFound: false } text ? text.Value : option;
+
   private string? Help(FieldProperty p)
   {
     var parts = new List<string>();
-    if (p.HelpText is { Length: > 0 } help) parts.Add(help);
+    if (p.HelpText is { Length: > 0 } help) parts.Add(L[help]);
     if (p.MaxLength is { } max) parts.Add(L["Up to {0} characters.", max]);
     if (p.Minimum is { } min && p.Maximum is { } top) parts.Add($"{min} to {top}.");
     if (p.SchemaProperty is { Length: > 0 } schema) parts.Add($"schema.org: {schema}");

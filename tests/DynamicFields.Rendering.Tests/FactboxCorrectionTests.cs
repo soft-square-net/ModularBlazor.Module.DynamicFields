@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using soft.square.net.DynamicFields.Rendering.Catalog;
+using soft.square.net.DynamicFields.Rendering.Head;
 using soft.square.net.DynamicFields.Rendering.Host;
 using soft.square.net.DynamicFields.Rendering.JsonLd;
 using soft.square.net.DynamicFields.Rendering.Model;
@@ -124,6 +125,34 @@ public sealed class FactboxCorrectionTests
         var body = SeoFacts.Body(page.Html);
         body.QuerySelectorAll("aside").Length.ShouldBe(2);
         body.QuerySelectorAll("aside script, aside style, aside iframe, aside [style], aside button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Amp_pages_style_the_rows_and_the_boxes_within_what_amp_allows()
+    {
+        var document = PageDocument.Write(Page("ar", Device.Amp, kinds: ["correction"]), new DocumentOptions(AmpCss: "h1{color:navy}"));
+
+        var css = System.Text.RegularExpressions.Regex.Match(document, "<style amp-custom>(.*?)</style>").Groups[1].Value;
+        css.ShouldStartWith(LayoutAmpCss.Layout + LayoutAmpCss.Boxes); // DynamicFields' rules, then the host's, which win
+        css.ShouldEndWith("h1{color:navy}");
+        css.ShouldContain("[data-df-node=row]{display:flex;");
+        css.ShouldContain("[data-df-note=correction]{border-inline-start-color:");
+        css.ShouldNotContain("!important");
+        css.ShouldNotContain("@import");
+        css.ShouldNotContain("i-amphtml");
+        System.Text.Encoding.UTF8.GetByteCount(LayoutAmpCss.Layout + LayoutAmpCss.Boxes).ShouldBeLessThan(3_000);
+        // The labels follow the post's language.
+        var text = System.Net.WebUtility.HtmlDecode(document);
+        text.ShouldContain("المصدر:");
+        text.ShouldContain("تصحيح");
+    }
+
+    [Fact]
+    public void A_web_page_gets_no_amp_css_and_an_amp_page_without_layout_nodes_gets_none_of_it()
+    {
+        PageDocument.Write(Page("en", Device.Default, kinds: ["correction"])).ShouldNotContain("amp-custom");
+        LayoutAmpCss.For("<p>plain</p>").ShouldBeEmpty();
+        LayoutAmpCss.For("<div data-df-node=\"row\"></div>").ShouldBe(LayoutAmpCss.Layout);
     }
 
     [Fact]
