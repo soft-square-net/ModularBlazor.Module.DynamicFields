@@ -81,6 +81,8 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `GET /catalog/starter-fields` | `dynamicfields.read` | `ListStarterFieldsQuery`: the starter library, each marked `installed` when the tenant has a field with its key |
 | `POST /catalog/starter-fields/install` `{ keys? }` | `dynamicfields.manage` | `InstallStarterFieldsCommand`: creates and publishes them (no keys: all) with the fields they contain; `{ installed, skipped, drafts }` |
 | `POST /catalog/starter-fields/body-upgrade?dryRun=` | `dynamicfields.manage` | `UpgradeStarterPostsToBodyCommand`: publishes a new version of each installed starter post kind that still has blocks at its top, holding one `block.body` instead (installing the body's fields first); earlier versions stay; `{ dryRun, installed, upgraded: [{ key, fromVersion, version, bodyVersion, schemaProperty }], alreadyBody, skipped: [{ key, reason }] }` |
+| `GET /catalog/starter-fields/updates` | `dynamicfields.read` | `ListStarterUpdatesQuery`: a dry run of the apply below, for the Fields page's "updates available" badge; `{ dryRun, available, installed, updates: [{ key, title, fromVersion, toVersion, addChildren, addProperties, addStyle, addGroups, conflicts: [{ part, key, code, message }], skipCode, skipReason }], repins: [{ key, fromVersion, toVersion, children, skipCode, skipReason }] }` |
+| `POST /catalog/starter-fields/updates/apply` `{ keys?, dryRun? }` | `dynamicfields.manage` | `ApplyStarterUpdatesCommand`: gives installed starter fields (no keys: all) only what the library added since they were installed, keeping the tenant's changes; installs needed blocks first; publishes again the fields that pin an older version of an updated field; idempotent |
 | `GET /fields/{key}/displays` | `dynamicfields.read` | `ListDisplaysQuery`: the field's displays, each with its newest revision, what it fits, the draft flag and `fitsLatestVersion` (false: a display to fix) |
 | `GET /fields/{key}/displays/{display}?revision=&draft=` | `dynamicfields.read` | `GetDisplayQuery`: the draft, a revision, or the newest revision |
 | `GET /fields/{key}/displays/{display}/compare?from=&to=` | `dynamicfields.read` | `CompareDisplayRevisionsQuery`: what changed between two revisions (or the draft): title, fits, device views, nodes by id; read-only |
@@ -436,6 +438,29 @@ Starter posts installed before posts held one body have the eight blocks at thei
 tenant added that are not body contents; its values, style and URL stay. The versions before stay published, so posts
 made with them still validate until the migration moves them. A kind with unpublished draft changes is skipped (publish
 or undo them, then run it again); running it again changes nothing. Nothing runs at startup.
+
+**Starter updates.** When the starter library adds to a field (DF preview.10 added `block.embed`, `block.factbox` and
+`block.correction` to `block.section` and `block.body`), tenants that installed it before do not get the addition by
+installing again. `POST /catalog/starter-fields/updates/apply` (or "Starter updates" on the Fields page, which shows a
+badge with how many versions wait) brings them up to date with a three-way merge on keys: base is the tenant's version
+1 (as installed), theirs the starter now, ours the tenant's newest version.
+- Only additions are applied: allowed children, values, style values and the value groups they need. What the tenant
+  changed (labels, help, limits, order, its own values and children) stays, and the starter's in-place changes are not
+  copied.
+- An addition is left out and reported (`conflicts`, by `code`) when the tenant took it out in a later version
+  (`removed-by-you`), has the key with another kind (`key-taken`), fills the same schema.org property with another value
+  (`schema-property-taken`), when it is required (`required`: content made before would not pass) or when its child
+  field exists unpublished (`child-unpublished`).
+- Starter fields an added child needs are installed first. A field with unpublished draft changes is skipped
+  (`skipCode: draft-changes`). A field whose version 1 has another schema.org type than the starter is the tenant's own
+  and is left alone.
+- Then every published field (starter or the tenant's own) whose newest version pins an older version of a field a
+  starter update published is published again, unchanged, children first: a post kind pinned to `block.body` v2 gets a
+  version pinning v3, so writers get the new blocks.
+- Each version records who applied it and when (`publishedBy`, `publishedAt`) and what it added
+  (`field.starterUpgrade`: `children`, `properties`, `style`, `groups`, or `repinned`). Running it again changes nothing.
+- It never runs on its own (not at startup, not on a module upgrade): publishing changes what writers see and is
+  recorded under a person, so an admin applies it, per field or all at once, or automation calls the endpoint.
 
 Starter posts installed before this version have no `staffAuthors`: installing again skips fields the tenant has, so
 add the value in the builder (key `staffAuthors`, kind Person, Multiple) and publish, or delete and reinstall an

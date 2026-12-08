@@ -1318,6 +1318,58 @@
         }
       }
     },
+    "/api/dynamicfields/catalog/starter-fields/updates": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "The starter updates waiting for the tenant's installed starter fields: only additions, never over the tenant's changes; available = versions applying publishes.",
+        "operationId": "DynamicFields_ListStarterUpdates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterUpdatesReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/starter-fields/updates/apply": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Apply starter updates (none given: all) as new field versions, additions only; conflicts with the tenant's changes are skipped and reported. Idempotent.",
+        "operationId": "DynamicFields_ApplyStarterUpdates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarterUpdatesApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterUpdatesReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/embeds/settings": {
       "get": {
         "tags": [
@@ -3252,6 +3304,16 @@
                 "$ref": "#/components/schemas/FieldMigrationSpec"
               }
             ]
+          },
+          "starterUpgrade": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StarterUpgradeNote"
+              }
+            ]
           }
         }
       },
@@ -4853,6 +4915,29 @@
           }
         }
       },
+      "StarterConflict": {
+        "required": [
+          "part",
+          "key",
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "StarterFieldDto": {
         "required": [
           "key",
@@ -4936,6 +5021,224 @@
             }
           },
           "drafts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StarterRepinDto": {
+        "required": [
+          "key",
+          "fromVersion",
+          "toVersion",
+          "children"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StarterUpdateDto": {
+        "required": [
+          "key",
+          "title",
+          "fromVersion",
+          "toVersion",
+          "addChildren",
+          "addProperties",
+          "addStyle",
+          "addGroups",
+          "conflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "addChildren": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addStyle": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addGroups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterConflict"
+            }
+          },
+          "skipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StarterUpdatesApply": {
+        "required": [
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "StarterUpdatesReport": {
+        "required": [
+          "dryRun",
+          "available",
+          "installed",
+          "updates",
+          "repins"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterUpdateDto"
+            }
+          },
+          "repins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterRepinDto"
+            }
+          }
+        }
+      },
+      "StarterUpgradeNote": {
+        "required": [
+          "children",
+          "properties",
+          "style",
+          "groups",
+          "repinned"
+        ],
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "style": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repinned": {
             "type": "array",
             "items": {
               "type": "string"

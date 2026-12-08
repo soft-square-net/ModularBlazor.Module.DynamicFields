@@ -5,6 +5,9 @@
   The tenant's fields (GET /api/dynamicfields/fields), with search and a "posts only" filter. A row opens the field in
   the builder (/dynamicfields/build?key={key}); "New field" opens an empty one. The starter library
   (GET /catalog/starter-fields) installs ready-made blocks and posts (POST /catalog/starter-fields/install).
+  Starter updates (GET /catalog/starter-fields/updates, a dry run) show what the library added since the tenant
+  installed its starters; an admin previews and applies them per field or all at once
+  (POST /catalog/starter-fields/updates/apply). They are never applied on their own: the button shows how many wait.
 *@
 
 <PageHeader Title="@L["Fields"]" />
@@ -29,6 +32,14 @@
       <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
       <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ToggleStartersAsync"
               aria-expanded="@(_starters is not null)" disabled="@Busy">@L["Starter library"]</button>
+      @if (_updates is { Available: > 0 } || _showUpdates)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ToggleUpdates"
+                aria-expanded="@_showUpdates" disabled="@Busy">
+          @L["Starter updates"]
+          @if (_updates is { Available: > 0 } waiting) { <span class="mn-chip df-warn" data-df-updates-badge>@waiting.Available</span> }
+        </button>
+      }
       <a href="dynamicfields/build" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium">@L["New field"]</a>
     </form>
   </header>
@@ -59,6 +70,7 @@
             <span class="mn-chip">@s.SchemaType</span>
             @if (s.CanBeRoot) { <span class="mn-chip">@L["post"]</span> }
             @if (s.Installed) { <span class="mn-chip df-ok">@L["installed"]</span> }
+            @if (UpdateOf(s.Key) is { ToVersion: not null }) { <span class="mn-chip df-warn">@L["update available"]</span> }
             <span class="mn-muted df-starter-text">
               @if (s.Description is { } description) { @L[description] }
               @if (s.Children.Count > 0) { @(s.Description is null ? "" : " ")@L["Contains: {0}.", string.Join(", ", s.Children)] }
@@ -72,6 +84,64 @@
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => InstallAsync(null)"
                 disabled="@(Busy || _starters.All(s => s.Installed))">@L["Install all missing"]</button>
         <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _starters = null">@L["Close"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_showUpdates && _updates is { } report)
+  {
+    <section class="mud-paper mud-elevation-2 mn-card" aria-labelledby="df-starter-updates" data-df-starter-updates>
+      <h2 id="df-starter-updates" class="mud-typography mud-typography-h6">@L["Starter updates"]</h2>
+      <p class="mud-typography mud-typography-body2 mn-muted">
+        @L["The starter library has more for fields you installed. Applying publishes a new version with only what the library added (allowed blocks, values, style values); your own changes are kept, and an addition that conflicts with them is left out. Fields that contain an updated field are published again so writers get it. Each version records who applied it and when."]
+      </p>
+      @if (report.Available == 0 && report.Updates.Count == 0 && report.Repins.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2">@L["Your starter fields are up to date."]</p>
+      }
+      @if (report.Installed.Count > 0)
+      {
+        <p class="mud-typography mud-typography-body2">@L["Installed first: {0}.", string.Join(", ", report.Installed)]</p>
+      }
+      <ul class="df-starters">
+        @foreach (var update in report.Updates)
+        {
+          var u = update;
+          <li data-df-starter-update="@u.Key">
+            <strong>@L[u.Title]</strong>
+            <code>@u.Key</code>
+            @if (u.ToVersion is { } to) { <span class="mn-chip">@L["version {0} → {1}", u.FromVersion, to]</span> }
+            @if (u.ToVersion is not null)
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ApplyUpdatesAsync([u.Key])"
+                      disabled="@Busy">@L["Apply"]</button>
+            }
+            <span class="mn-muted df-starter-text">
+              @if (u.AddChildren.Count > 0) { <span>@L["Allows: {0}.", string.Join(", ", u.AddChildren)]</span> }
+              @if (u.AddProperties.Count > 0) { <span> @L["Adds values: {0}.", string.Join(", ", u.AddProperties)]</span> }
+              @if (u.AddStyle.Count > 0) { <span> @L["Adds style values: {0}.", string.Join(", ", u.AddStyle)]</span> }
+              @if (u.SkipCode is { } skip) { <span class="df-warn"> @SkipText(skip, u.SkipReason)</span> }
+              @foreach (var c in u.Conflicts) { <span class="df-warn" data-df-conflict="@c.Code"> @ConflictText(c)</span> }
+            </span>
+          </li>
+        }
+        @foreach (var repin in report.Repins)
+        {
+          var r = repin;
+          <li data-df-starter-repin="@r.Key">
+            <code>@r.Key</code>
+            @if (r.ToVersion is { } to) { <span class="mn-chip">@L["version {0} → {1}", r.FromVersion, to]</span> }
+            <span class="mn-muted df-starter-text">
+              @L["Published again to reach the newer {0}.", string.Join(", ", r.Children)]
+              @if (r.SkipCode is { } skip) { <span class="df-warn"> @SkipText(skip, r.SkipReason)</span> }
+            </span>
+          </li>
+        }
+      </ul>
+      <div class="mn-row-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => ApplyUpdatesAsync(null)"
+                disabled="@(Busy || report.Available == 0)">@L["Apply all ({0})", report.Available]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _showUpdates = false">@L["Close"]</button>
       </div>
     </section>
   }
@@ -107,6 +177,8 @@
   private bool _postsOnly;
   private IReadOnlyList<StarterFieldDto>? _starters;
   private readonly HashSet<string> _picked = [];
+  private StarterUpdatesReport? _updates;
+  private bool _showUpdates;
 
   private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
 
@@ -115,7 +187,68 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    if (firstRender) await LoadAsync();
+    if (firstRender)
+    {
+      await LoadAsync();
+      await LoadUpdatesAsync();
+    }
+  }
+
+  /// <summary>The waiting starter updates (a dry run), for the badge; quiet when they cannot be read.</summary>
+  private async Task LoadUpdatesAsync()
+  {
+    try
+    {
+      _updates = await Api.ListStarterUpdatesAsync();
+    }
+    catch (Exception)
+    {
+      _updates = null; // an older server, or no permission: no badge
+    }
+    StateHasChanged();
+  }
+
+  private StarterUpdateDto? UpdateOf(string key) => _updates?.Updates.FirstOrDefault(u => u.Key == key);
+
+  private void ToggleUpdates() => _showUpdates = !_showUpdates;
+
+  private string ConflictText(StarterConflict c) => c.Code switch
+  {
+    "removed-by-you" => L["{0}: you took it out after installing, so it stays out.", c.Key],
+    "key-taken" => L["{0}: you have a value with this key of another kind; yours stays.", c.Key],
+    "schema-property-taken" => L["{0}: another of your values fills the same schema.org property.", c.Key],
+    "required" => L["{0}: required in the starter; add it by hand, as content made before has none.", c.Key],
+    "child-unpublished" => L["{0}: not published; publish it, then apply again.", c.Key],
+    _ => c.Message,
+  };
+
+  private string SkipText(string code, string? reason) => code switch
+  {
+    "draft-changes" => L["Skipped: it has draft changes not published yet. Publish or undo them, then apply again."],
+    "changed-meanwhile" => L["Skipped: it changed while the update ran. Apply again."],
+    "child-unpublished" => L["Skipped: a field it may contain is not published."],
+    "url-prefix-taken" => L["Skipped: its URL prefix belongs to another published post field."],
+    _ => L["Skipped: {0}", reason ?? code],
+  };
+
+  /// <summary>Applies the starter updates of <paramref name="keys"/> (null: all), then shows what happened.</summary>
+  private async Task ApplyUpdatesAsync(IReadOnlyList<string>? keys)
+  {
+    await RunAsync(async () =>
+    {
+      var report = await Api.ApplyStarterUpdatesAsync(new StarterUpdatesApply { Keys = keys, DryRun = false });
+      var updated = report.Updates.Count(u => u.ToVersion is not null);
+      var repinned = report.Repins.Count(r => r.ToVersion is not null);
+      var skipped = report.Updates.Count(u => u.SkipCode is not null) + report.Repins.Count(r => r.SkipCode is not null);
+      var parts = new List<string>();
+      if (report.Installed.Count > 0) parts.Add(L["Installed {0}: {1}.", report.Installed.Count, string.Join(", ", report.Installed)]);
+      if (updated > 0) parts.Add(L["Updated {0} fields.", updated]);
+      if (repinned > 0) parts.Add(L["Published {0} fields again.", repinned]);
+      if (skipped > 0) parts.Add(L["Skipped {0}; see the list.", skipped]);
+      await MudTail.ToastAsync(parts.Count == 0 ? L["Nothing to update."] : string.Join(" ", parts), skipped > 0 ? "warning" : "success");
+      _updates = await Api.ListStarterUpdatesAsync();
+      if (_starters is not null) _starters = await Api.ListStarterFieldsAsync();
+    }, then: LoadAsync);
   }
 
   private async Task LoadAsync()
