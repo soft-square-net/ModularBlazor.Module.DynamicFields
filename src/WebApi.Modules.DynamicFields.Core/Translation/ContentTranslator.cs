@@ -149,7 +149,7 @@ public static partial class ContentTranslator
         ArgumentNullException.ThrowIfNull(translation);
         var issues = new List<ContentIssue>();
         if (!IsLanguage(translation.Language))
-            issues.Add(new("/language", "The language is a BCP 47 tag such as ar, en or en-GB."));
+            issues.Add(IssueCodes.TranslationLanguage.At("/language"));
 
         var fields = new Dictionary<string, FieldSnapshot?>(StringComparer.Ordinal);
         foreach (var (_, id, _, field) in Walk(root, resolve, includeUnresolved: true))
@@ -158,17 +158,17 @@ public static partial class ContentTranslator
         foreach (var (id, values) in translation.Nodes ?? new Dictionary<string, IReadOnlyDictionary<string, TranslatedValue>>())
         {
             var at = $"/nodes/{Escape(id)}";
-            if (!fields.TryGetValue(id, out var field)) { issues.Add(new(at, $"The content has no node '{id}'.")); continue; }
+            if (!fields.TryGetValue(id, out var field)) { issues.Add(IssueCodes.TranslationNoNode.At(at, ("id", id))); continue; }
             if (field is null || values is null) continue;
             var properties = field.Properties.ToDictionary(p => p.Key, StringComparer.Ordinal);
             foreach (var (key, translated) in values)
             {
                 var keyAt = $"{at}/{Escape(key)}";
-                if (!properties.TryGetValue(key, out var p)) { issues.Add(new(keyAt, $"'{field.Key}' has no value '{key}'.")); continue; }
-                if (!IsTranslatable(p)) { issues.Add(new(keyAt, $"{p.Label} is not translated.")); continue; }
-                if (translated is null) { issues.Add(new(keyAt, $"The translation of {p.Label} is missing: leave the key out instead.")); continue; }
+                if (!properties.TryGetValue(key, out var p)) { issues.Add(IssueCodes.UnknownValue.At(keyAt, ("field", field.Key), ("name", key))); continue; }
+                if (!IsTranslatable(p)) { issues.Add(IssueCodes.NotTranslated.At(keyAt, ("label", p.Label))); continue; }
+                if (translated is null) { issues.Add(IssueCodes.TranslationMissing.At(keyAt, ("label", p.Label))); continue; }
                 if (string.IsNullOrWhiteSpace(translated.SourceHash) || translated.SourceHash.Length > MaxHashLength)
-                    issues.Add(new($"{keyAt}/sourceHash", $"The translation of {p.Label} needs the hash of its source value."));
+                    issues.Add(IssueCodes.TranslationHash.At($"{keyAt}/sourceHash", ("label", p.Label)));
                 Value(p, translated.Value, $"{keyAt}/value", issues);
             }
         }
@@ -270,7 +270,7 @@ public static partial class ContentTranslator
     {
         if (p.Multiple)
         {
-            if (value.ValueKind != JsonValueKind.Array) { issues.Add(new(at, $"{p.Label} is a list of texts.")); return; }
+            if (value.ValueKind != JsonValueKind.Array) { issues.Add(IssueCodes.TranslationNotList.At(at, ("label", p.Label))); return; }
             var i = 0;
             foreach (var item in value.EnumerateArray()) Text(p, item, $"{at}/{i++}", issues);
             return;
@@ -280,11 +280,11 @@ public static partial class ContentTranslator
 
     private static void Text(FieldProperty p, JsonElement value, string at, List<ContentIssue> issues)
     {
-        if (value.ValueKind != JsonValueKind.String) { issues.Add(new(at, $"{p.Label} is text.")); return; }
+        if (value.ValueKind != JsonValueKind.String) { issues.Add(IssueCodes.NotText.At(at, ("label", p.Label))); return; }
         var text = value.GetString()!;
-        if (text.Trim().Length == 0) issues.Add(new(at, $"The translation of {p.Label} is empty: leave it out instead."));
-        else if (text.Length < p.MinLength) issues.Add(new(at, $"{p.Label} has at least {p.MinLength} characters."));
-        if (text.Length > p.MaxLength) issues.Add(new(at, $"{p.Label} has at most {p.MaxLength} characters."));
+        if (text.Trim().Length == 0) issues.Add(IssueCodes.TranslationEmpty.At(at, ("label", p.Label)));
+        else if (text.Length < p.MinLength) issues.Add(IssueCodes.MinLength.At(at, ("label", p.Label), ("min", p.MinLength)));
+        if (text.Length > p.MaxLength) issues.Add(IssueCodes.MaxLength.At(at, ("label", p.Label), ("max", p.MaxLength)));
     }
 
     private static string Escape(string key) => key.Replace("~", "~0").Replace("/", "~1");

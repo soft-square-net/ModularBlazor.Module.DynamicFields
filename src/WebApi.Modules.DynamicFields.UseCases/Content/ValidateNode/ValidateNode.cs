@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.DynamicFields.Core;
 using System.Text.Json;
 using soft.square.net.WebApi.Contracts.Lookups;
 using soft.square.net.WebApi.Contracts.Security;
@@ -23,7 +24,7 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
     {
         var field = await fields.FirstOrDefaultAsync(new FieldDetailSpec(query.Field ?? ""), ct);
         if (field?.GetVersion(query.FieldVersion) is not { } version)
-            return Result<ContentReport>.NotFound($"Field '{query.Field}' version {query.FieldVersion} is not published.");
+            return Result<ContentReport>.NotFound(Texts.T("Field '{0}' version {1} is not published.", query.Field, query.FieldVersion));
 
         var issues = validator.ValidateValues(version.Snapshot, query.Content, query.Style, tenant.TenantId).ToList();
         var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, query.Content, query.Style);

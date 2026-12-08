@@ -64,19 +64,19 @@ public static class LookupReferences
         {
             var b = r.Property.Lookup!;
             var label = r.Property.Label;
-            if (failed.TryGetValue(b.Key, out var why)) { issues.Add(new(r.At, $"{label}: the list could not be checked. {why}")); continue; }
+            if (failed.TryGetValue(b.Key, out var why)) { issues.Add(IssueCodes.LookupUnavailable.At(r.At, ("label", label), ("reason", why))); continue; }
 
             var filtersId = b.PresetFilters is null ? "" : JsonSerializer.Serialize(b.PresetFilters.Select(f => new LookupFilter(f.Field, f.Op, f.Value, f.Values)).ToList());
             if (!found[(b.Key, filtersId)].TryGetValue(r.Key, out var item))
             {
-                issues.Add(new($"{r.At}/key", $"{label}: '{r.Key}' is not in the list{(b.PresetFilters is null ? "" : " for this field")}."));
+                issues.Add((b.PresetFilters is null ? IssueCodes.LookupNotInList : IssueCodes.LookupNotInFieldList).At($"{r.At}/key", ("label", label), ("key", r.Key)));
                 continue;
             }
 
             if (b.ParentProperty is not null)
             {
-                if (r.ParentKey is null) issues.Add(new(r.At, $"{label}: choose the value of '{b.ParentProperty}' first."));
-                else if (item.ParentKey != r.ParentKey) issues.Add(new($"{r.At}/key", $"{label}: '{item.Text}' does not belong to the value chosen above it."));
+                if (r.ParentKey is null) issues.Add(IssueCodes.LookupParentFirst.At(r.At, ("label", label), ("parent", b.ParentProperty)));
+                else if (item.ParentKey != r.ParentKey) issues.Add(IssueCodes.LookupWrongParent.At($"{r.At}/key", ("label", label), ("text", item.Text)));
             }
 
             if (b.Recursive)
@@ -87,27 +87,25 @@ public static class LookupReferences
                 for (var i = 0; i < r.Path.Count; i++)
                 {
                     if (all.TryGetValue(r.Path[i], out var step)) chain.Add(step);
-                    else { issues.Add(new($"{r.At}/path/{i}/key", $"{label}: '{r.Path[i]}' is not in the list.")); missing = true; }
+                    else { issues.Add(IssueCodes.LookupNotInList.At($"{r.At}/path/{i}/key", ("label", label), ("key", r.Path[i]))); missing = true; }
                 }
                 if (missing) continue;
                 chain.Add(item);
 
-                if (chain.Count > b.MaxDepth) issues.Add(new($"{r.At}/path", $"{label} goes at most {b.MaxDepth} levels deep."));
+                if (chain.Count > b.MaxDepth) issues.Add(IssueCodes.LookupTooDeep.At($"{r.At}/path", ("label", label), ("max", b.MaxDepth)));
                 var expected = b.RootKey;
                 for (var i = 0; i < chain.Count; i++)
                 {
                     if (!SameParent(chain[i].ParentKey, expected))
                     {
-                        issues.Add(new(i == chain.Count - 1 ? $"{r.At}/key" : $"{r.At}/path/{i}",
-                            i == 0 && b.RootKey is not null
-                                ? $"{label}: '{chain[i].Text}' is not under the field's starting item."
-                                : $"{label}: '{chain[i].Text}' is not under the item above it."));
+                        issues.Add((i == 0 && b.RootKey is not null ? IssueCodes.LookupNotUnderRoot : IssueCodes.LookupNotUnderParent)
+                            .At(i == chain.Count - 1 ? $"{r.At}/key" : $"{r.At}/path/{i}", ("label", label), ("text", chain[i].Text)));
                         break;
                     }
                     expected = chain[i].Key;
                 }
                 if (b.LeafOnly && item.HasChildren == true)
-                    issues.Add(new($"{r.At}/key", $"{label}: choose a more specific item than '{item.Text}'."));
+                    issues.Add(IssueCodes.LookupNotLeaf.At($"{r.At}/key", ("label", label), ("text", item.Text)));
             }
         }
     }
