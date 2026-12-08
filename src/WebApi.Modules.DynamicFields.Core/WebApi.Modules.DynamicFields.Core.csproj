@@ -26,4 +26,13 @@
     <Compile Include="..\Shared\SeoDefaults.cs" Link="FieldAggregate\SeoDefaults.cs" />
   </ItemGroup>
 
+  <!-- The API's wire types (validate, JSON-LD, displays), shared with other modules as a package. -->
+  <ItemGroup>
+    <ProjectReference Include="..\DynamicFields.Contracts\DynamicFields.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="soft.square.net.DynamicFields.Contracts" />
+  </ItemGroup>
+
 </Project>

@@ -23,6 +23,7 @@ public class ModuleUnloadTests
         private static readonly string[] Private =
         [
             "soft.square.net.WebApi.Modules.DynamicFields.Core", "soft.square.net.WebApi.Modules.DynamicFields.UseCases",
+            "soft.square.net.DynamicFields.Contracts",
             "JsonSchema.Net", "JsonPointer.Net", "Json.More", "Ardalis.Result", "Mediator"
         ];
 
@@ -85,7 +86,10 @@ public class ModuleUnloadTests
             [snapshots["post.news"], Json("""{ "headline": "" }"""), Json("{}"), "tenant-a"])!;
         values.Count.ShouldBe(1);
 
-        var nodeType = core.GetType("soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation.ContentNode")!;
+        // ContentNode is a wire type of DynamicFields.Contracts, loaded in the module's context too.
+        var contracts = context.LoadFromAssemblyName(typeof(ContentNode).Assembly.GetName());
+        contracts.ShouldNotBeSameAs(typeof(ContentNode).Assembly);
+        var nodeType = contracts.GetType(typeof(ContentNode).FullName!)!;
         var root = JsonSerializer.Deserialize(JsonSerializer.Serialize(Post(), FieldJson.Options), nodeType, options)!;
         var resolveType = typeof(Func<,,>).MakeGenericType(typeof(string), typeof(int), snapshotType);
         var resolve = Delegate.CreateDelegate(resolveType, new Resolver(snapshots), typeof(Resolver).GetMethod(nameof(Resolver.Find))!

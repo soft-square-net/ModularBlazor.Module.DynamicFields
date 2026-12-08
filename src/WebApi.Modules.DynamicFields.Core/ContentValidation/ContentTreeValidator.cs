@@ -5,21 +5,6 @@ using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 
 /// <summary>
-/// One node of a post's content tree, as the consumer (Contents) stores it: the field version it is made with, its
-/// values, its style and its child nodes. The root is the post itself and has no parent.
-/// </summary>
-public sealed record ContentNode(
-    string Field,
-    int FieldVersion,
-    JsonElement Content,
-    JsonElement Style,
-    IReadOnlyList<ContentNode>? Children = null,
-    string? NodeId = null);
-
-/// <summary>One problem, at a JSON Pointer into the submitted tree (<c>/children/1/content/caption</c>).</summary>
-public sealed record ContentIssue(string Path, string Message);
-
-/// <summary>
 /// Checks a content tree against published field versions: the root can be a post, each child is allowed by its
 /// parent (pinned version, counts), each node's content has exactly the field's values with the right kinds and limits,
 /// and its style uses only the field's tokens. Reports every problem it finds, not just the first.

@@ -36,4 +36,8 @@
     <ProjectReference Include="..\WebApi.Modules.DynamicFields.Infrastructure\WebApi.Modules.DynamicFields.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="soft.square.net.DynamicFields.Contracts" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DynamicFields.Contracts: the wire types of DynamicFields' HTTP API that other modules send and read, so they don't keep
+    private copies that drift:
+    - Content/: POST /content/validate and /content/validate-node (ContentTree, NodeValues, ContentNode → ContentReport,
+      ContentIssue), POST /content/jsonld's answer (JsonLdReport) and the files it is given (JsonLdAsset);
+    - Displays/: a display's model (DisplayTrees, DisplayNode, DisplayCondition, Device), its draft, and the answers of
+      /fields/{key}/displays… (DisplaySummaryDto, DisplayDetailDto, DisplayCheckDto, DisplayRevisionInfo, DisplayIssue).
+
+    The module's own server uses these types for its endpoints, so the package and the API cannot differ; a test compares
+    them with the committed OpenAPI document (src/openapi/dynamicfields.json). Base class library only: servers and
+    Blazor clients can both reference it.
+
+    Packed as soft.square.net.DynamicFields.Contracts, for the modules of other repositories (contracts-package.yml).
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>$(SoftSquarePrefix).DynamicFields.Contracts</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackageId>$(AssemblyName)</PackageId>
+    <!-- CI sets the version: from the tag (v1.2.3 → 1.2.3), otherwise 1.0.0-ci.<run>. -->
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <Description>The wire types of the DynamicFields API: content validation, JSON-LD and displays.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+</Project>

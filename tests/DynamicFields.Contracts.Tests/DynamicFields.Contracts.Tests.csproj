@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of DynamicFields.Contracts: every wire type serializes as the module's committed OpenAPI document
+    (src/openapi/dynamicfields.json) describes it, so the package and the API cannot drift. The OpenAPI workflow keeps
+    that document equal to what the server serves.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DynamicFields.Contracts\DynamicFields.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\src\openapi\dynamicfields.json" Link="openapi\dynamicfields.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
