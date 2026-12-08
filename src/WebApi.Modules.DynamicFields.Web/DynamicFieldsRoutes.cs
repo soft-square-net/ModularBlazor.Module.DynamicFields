@@ -3,6 +3,7 @@ using Catalog = soft.square.net.WebApi.Modules.DynamicFields.Web.Catalog;
 using Content = soft.square.net.WebApi.Modules.DynamicFields.Web.Content;
 using Displays = soft.square.net.WebApi.Modules.DynamicFields.Web.Displays;
 using Embeds = soft.square.net.WebApi.Modules.DynamicFields.Web.Embeds;
+using Engine = soft.square.net.WebApi.Modules.DynamicFields.Web.Engine;
 using Fields = soft.square.net.WebApi.Modules.DynamicFields.Web.Fields;
 using Schemas = soft.square.net.WebApi.Modules.DynamicFields.Web.Schemas;
 
@@ -70,6 +71,12 @@ public sealed class DynamicFieldsRoutes : ICarterModule
 
         Embeds.GetEmbedSettings.Map(embeds);
         Embeds.PreviewEmbed.Map(embeds);
+
+        // The validation engine, for the Host Modules hint (platform operators).
+        var engine = app.MapGroup("/engine").WithTags("Engine");
+
+        Engine.GetEngineStatus.Map(engine);
+        Engine.GetEngineBadge.Map(engine);
 
         // The dialect and its meta-schemas: public files, no problems filter (nothing to translate).
         var schemas = app.MapGroup("/schemas").WithTags("Schemas");

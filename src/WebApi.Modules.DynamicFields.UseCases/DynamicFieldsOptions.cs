@@ -13,6 +13,13 @@ public sealed class DynamicFieldsOptions
     public ValidationEngine ValidationEngine { get; set; } = ValidationEngine.Schema;
 
     /// <summary>
+    /// Where the host counts the compare engine's differences (<see cref="Content.Engine.EngineDifferenceJournal"/>), relative
+    /// to the host's content root like its module catalog: one file for all tenants, kept across restarts. Empty: counted
+    /// in memory only.
+    /// </summary>
+    public string EngineJournalPath { get; set; } = "App_Data/dynamicfields/engine-differences.json";
+
+    /// <summary>
     /// How many compiled field versions the schema engine keeps across requests (per module load, all tenants together;
     /// least recently used leave first). 0 keeps none.
     /// </summary>

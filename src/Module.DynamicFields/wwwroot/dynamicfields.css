@@ -506,3 +506,16 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-embed-providers { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .df-embed-providers > legend { inline-size: 100%; margin-block-end: 4px; }
 .df-embed-providers > p { inline-size: 100%; }
+/* The Host Modules page's validation engine hint (Admin/EngineHint.razor): logical properties, so it reads in RTL too. */
+.df-engine-hint { padding: 12px; }
+.df-engine-hint .df-muted { color: var(--mud-palette-text-secondary); }
+.df-alert { display: grid; gap: 8px; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--mud-palette-lines-default); border-inline-start-width: 4px; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.df-alert p { margin: 0; }
+.df-alert--warning { border-inline-start-color: var(--mud-palette-warning); }
+.df-alert--info { border-inline-start-color: var(--mud-palette-primary); }
+.df-alert__title { margin: 0; font-weight: 600; color: var(--mud-palette-warning-darken, #b26a00); }
+.df-alert__facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: .875rem; }
+.df-alert__facts dt { color: var(--mud-palette-text-secondary); }
+.df-alert__facts dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.df-alert__actions { display: flex; gap: 8px; }
+.df-confirm--neutral { color: var(--mud-palette-text-primary); }

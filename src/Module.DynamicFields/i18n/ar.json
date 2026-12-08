@@ -827,5 +827,22 @@
   "This site does not allow embeds from {0}.": "لا يسمح هذا الموقع بالتضمين من {0}.",
   "Readers see a placeholder until they choose to load it.": "يرى القرّاء عنصراً نائباً حتى يختاروا تحميله.",
   "Paste the address of a tweet, a YouTube video, an Instagram post or a Facebook video.": "الصق عنوان تغريدة أو فيديو يوتيوب أو منشور إنستغرام أو فيديو فيسبوك.",
-  "{0} is the https address of a post or a video.": "«{0}» عنوان https لمنشور أو فيديو."
+  "{0} is the https address of a post or a video.": "«{0}» عنوان https لمنشور أو فيديو.",
+  "Validation engine": "محرك التحقق",
+  "DynamicFields runs the compare engine": "تعمل DynamicFields بمحرك المقارنة (compare)",
+  "Content is answered by the legacy rules while the schema engine runs beside them and every difference is logged. The schema engine is the default; this host stays on compare until you switch it.": "تُجيب القواعد القديمة عن المحتوى بينما يعمل محرك المخطط بجانبها ويُسجَّل كل اختلاف. محرك المخطط هو الافتراضي؛ ويبقى هذا المضيف على المقارنة حتى تبدّله.",
+  "Differences in the last {0} days": "الاختلافات في آخر {0} يوماً",
+  "Last difference": "آخر اختلاف",
+  "none": "لا يوجد",
+  "Counted since": "يُحسب منذ",
+  "The legacy and compare engines will be removed once no host has logged a difference for {0} days.": "سيُزال محركا legacy وcompare متى لم يسجّل أي مضيف اختلافاً مدة {0} يوماً.",
+  "Switch to the schema engine?": "التبديل إلى محرك المخطط؟",
+  "Switch DynamicFields to the schema engine? The module reloads with DynamicFields:ValidationEngine=schema; the legacy rules no longer answer.": "تبديل DynamicFields إلى محرك المخطط؟ تُعاد تحميل الوحدة بالإعداد DynamicFields:ValidationEngine=schema، ولن تُجيب القواعد القديمة بعد ذلك.",
+  "Switch to the schema engine…": "التبديل إلى محرك المخطط…",
+  "DynamicFields checks content with the legacy rules (the way back). Set DynamicFields:ValidationEngine=schema in its settings to use the schema engine.": "تتحقق DynamicFields من المحتوى بالقواعد القديمة (طريق العودة). اضبط DynamicFields:ValidationEngine=schema في إعداداتها لاستخدام محرك المخطط.",
+  "DynamicFields checks content with the schema engine.": "تتحقق DynamicFields من المحتوى بمحرك المخطط.",
+  "The host did not save the settings ({0}): {1}": "لم يحفظ المضيف الإعدادات ({0}): {1}",
+  "DynamicFields now uses the schema engine.": "تستخدم DynamicFields الآن محرك المخطط.",
+  "The setting is saved, but the module still runs compare: the host's configuration (Modules:Settings:dynamicfields) may set it.": "حُفظ الإعداد، لكن الوحدة ما زالت تعمل بالمقارنة: قد تضبطه إعدادات المضيف (Modules:Settings:dynamicfields).",
+  "DynamicFields runs the compare engine: switch to schema": "تعمل DynamicFields بمحرك المقارنة: بدّل إلى المخطط"
 }

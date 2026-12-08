@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Packs;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure;
@@ -24,6 +26,17 @@ public static class ServiceConfigs
         // Services shared by several use cases go here (AddScoped<...>()); handlers themselves need no registration.
         // The content check: one per module load (it holds the schema engine's dialect).
         services.AddSingleton<IContentValidator, ContentValidator>();
+        // Compare's differences, counted host-wide for the Host Modules hint (a file under the host's content root).
+        services.AddSingleton(sp =>
+        {
+            var path = sp.GetRequiredService<IOptions<DynamicFieldsOptions>>().Value.EngineJournalPath;
+            var root = sp.GetService<IHostEnvironment>()?.ContentRootPath ?? Directory.GetCurrentDirectory();
+            return new EngineDifferenceJournal(string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path, root),
+                sp.GetService<TimeProvider>() ?? TimeProvider.System,
+                sp.GetRequiredService<ILoggerFactory>().CreateLogger("soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content"));
+        });
+        // The startup line about the engine (a warning while on compare), once per module load.
+        services.AddHostedService<EngineStartupNotice>();
         // Displays: the resolve cache (one per module load, all tenants, keyed by tenant) and the outbox events.
         services.AddSingleton(sp =>
         {

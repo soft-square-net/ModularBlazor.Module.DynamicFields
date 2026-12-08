@@ -1232,6 +1232,48 @@
         }
       }
     },
+    "/api/dynamicfields/engine": {
+      "get": {
+        "tags": [
+          "Engine"
+        ],
+        "summary": "The validation engine this host runs (DynamicFields:ValidationEngine) and how many differences the compare engine logged in the last 30 days, with the last one.",
+        "operationId": "DynamicFields_GetEngineStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/engine/badge": {
+      "get": {
+        "tags": [
+          "Engine"
+        ],
+        "summary": "The badge of the Host Modules validation engine panel: 'compare' (a warning) while the host is on compare, otherwise count 0 (no badge).",
+        "operationId": "DynamicFields_GetEngineBadge",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineBadgeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/schemas/2026-12/{name}": {
       "get": {
         "tags": [
@@ -2429,6 +2471,73 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "EngineBadgeDto": {
+        "required": [
+          "count",
+          "text",
+          "tone",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EngineStatusDto": {
+        "required": [
+          "engine",
+          "differences",
+          "days",
+          "lastDifference",
+          "countingSince"
+        ],
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "differences": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastDifference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "countingSince": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -4697,6 +4806,9 @@
     },
     {
       "name": "Embeds"
+    },
+    {
+      "name": "Engine"
     },
     {
       "name": "Schemas"
