@@ -371,10 +371,12 @@
     {
       var s = style.Property;
       var id = $"df-{_uid}-style-{s.Key}";
+      // A preset's label ("Spacing") and default ("md") are stored in English: show them in the UI's language.
+      string label = L[s.Label];
       <div class="mud-input-control df-value @(IssueFor($"/style/{s.Key}") is not null ? "mud-input-error" : "")" @key="style" id="@($"{id}-row")">
-        <label class="mud-input-label" for="@id">@s.Label</label>
-        <StyleChoice Id="@id" Type="style.Type" Values="s.Values" Label="@s.Label" @bind-Value="style.Base"
-                     EmptyText="@(s.Default is { } d ? L["Default ({0})", d] : L["Default"])" />
+        <label class="mud-input-label" for="@id">@label</label>
+        <StyleChoice Id="@id" Type="style.Type" Values="s.Values" Label="@label" @bind-Value="style.Base"
+                     EmptyText="@(s.Default is { } d ? L["Default ({0})", DefaultName(d)] : L["Default"])" />
         @if (style.Responsive)
         {
           <label class="mn-check"><input type="checkbox" @bind="style.ByBreakpoint" /> @L["Different on wider screens"]</label>
@@ -385,8 +387,8 @@
               {
                 <div class="df-breakpoint">
                   <span aria-hidden="true">@point</span>
-                  <StyleChoice Compact="true" Type="style.Type" Values="s.Values" Label="@($"{s.Label} ({point})")"
-                               AriaLabel="@($"{s.Label} ({point})")" EmptyText="@L["as smaller"]"
+                  <StyleChoice Compact="true" Type="style.Type" Values="s.Values" Label="@($"{label} ({point})")"
+                               AriaLabel="@($"{label} ({point})")" EmptyText="@L["as smaller"]"
                                Value="@style.PerBreakpoint.GetValueOrDefault(point, "")"
                                ValueChanged="v => style.PerBreakpoint[point] = v" />
                 </div>
@@ -606,6 +608,9 @@
   private FormModeView.Layout Layout => FormModeView.For(State.Field, Mode ?? FormModeView.Full, Group);
 
   private bool ShowStyle => Layout.Style;
+
+  /// <summary>A style's default as the select names it: "Medium (md)" for a preset token, else the token.</summary>
+  private string DefaultName(string token) => StyleChoice.ValueName(token) is { } name ? $"{L[name]} ({token})" : token;
 
   /// <summary>Required values this mode leaves out that have nothing in them.</summary>
   private IReadOnlyList<FieldProperty> MissingHidden =>

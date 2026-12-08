@@ -61,7 +61,7 @@
             @if (s.Installed) { <span class="mn-chip df-ok">@L["installed"]</span> }
             <span class="mn-muted df-starter-text">
               @if (s.Description is { } description) { @L[description] }
-              @if (s.Children.Count > 0) { <text> @L["Contains: {0}.", string.Join(", ", s.Children)]</text> }
+              @if (s.Children.Count > 0) { @(s.Description is null ? "" : " ")@L["Contains: {0}.", string.Join(", ", s.Children)] }
             </span>
           </li>
         }
@@ -87,7 +87,8 @@
 </div>
 
 @code {
-  private const int PageSize = 20;
+  // 25, not 20: the table's rows-per-page select offers only 10/25/50/100, and shows empty for any other size.
+  private const int PageSize = 25;
 
   private IReadOnlyList<object> Columns =>
   [

@@ -94,11 +94,39 @@
     }
   }
 
-  /// <summary>What an option shows: a theme color's or font's name with its token, else the token.</summary>
+  /// <summary>What an option shows: a theme color's or font's name, or a token's (none, sm, start, ...), with its token; else the token.</summary>
   private string Name(string value) => (Type, value) switch
   {
     (StyleType.Color, _) or (StyleType.Font, _) when TokenName(value) is { } name => $"{L[name]} ({value})",
+    (StyleType.Token, _) when ValueName(value) is { } name => $"{L[name]} ({value})",
     _ => value
+  };
+
+  /// <summary>The English names of the style presets' token values (i18n keys), e.g. spacing's none/sm/md/lg/xl.</summary>
+  public static string? ValueName(string token) => token switch
+  {
+    "none" => "None",
+    "sm" => "Small",
+    "md" => "Medium",
+    "lg" => "Large",
+    "xl" => "Extra large",
+    "start" => "Start",
+    "center" => "Center",
+    "end" => "End",
+    "content" => "Content width",
+    "wide" => "Wide",
+    "full" => "Full width",
+    "half" => "Half",
+    "third" => "Third",
+    "default" => "Default",
+    "muted" => "Muted",
+    "accent" => "Accent",
+    "inverse" => "Inverse",
+    "normal" => "Normal",
+    "bold" => "Bold",
+    "standard" => "Standard",
+    "auto" => "Auto",
+    _ => null
   };
 
   /// <summary>The English names of the theme colors and fonts (i18n keys).</summary>
