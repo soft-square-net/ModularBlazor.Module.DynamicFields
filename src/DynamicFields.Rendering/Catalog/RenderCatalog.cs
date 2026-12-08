@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using soft.square.net.DynamicFields.Rendering.Model;
@@ -152,6 +153,12 @@ public sealed class RenderCatalogLoader(IRenderCatalogSource source)
 /// token set by the host). Published field versions never change, so they are cached for good; displays for
 /// <paramref name="displayLifetime"/> (default 5 minutes), per tenant. Draft asks always go to the API and their answers
 /// are never cached.
+/// <para>
+/// Only a 404 means "not there": no such field version (<see cref="FieldAsync"/> returns <c>null</c>), or no resolve
+/// endpoint (that batch has no answers). Any other failure (5xx, 408, 429, 401/403, ...) throws an
+/// <see cref="HttpRequestException"/> with the <see cref="HttpRequestException.StatusCode"/>, so a caller can tell
+/// "DynamicFields is unavailable" from "DynamicFields has no such field".
+/// </para>
 /// </summary>
 public sealed class HttpRenderCatalogSource(HttpClient http, Func<string?>? tenant = null, TimeSpan? displayLifetime = null) : IRenderCatalogSource
 {
@@ -164,7 +171,8 @@ public sealed class HttpRenderCatalogSource(HttpClient http, Func<string?>? tena
     {
         if (version > 0 && Fields.TryGetValue((Tenant, key, version), out var hit)) return hit;
         using var response = await http.GetAsync($"api/dynamicfields/fields/{Uri.EscapeDataString(key)}/versions/{version}", ct);
-        if (!response.IsSuccessStatusCode) return null;
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        ThrowUnlessSuccess(response, "field");
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(RenderJson.Options, ct);
         var field = body.TryGetProperty("field", out var f) ? f.Deserialize<RenderField>(RenderJson.Options) : null;
         if (field is not null) Fields[(Tenant, key, field.Version)] = field;
@@ -187,7 +195,8 @@ public sealed class HttpRenderCatalogSource(HttpClient http, Func<string?>? tena
         {
             var batch = missing.Skip(i).Take(200).ToList();
             using var response = await http.PostAsJsonAsync("api/dynamicfields/displays/resolve", new { items = batch }, RenderJson.Options, ct);
-            if (!response.IsSuccessStatusCode) continue;
+            if (response.StatusCode == HttpStatusCode.NotFound) continue;
+            ThrowUnlessSuccess(response, "display");
             var got = await response.Content.ReadFromJsonAsync<List<DisplayResolution>>(RenderJson.Options, ct) ?? [];
             foreach (var answer in got)
             {
@@ -199,6 +208,14 @@ public sealed class HttpRenderCatalogSource(HttpClient http, Func<string?>? tena
             }
         }
         return answers;
+    }
+
+    private static void ThrowUnlessSuccess(HttpResponseMessage response, string what)
+    {
+        if (response.IsSuccessStatusCode) return;
+        throw new HttpRequestException(
+            $"DynamicFields answered {(int)response.StatusCode} ({response.ReasonPhrase}) when asked for a {what}.",
+            null, response.StatusCode);
     }
 
     /// <summary>Forgets the displays of a field (on <c>dynamicfields.display-published.v1</c>, when the host hears it).</summary>

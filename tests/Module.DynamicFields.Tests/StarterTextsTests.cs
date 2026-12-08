@@ -44,4 +44,21 @@ public sealed class StarterTextsTests
 
         missing.ShouldBeEmpty();
     }
+
+    [Fact]
+    public void Every_style_preset_label_and_token_value_has_its_arabic()
+    {
+        // The edit dialog's Style section shows a preset's stored English label (e.g. "Spacing") and token values
+        // (none/sm/md/lg/xl) through the module's texts.
+        var arabic = Arabic();
+        var presets = StylePresets.All.Where(p => p.Type == StyleType.Token).ToList();
+        var missing = presets.Select(p => p.Label)
+            .Concat(presets.SelectMany(p => p.Values).Select(StyleChoice.ValueName).OfType<string>())
+            .Where(key => !arabic.ContainsKey(key))
+            .Distinct()
+            .ToList();
+
+        missing.ShouldBeEmpty();
+        StylePresets.Spacing.Values.Select(StyleChoice.ValueName).ShouldAllBe(name => name != null);
+    }
 }
