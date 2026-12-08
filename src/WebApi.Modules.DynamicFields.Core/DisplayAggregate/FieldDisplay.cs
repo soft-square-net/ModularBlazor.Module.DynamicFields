@@ -31,6 +31,15 @@ public sealed class FieldDisplay : AggregateRoot<int>, ITenantOwned
     /// <summary>The newest published revision; 0 when it was never published.</summary>
     public int LatestRevision { get; private set; }
 
+    /// <summary>
+    /// The newest published revision's Arabic title (its <c>ar</c> text, else its first <c>ar-*</c> one), kept in a column
+    /// for the <c>dynamicfields.displays</c> lookup; null when it has none or the display was never published.
+    /// </summary>
+    public string? PublishedTitleAr { get; private set; }
+
+    /// <summary>The newest published revision's English title (<c>en</c>, else <c>en-*</c>), like <see cref="PublishedTitleAr"/>.</summary>
+    public string? PublishedTitleEn { get; private set; }
+
     /// <summary>Whether the draft changed since the newest revision (true before the first).</summary>
     public bool HasDraftChanges { get; private set; }
 
@@ -87,11 +96,19 @@ public sealed class FieldDisplay : AggregateRoot<int>, ITenantOwned
         _revisions.Add(revision);
         SetDraftJson(check.Draft);
         LatestRevision = snapshot.Revision;
+        PublishedTitleAr = TitleIn(snapshot.Title, "ar");
+        PublishedTitleEn = TitleIn(snapshot.Title, "en");
         HasDraftChanges = false;
         UpdatedAt = now;
         Version++;
         return revision;
     }
+
+    /// <summary>The text for a language: its own (<c>ar</c>), else the first of a region of it (<c>ar-EG</c>).</summary>
+    internal static string? TitleIn(IReadOnlyDictionary<string, string> title, string language) =>
+        title.TryGetValue(language, out var text) ? text
+        : title.Where(t => t.Key.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase)).OrderBy(t => t.Key, StringComparer.Ordinal)
+            .Select(t => t.Value).FirstOrDefault();
 
     private void Belongs(DisplayCheck check)
     {

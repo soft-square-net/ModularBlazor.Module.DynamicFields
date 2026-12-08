@@ -21,7 +21,7 @@ public sealed class DynamicFieldsLookupsTests
     {
         var builder = Declared();
 
-        builder.Lookups.Select(l => l.Name).ShouldBe(["post-kinds", "fields"]);
+        builder.Lookups.Select(l => l.Name).ShouldBe(["post-kinds", "fields", "displays"]);
         foreach (var lookup in builder.Lookups) lookup.Check();
     }
 
@@ -62,5 +62,16 @@ public sealed class DynamicFieldsLookupsTests
         builder.For<FieldLookupRow>("broken").Key(r => r.Key).Columns("NoSuchColumn");
 
         Should.Throw<InvalidOperationException>(() => builder.Lookups.Single().Check()).Message.ShouldContain("NoSuchColumn");
+    }
+
+    [Fact]
+    public void DisplaysHangUnderTheirFieldWithArabicAndEnglishText()
+    {
+        var displays = Declared().Get<DisplayLookupRow>(DynamicFieldsLookups.Displays);
+
+        displays.ParentProperty.ShouldBe(nameof(DisplayLookupRow.Field));
+        displays.CultureTexts.Keys.ShouldBe(["ar", "en"], ignoreOrder: true);
+        displays.ColumnNames.ShouldBe([nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Field)]);
+        displays.SearchFields.ShouldBe([nameof(DisplayLookupRow.TitleAr), nameof(DisplayLookupRow.TitleEn), nameof(DisplayLookupRow.Key)]);
     }
 }

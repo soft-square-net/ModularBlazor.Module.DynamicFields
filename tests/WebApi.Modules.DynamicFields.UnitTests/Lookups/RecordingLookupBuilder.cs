@@ -56,6 +56,7 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public List<(string Property, string? Label, string? ValueLookup)> Filters { get; } = [];
     public string[] ColumnNames { get; private set; } = [];
     public Func<IServiceProvider, IQueryable<T>>? SourceFunc { get; private set; }
+    public string? ParentProperty { get; private set; }
 
     public ILookupDefinitionBuilder<T> Key<TKey>(Expression<Func<T, TKey>> key) { KeyExpression = key; return this; }
     public ILookupDefinitionBuilder<T> Text(Expression<Func<T, string>> text) { TextExpression = text; return this; }
@@ -65,7 +66,7 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public ILookupDefinitionBuilder<T> SearchOn(params string[] properties) { SearchFields = properties; return this; }
     public ILookupDefinitionBuilder<T> Where(Expression<Func<T, bool>> predicate) { Wheres.Add(predicate); return this; }
     public ILookupDefinitionBuilder<T> OrderBy<TValue>(Expression<Func<T, TValue>> order, bool descending = false) { Order = order; return this; }
-    public ILookupDefinitionBuilder<T> ParentField(string property) => throw new NotSupportedException("Not used by these lookups.");
+    public ILookupDefinitionBuilder<T> ParentField(string property) { ParentProperty = property; return this; }
     public ILookupDefinitionBuilder<T> Hierarchy(string parentProperty, string? leafProperty = null) => throw new NotSupportedException("Not used by these lookups.");
     public ILookupDefinitionBuilder<T> FilterOn(string property, string? label = null, string? valueLookup = null) { Filters.Add((property, label, valueLookup)); return this; }
     public ILookupDefinitionBuilder<T> Columns(params string[] properties) { ColumnNames = properties; return this; }
@@ -78,20 +79,30 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
         if (KeyExpression is null) throw new InvalidOperationException($"Lookup '{Name}' has no key.");
         foreach (var property in SearchFields.Concat(Filters.Select(f => f.Property)).Concat(ColumnNames))
             Property(property);
+        if (ParentProperty is not null && Property(ParentProperty).PropertyType != typeof(string))
+            throw new InvalidOperationException($"Lookup '{Name}': the parent property '{ParentProperty}' must have the key's type.");
         foreach (var field in SearchFields)
             if (Property(field).PropertyType != typeof(string)) throw new InvalidOperationException($"Lookup '{Name}': search field '{field}' is not text.");
         if (ColumnNames.Length > MaxColumns) throw new InvalidOperationException($"Lookup '{Name}': at most {MaxColumns} columns.");
     }
 
     /// <summary>A search as the host runs it: the fixed filters, eq filters, a contains search on the search fields, the order, a page.</summary>
-    public List<(string Key, string Text)> Search(IServiceProvider services, string? q = null, IReadOnlyDictionary<string, object>? eq = null, int take = 20)
+    public List<(string Key, string Text)> Search(IServiceProvider services, string? q = null, IReadOnlyDictionary<string, object>? eq = null, int take = 20,
+        string? parent = null, string? culture = null)
     {
         var query = Filtered(services, eq);
+        if (parent is not null)
+        {
+            var p = Expression.Parameter(typeof(T), "x");
+            query = query.Where(Expression.Lambda<Func<T, bool>>(Expression.Equal(Expression.Property(p, ParentProperty!), Expression.Constant(parent)), p));
+        }
         if (!string.IsNullOrWhiteSpace(q))
         {
             var x = Expression.Parameter(typeof(T), "x");
             var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
-            var any = SearchFields.Select(f => (Expression)Expression.Call(Expression.Property(x, f), contains, Expression.Constant(q.Trim())))
+            var any = SearchFields.Select(f => (Expression)Expression.AndAlso(
+                    Expression.NotEqual(Expression.Property(x, f), Expression.Constant(null, typeof(string))),
+                    Expression.Call(Expression.Property(x, f), contains, Expression.Constant(q.Trim()))))
                 .Aggregate(Expression.OrElse);
             query = query.Where(Expression.Lambda<Func<T, bool>>(any, x));
         }
@@ -99,17 +110,19 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
         LambdaExpression order = Order ?? TextExpression!;
         var ordered = query.Provider.CreateQuery<T>(Expression.Call(typeof(Queryable), nameof(Queryable.OrderBy),
             [typeof(T), order.ReturnType], query.Expression, Expression.Quote(order)));
-        return Project(ordered).Take(take).ToList().Select(p => (p.Key, p.Text)).ToList();
+        return Project(ordered, culture).Take(take).ToList().Select(p => (p.Key, p.Text)).ToList();
     }
 
     /// <summary>A resolve as the host runs it: the fixed filters (they apply to resolving too) and the keys.</summary>
-    public List<(string Key, string Text)> Resolve(IServiceProvider services, params string[] keys)
+    public List<(string Key, string Text)> Resolve(IServiceProvider services, params string[] keys) => ResolveIn(services, null, keys);
+
+    public List<(string Key, string Text)> ResolveIn(IServiceProvider services, string? culture, params string[] keys)
     {
         var keyLambda = (Expression<Func<T, string>>)KeyExpression!;
         var x = keyLambda.Parameters[0];
         var inKeys = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [typeof(string)], Expression.Constant(keys), keyLambda.Body);
         var query = Filtered(services, null).Where(Expression.Lambda<Func<T, bool>>(inKeys, x));
-        return Project(query).ToList().Select(p => (p.Key, p.Text)).ToList();
+        return Project(query, culture).ToList().Select(p => (p.Key, p.Text)).ToList();
     }
 
     /// <summary>The declared columns of the rows a search with <paramref name="eq"/> returns, by key.</summary>
@@ -133,11 +146,12 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
         return query;
     }
 
-    private IQueryable<KeyText> Project(IQueryable<T> query)
+    private IQueryable<KeyText> Project(IQueryable<T> query, string? culture)
     {
         var keyLambda = (Expression<Func<T, string>>)KeyExpression!;
         var x = keyLambda.Parameters[0];
-        var text = new ParameterSwap(TextExpression!.Parameters[0], x).Visit(TextExpression.Body);
+        var textLambda = culture is not null && CultureTexts.TryGetValue(culture, out var own) ? own : TextExpression!;
+        var text = new ParameterSwap(textLambda.Parameters[0], x).Visit(textLambda.Body);
         var init = Expression.MemberInit(Expression.New(typeof(KeyText)),
             Expression.Bind(typeof(KeyText).GetProperty(nameof(KeyText.Key))!, keyLambda.Body),
             Expression.Bind(typeof(KeyText).GetProperty(nameof(KeyText.Text))!, text));
