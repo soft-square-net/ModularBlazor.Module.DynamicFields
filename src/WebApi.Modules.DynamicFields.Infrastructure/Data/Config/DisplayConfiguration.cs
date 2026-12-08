@@ -16,6 +16,9 @@ public sealed class DisplayConfiguration : IEntityTypeConfiguration<FieldDisplay
         display.HasIndex(nameof(FieldDisplay.TenantId), nameof(FieldDisplay.FieldKey), nameof(FieldDisplay.Key)).IsUnique();
         // Unbounded: a tree of 200 nodes in five devices is larger than any engine's ordinary string column (Oracle: NCLOB).
         display.Property(d => d.DraftJson);
+        // The newest revision's titles, for the dynamicfields.displays lookup (set when publishing).
+        display.Property(d => d.PublishedTitleAr).HasMaxLength(DisplayRules.TitleMaxLength);
+        display.Property(d => d.PublishedTitleEn).HasMaxLength(DisplayRules.TitleMaxLength);
         display.Property(d => d.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         display.Property(d => d.Version).IsConcurrencyToken();
         display.Ignore(d => d.Draft);

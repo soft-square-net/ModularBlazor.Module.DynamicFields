@@ -157,6 +157,41 @@ published root field, with the newest version's title, description and schema ty
 `urlPrefix` per field (null when the field is not a published root). The field builder has a URL prefix input for root
 fields, with the suggestion of its key.
 
+### Lookups
+
+The module declares three Platform lookups (`Web/Lookups/DynamicFieldsLookups.cs`, an `ILookupModule`), so other
+modules pick field and display keys with MudTail's lookup controls instead of typing them ([العربية](docs/lookups.ar.md)). The host serves
+them under `/api/dynamicfields/lookups/{name}`, with `/keys` and `POST /query`.
+
+| Lookup | Lists | Key / text | Filters | Columns |
+| --- | --- | --- | --- | --- |
+| `dynamicfields.post-kinds` | published fields whose newest version is a root (the kinds of post) | field key (`post.news`) / title | `SchemaType` | `UrlPrefix`, `SchemaType` |
+| `dynamicfields.fields` | every published field, roots and blocks | field key / title | `Root` (true: post kinds, false: blocks), `SchemaType` | `LatestVersion`, `SchemaType` |
+| `dynamicfields.displays` | published displays of published fields; `ParentField` = the field key (from `post-kinds` or `fields`) | `{field}/{display}` (`post.news/card`) / title: ar, else en, else the display key (`Text("en")` prefers en) | `?parent=` | `Key`, `Field` |
+
+- All need `dynamicfields.read` and keep to the tenant. The field lookups search the title and the key and order by
+  title; displays search both titles and the key and order by key.
+- A field or display that was never published is not listed.
+- Module.Content's posts lookup filters its kind with `valueLookup: "dynamicfields.post-kinds"`; keep that name.
+- The field lookups read columns `fields` already keeps (`Title`, `SchemaType`, `PublishedUrlPrefix`, `LatestVersion`) through a
+  `Source(...)` projection (`FieldLookupRow`). No JSON is read, nothing is loaded into memory, and no migration was
+  needed.
+- `dynamicfields.displays` reads `displays.PublishedTitleAr` and `PublishedTitleEn`. Publishing a display sets them from
+  its revision's title (`ar`, else the first `ar-*`; the same for `en`). The migration `AddDisplayTitles` adds them and
+  backfills existing displays from their newest revision's `ar` and `en` texts. Callers: the ContentDesigner placement
+  display picker and the Readers allowed formats.
+- `Root` is the newest published version's: `PublishedUrlPrefix` is set exactly when that version is a root.
+- The title and schema type are the draft's columns. They are the newest version's unless a draft that changes them
+  is waiting to be published.
+- A field title has one language, so there is no Arabic text (`Text("ar", ...)`). If fields get translated titles,
+  add it.
+- **Old keys.** A published field is never deleted, and its versions never go away. So every key `dynamicfields.fields`
+  listed still resolves through `/keys` with its title. Only a field that was never published can be deleted, and it
+  was never listed.
+- A deleted display no longer resolves in `dynamicfields.displays`.
+- A kind whose newest version is no longer a root leaves `post-kinds`. The Platform engine applies a lookup's fixed
+  filter to `/keys` as well, so it no longer resolves there either. It still resolves in `dynamicfields.fields`.
+
 ### The dialect, its versions and indexed values
 
 Every published version compiles to one JSON Schema in the DynamicFields dialect,
