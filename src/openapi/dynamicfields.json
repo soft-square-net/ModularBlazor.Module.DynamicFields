@@ -850,6 +850,47 @@
         }
       }
     },
+    "/api/dynamicfields/content/validate-partial": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "Check a content tree whose unchanged subtrees are sent as their content hash only; the same issues as /content/validate. missing: stubs to send in full again.",
+        "operationId": "DynamicFields_ValidateContentPartial",
+        "parameters": [
+          {
+            "name": "publish",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartialTree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartialContentReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/content/translations/check": {
       "post": {
         "tags": [
@@ -3695,6 +3736,97 @@
           },
           "style": {
             "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "PartialContentReport": {
+        "required": [
+          "valid",
+          "issues",
+          "warnings",
+          "missing",
+          "hash"
+        ],
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PartialNode": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "content": { },
+          "style": { },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartialNode"
+            }
+          },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PartialTree": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/PartialNode"
           }
         }
       },
