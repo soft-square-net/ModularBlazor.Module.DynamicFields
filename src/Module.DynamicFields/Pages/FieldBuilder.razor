@@ -5,6 +5,7 @@
 @using System.Text.Json.Nodes
 @using System.Text.Json.Serialization
 @using soft.square.net.Module.DynamicFields.Builder
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.Module.DynamicFields.Displays
 @inherits DynamicFieldsPageBase
@@ -298,7 +299,8 @@
                     <span class="mn-chip">@KindLabel(r.Kind)@(r.Multiple ? " · " + L["list"] : "")</span>
                     @if (r.Required) { <span class="mn-chip df-required">@L["required"]</span> }
                     @if (_s.GroupOf(r) is { } inGroup) { <span class="mn-chip">@GroupLabel(inGroup)</span> }
-                    @if (r.SchemaProperty is { Length: > 0 } sp) { <span class="df-schema">schema.org: @sp</span> }
+                    @if (r.Kind == PropertyKind.Reference) { <span class="df-schema">schema.org: @FieldBuilderState.PropertyRow.RelationName(r.Relation)</span> }
+                    else if (r.SchemaProperty is { Length: > 0 } sp) { <span class="df-schema">schema.org: @sp</span> }
                     else if (r.Kind == PropertyKind.User) { <span class="df-schema">@L["not published (members)"]</span> }
                     else { <span class="df-schema df-warn-text">@L["no schema.org property"]</span> }
                   </button>
@@ -350,6 +352,15 @@
                           </select>
                         </div>
                       </div>
+                      @if (r.Kind == PropertyKind.Reference)
+                      {
+                        <div class="mud-input-control">
+                          <span class="mud-input-label">@L["schema.org property"]</span>
+                          <p class="mud-input-helper-text">@L["A post reference is published under its relation (mentions, citation or isPartOf), chosen in Settings."]</p>
+                        </div>
+                      }
+                      else
+                      {
                       <div class="mud-input-control">
                         <label class="mud-input-label" for="@($"{id}-schema")">@L["schema.org property"]</label>
                         <div class="mud-input-wrapper mud-input-wrapper--select">
@@ -366,6 +377,7 @@
                           </select>
                         </div>
                       </div>
+                      }
                     </div>
                     @if (_s.Grouped)
                     {
@@ -458,6 +470,31 @@
                     {
                       <p class="mud-typography mud-typography-body2 mn-muted">
                         @(r.Kind switch { PropertyKind.Asset => L["Authors choose it in the file browser of the Storage module (or the Media module's picker) when it is installed, or type its id."], PropertyKind.Keyword => L["Authors pick it with the Keywords module's picker when it is installed, or type its id."], _ => L["Authors pick it with the Taxonomies module's picker when it is installed, or type its id."] })
+                      </p>
+                    }
+                    @if (r.Kind == PropertyKind.Reference)
+                    {
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-ref-kinds")">@L["Post kinds"]</label>
+                        <div id="@($"{id}-ref-kinds")" aria-describedby="@($"{id}-ref-kinds-help")">
+                          <LookupAutocomplete Lookup="dynamicfields.post-kinds" Multiple Placeholder="@L["Any post"]"
+                                              Values="@r.ReferenceKinds" ValuesChanged="items => r.ReferenceKinds = items" />
+                        </div>
+                        <p id="@($"{id}-ref-kinds-help")" class="mud-input-helper-text">@L["The kinds of post authors may pick. Empty: any published post."]</p>
+                      </div>
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-relation")">@L["Relation"]</label>
+                        <div class="mud-input-wrapper mud-input-wrapper--select">
+                          <select id="@($"{id}-relation")" class="mud-input-slot" @bind="r.Relation" aria-describedby="@($"{id}-relation-help")">
+                            <option value="@ReferenceRelation.Mentions">@L["Mentions it (related reading)"]</option>
+                            <option value="@ReferenceRelation.Citation">@L["Cites it as a source"]</option>
+                            <option value="@ReferenceRelation.IsPartOf">@L["Is part of it (a series, a dossier)"]</option>
+                          </select>
+                        </div>
+                        <p id="@($"{id}-relation-help")" class="mud-input-helper-text">@L["How this post relates to the one picked; search engines read it as schema.org {0}.", FieldBuilderState.PropertyRow.RelationName(r.Relation)]</p>
+                      </div>
+                      <p class="mud-typography mud-typography-body2 mn-muted">
+                        @L["Authors pick a published post with the posts picker (the Content module's); the post's id and headline are kept, and pages show it as a card."]
                       </p>
                     }
                     @if (r.IsLookup)
@@ -840,14 +877,14 @@
 
   /// <summary>Whether a value's kind has settings of its own (lengths, range, options, files, list, people).</summary>
   private static bool HasSettings(FieldBuilderState.PropertyRow r) =>
-    r.IsText || r.IsNumber || r.IsLookup || r.Kind is PropertyKind.Choice or PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User;
+    r.IsText || r.IsNumber || r.IsLookup || r.Kind is PropertyKind.Choice or PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term or PropertyKind.User or PropertyKind.Reference;
 
   /// <summary>
   /// A value an author or a search engine would miss: no label, or no schema.org property. A User value needs none:
   /// JSON-LD never carries members.
   /// </summary>
   private static bool NeedsAttention(FieldBuilderState.PropertyRow row) =>
-    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind != PropertyKind.User);
+    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind is not (PropertyKind.User or PropertyKind.Reference));
 
   private bool BasicsDone => _s is not null && _s.Title.Trim().Length > 0 && (!IsNew || _s.Key.Trim().Length > 0)
     && (!_s.CanBeRoot || (_s.UrlPrefixIsValid && !string.IsNullOrWhiteSpace(_s.UrlPrefix)));

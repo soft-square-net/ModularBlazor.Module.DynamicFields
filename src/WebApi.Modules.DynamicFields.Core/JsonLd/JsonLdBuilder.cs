@@ -23,8 +23,12 @@ public sealed record JsonLdOptions(
     string? Url = null,
     string? Language = null,
     bool Placeholders = false,
-    bool Presence = false)
+    bool Presence = false,
+    IReadOnlyDictionary<string, JsonLdReference>? References = null)
 {
+    /// <summary>What the caller gave about a referenced post, by its id; null when nothing.</summary>
+    public JsonLdReference? ReferenceOf(string id) => References?.GetValueOrDefault(id);
+
     /// <summary>The file an Asset value names: the one given, else (with <see cref="Presence"/>) a stand-in; null when unknown.</summary>
     public JsonLdAsset? AssetOf(string id) =>
         Assets?.GetValueOrDefault(id) ?? (Presence ? new JsonLdAsset($"urn:dynamicfields:file:{Uri.EscapeDataString(id)}") : null);
@@ -167,6 +171,9 @@ public static partial class JsonLdBuilder
                         Add(ld, "citation", quote);
                         break;
                     default:
+                        // A content's post references are the post's: under their relation on the root.
+                        foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Reference))
+                            References(ld, p, child.Content);
                         foreach (var p in field.Properties.Where(p => p.Kind != PropertyKind.User && p.SchemaProperty is { } sp && TextProperties.Contains(sp)))
                             foreach (var text in Texts(child.Content, p))
                                 body.Add(text);
@@ -215,6 +222,11 @@ public static partial class JsonLdBuilder
         {
             foreach (var p in field.Properties)
             {
+                if (p.Kind == PropertyKind.Reference)
+                {
+                    References(target, p, content);
+                    continue;
+                }
                 // A User value is never published as JSON-LD (no user ids in public data, not even as a placeholder).
                 if (p.SchemaProperty is not { } name || p.Kind == PropertyKind.User) continue;
                 var value = content.ValueKind == JsonValueKind.Object && content.TryGetProperty(p.Key, out var v) ? v : default;
@@ -242,6 +254,50 @@ public static partial class JsonLdBuilder
                 if (target[name] is not null) foreach (var item in items) Add(target, name, item);
                 else target[name] = p.Multiple ? new JsonArray([.. items]) : items[0];
             }
+        }
+
+        /// <summary>
+        /// A Reference value's posts, each a CreativeWork (the type, address and headline the caller gave, else the
+        /// headline it was picked with) added under its relation: <c>mentions</c>, <c>citation</c> or <c>isPartOf</c>.
+        /// </summary>
+        private void References(JsonObject target, FieldProperty p, JsonElement content)
+        {
+            var name = ReferenceTarget.SchemaName((p.Reference ?? new ReferenceTarget()).Relation);
+            var value = content.ValueKind == JsonValueKind.Object && content.TryGetProperty(p.Key, out var v) ? v : default;
+            List<JsonElement> items = value.ValueKind switch
+            {
+                JsonValueKind.Array => [.. value.EnumerateArray()],
+                JsonValueKind.Object => [value],
+                _ => []
+            };
+            var added = false;
+            foreach (var item in items)
+                if (ReferenceNode(item) is { } work)
+                {
+                    Add(target, name, work);
+                    added = true;
+                }
+            if (!added && options.Placeholders) Add(target, name, Placeholder(p));
+        }
+
+        private JsonObject? ReferenceNode(JsonElement item)
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("key", out var k) || k.ValueKind != JsonValueKind.String
+                || k.GetString() is not { Length: > 0 } key) return null;
+            var known = options.ReferenceOf(key);
+            var picked = item.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+            var headline = known?.Headline is { Length: > 0 } current ? current : picked;
+            var url = known?.Url is { Length: > 0 } address && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+                ? address : null;
+            if (string.IsNullOrWhiteSpace(headline) && url is null) return null;
+            var work = new JsonObject { ["@type"] = known?.Type is { Length: > 0 } type ? type : "CreativeWork" };
+            if (url is not null)
+            {
+                work["@id"] = url;
+                work["url"] = url;
+            }
+            if (!string.IsNullOrWhiteSpace(headline)) work["headline"] = headline.Trim();
+            return work;
         }
 
         /// <summary>A media content's own file: contentUrl, and for an image or a video its url, width and height.</summary>

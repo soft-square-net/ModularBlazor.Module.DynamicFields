@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.Module.DynamicFields.Dialogs;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
 
@@ -200,7 +201,7 @@ public sealed partial class FieldBuilderState
         PropertyKind.RichText => [IndexAs.Text],
         PropertyKind.Integer or PropertyKind.Decimal => [IndexAs.Number, IndexAs.Exists],
         PropertyKind.Date or PropertyKind.DateTime => [IndexAs.Date, IndexAs.Exists],
-        PropertyKind.Choice or PropertyKind.Term or PropertyKind.Keyword or PropertyKind.Lookup or PropertyKind.User => [IndexAs.Keyword, IndexAs.Exists],
+        PropertyKind.Choice or PropertyKind.Term or PropertyKind.Keyword or PropertyKind.Lookup or PropertyKind.User or PropertyKind.Reference => [IndexAs.Keyword, IndexAs.Exists],
         PropertyKind.Asset => [IndexAs.Exists],
         _ => []
     };
@@ -222,6 +223,7 @@ public sealed partial class FieldBuilderState
         PropertyKind.Term => "Taxonomy term",
         PropertyKind.Lookup => "Item of a list",
         PropertyKind.User => "Person (member)",
+        PropertyKind.Reference => "Post reference",
         _ => kind.ToString()
     };
 
@@ -457,6 +459,12 @@ public sealed partial class FieldBuilderState
         public bool IsNumber => Kind is PropertyKind.Integer or PropertyKind.Decimal;
         public bool IsLookup => Kind == PropertyKind.Lookup;
 
+        /// <summary>A Reference value's post kinds (field keys from <c>dynamicfields.post-kinds</c>; none: any post), as picked.</summary>
+        public IReadOnlyList<LookupItem> ReferenceKinds { get; set; } = [];
+
+        /// <summary>A Reference value's JSON-LD relation.</summary>
+        public ReferenceRelation Relation { get; set; } = ReferenceRelation.Mentions;
+
         public static PropertyRow From(FieldProperty p) => new()
         {
             Key = p.Key,
@@ -479,7 +487,9 @@ public sealed partial class FieldBuilderState
             Index = p.Index,
             IndexKind = p.Index is null ? null : p.Kind,
             Widget = p.Widget,
-            Picker = p.Picker
+            Picker = p.Picker,
+            ReferenceKinds = [.. (p.Reference?.PostKinds ?? []).Select(k => new LookupItem(k, k))],
+            Relation = p.Reference?.Relation ?? ReferenceRelation.Mentions
         };
 
         /// <summary>
@@ -510,7 +520,7 @@ public sealed partial class FieldBuilderState
             Kind = Kind,
             Required = Required,
             Multiple = Multiple,
-            SchemaProperty = Blank(SchemaProperty),
+            SchemaProperty = Kind == PropertyKind.Reference ? null : Blank(SchemaProperty),
             Translatable = IsText && !Translatable ? false : null,
             HelpText = Blank(HelpText),
             MinLength = IsText ? MinLength : null,
@@ -523,7 +533,18 @@ public sealed partial class FieldBuilderState
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,
             Index = Kind == IndexKind ? Index : null,
             Widget = FormModeView.Fits(Widget, Kind, Multiple, IsNumber ? Minimum : null, IsNumber ? Maximum : null) ? Widget : null,
-            Picker = Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term ? Blank(Picker) : null
+            Picker = Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term ? Blank(Picker) : null,
+            Reference = Kind == PropertyKind.Reference
+                ? new ReferenceTarget { PostKinds = ReferenceKinds.Count > 0 ? [.. ReferenceKinds.Select(k => k.Key).Distinct()] : null, Relation = Relation }
+                : null
+        };
+
+        /// <summary>The schema.org name a relation is published under: mentions, citation, isPartOf.</summary>
+        public static string RelationName(ReferenceRelation relation) => relation switch
+        {
+            ReferenceRelation.Citation => "citation",
+            ReferenceRelation.IsPartOf => "isPartOf",
+            _ => "mentions"
         };
 
         /// <summary>The accept list as typed, lowercase, without blanks or repeats.</summary>

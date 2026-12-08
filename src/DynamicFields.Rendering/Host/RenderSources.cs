@@ -59,6 +59,20 @@ public sealed record RenderConcept(
 /// <summary>A member (a User value) or an author: public name and author page. Never an id or an email in public output.</summary>
 public sealed record RenderPerson(string Name, string? Url = null, string? JobTitle = null, IReadOnlyList<string>? SameAs = null);
 
+/// <summary>
+/// A post a Reference value names, as Content knows it now: its headline, public address, summary, lead image, schema.org
+/// type and first publication. <see cref="Live"/> false: it was unpublished (the card shows its headline without a link).
+/// Content's <c>content.posts</c> lookup gives the id; the host reads the rest (RenderNeeds.Posts lists the ids).
+/// </summary>
+public sealed record RenderPost(
+    string Title,
+    string? Url = null,
+    string? Summary = null,
+    RenderImage? Image = null,
+    string? Type = null,
+    DateTimeOffset? PublishedAt = null,
+    bool Live = true);
+
 /// <summary>The publisher, for JSON-LD and <c>og:site_name</c>.</summary>
 public sealed record RenderPublisher(string Name, string? Url = null, string? LogoUrl = null, int? LogoWidth = null, int? LogoHeight = null);
 
@@ -78,6 +92,9 @@ public sealed record RenderSources
 
     /// <summary>Members named by User values, by user id.</summary>
     public IReadOnlyDictionary<string, RenderPerson>? Users { get; init; }
+
+    /// <summary>Posts named by Reference values, by post id.</summary>
+    public IReadOnlyDictionary<string, RenderPost>? Posts { get; init; }
 
     /// <summary>Author pages for bylines written as text (the <c>author</c> value), by the name as written.</summary>
     public IReadOnlyDictionary<string, RenderPerson>? Authors { get; init; }
@@ -101,6 +118,10 @@ public sealed record RenderSources
         url is { Length: > 1 } && url[0] == '/' && url[1] != '/' && AssetOrigin is { Length: > 0 } origin ? origin.TrimEnd('/') + url : url;
     public RenderConcept? Concept(string? id) => id is null ? null : Concepts?.GetValueOrDefault(id);
     public RenderPerson? User(string? id) => id is null ? null : Users?.GetValueOrDefault(id);
+
+    /// <summary>A referenced post, its image's addresses made absolute (its own address is the site's, as given); null when the host gave nothing.</summary>
+    public RenderPost? Post(string? id) => id is null || Posts?.GetValueOrDefault(id) is not { } post ? null
+        : post with { Image = post.Image is { } image ? image with { Path = Absolute(image.Path), Url = Absolute(image.Url) } : null };
 }
 
 /// <summary>

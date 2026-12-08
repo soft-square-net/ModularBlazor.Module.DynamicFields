@@ -59,7 +59,52 @@ public enum PropertyKind
     /// Only the id is stored; names (and email addresses, for those who may see them) are looked up when shown.
     /// <see cref="FieldProperty.UnitId"/> is the organization unit the picker starts in.
     /// </summary>
-    User
+    User,
+
+    /// <summary>
+    /// Another post of the tenant (JSON object: <c>{ key, text }</c>, the item of Content's <c>content.posts</c> lookup: the
+    /// post id and its headline when it was picked). <see cref="FieldProperty.Reference"/> limits the posts to some kinds
+    /// and says how the post relates to the referenced one (JSON-LD <c>mentions</c>, <c>citation</c> or <c>isPartOf</c>).
+    /// Picked with the posts picker, never typed; Content checks that the post was published.
+    /// </summary>
+    Reference
+}
+
+/// <summary>How a post relates to a post a <see cref="PropertyKind.Reference"/> value names: its JSON-LD property.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ReferenceRelation>))]
+public enum ReferenceRelation
+{
+    /// <summary>The post mentions it (schema.org <c>mentions</c>): related reading, "see also".</summary>
+    Mentions,
+
+    /// <summary>The post cites it as a source (schema.org <c>citation</c>).</summary>
+    Citation,
+
+    /// <summary>The post is part of it (schema.org <c>isPartOf</c>): a series, a live coverage, a dossier.</summary>
+    IsPartOf
+}
+
+/// <summary>
+/// What a <see cref="PropertyKind.Reference"/> value may name and how it is published. <see cref="PostKinds"/>: the post
+/// kinds (root field keys, picked from <c>dynamicfields.post-kinds</c>) a referenced post may be of; null or empty: any
+/// post. <see cref="Relation"/>: the JSON-LD property the referenced post goes under.
+/// </summary>
+public sealed record ReferenceTarget(IReadOnlyList<string>? PostKinds = null, ReferenceRelation Relation = ReferenceRelation.Mentions)
+{
+    /// <summary>The lookup a reference picks from (Content's published posts; <c>Kind</c> filters by post kind).</summary>
+    public const string Lookup = "content.posts";
+
+    /// <summary>The schema.org name of a relation: <c>mentions</c>, <c>citation</c>, <c>isPartOf</c>.</summary>
+    public static string SchemaName(ReferenceRelation relation) => relation switch
+    {
+        ReferenceRelation.Citation => "citation",
+        ReferenceRelation.IsPartOf => "isPartOf",
+        _ => "mentions"
+    };
+
+    /// <summary>The lookup binding a reference is checked and picked with: the posts lookup, filtered by kind when it has kinds.</summary>
+    public LookupBinding Binding() => new(Lookup, Mode: LookupMode.Picker,
+        PresetFilters: PostKinds is { Count: > 0 } kinds ? [new LookupPresetFilter("Kind", "in", Values: kinds)] : null);
 }
 
 /// <summary>
@@ -74,6 +119,8 @@ public enum PropertyKind
 /// field has no groups). <see cref="Index"/>: whether and how Search indexes the value (<see cref="ValueIndex"/>; null: not
 /// indexed), published as the <c>x-index</c> keyword of the dialect's <c>index</c> vocabulary. <see cref="UnitId"/>: the
 /// organization unit a User property's picker starts in (that kind only; null: the picker's own start).
+/// <see cref="Reference"/>: the posts a Reference value names and its relation (that kind only; null on a Reference: any
+/// post, <c>mentions</c>).
 /// <see cref="Widget"/>: the control the value is edited with in the whole form (<see cref="FormModes.WidgetsFor"/>: a text
 /// line or a text area, a select, radio buttons or buttons for a choice, ...; null: the kind's default).
 /// <see cref="Picker"/>: the dialog an Asset, Keyword or Term value is chosen with, before the kind's own list of pickers
@@ -99,7 +146,8 @@ public sealed record FieldProperty(
     ValueIndex? Index = null,
     string? UnitId = null,
     string? Widget = null,
-    string? Picker = null);
+    string? Picker = null,
+    ReferenceTarget? Reference = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]

@@ -46,6 +46,13 @@ public sealed record ContentReport(bool Valid, IReadOnlyList<ContentIssue> Issue
 public sealed record JsonLdAsset(string Url, int? Width = null, int? Height = null, string? EncodingFormat = null);
 
 /// <summary>
+/// What the caller knows about a post a Reference value names (DynamicFields only has its id and the headline it was picked
+/// with): its public address, its current headline and its schema.org type (<c>NewsArticle</c>, ...). Content gives them.
+/// A post without one is published with the headline it was picked with, and no address.
+/// </summary>
+public sealed record JsonLdReference(string? Url = null, string? Headline = null, string? Type = null);
+
+/// <summary>
 /// The answer of <c>POST /content/jsonld</c>: a post's schema.org JSON-LD, and the nodes left out because their field
 /// version is not published.
 /// </summary>

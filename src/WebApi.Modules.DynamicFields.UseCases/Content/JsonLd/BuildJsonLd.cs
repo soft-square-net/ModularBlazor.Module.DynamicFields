@@ -18,7 +18,8 @@ public sealed record BuildJsonLdQuery(
     string? Url = null,
     string? Language = null,
     FieldDraft? Draft = null,
-    bool Placeholders = false) : IQuery<Result<JsonLdReport>>;
+    bool Placeholders = false,
+    IReadOnlyDictionary<string, JsonLdReference>? References = null) : IQuery<Result<JsonLdReport>>;
 
 public sealed class BuildJsonLdHandler(IReadRepository<FieldDefinition> fields) : IQueryHandler<BuildJsonLdQuery, Result<JsonLdReport>>
 {
@@ -30,13 +31,17 @@ public sealed class BuildJsonLdHandler(IReadRepository<FieldDefinition> fields) 
         if (query.Root is null) return Result<JsonLdReport>.Invalid(new ValidationError("root", "Send the post's root node."));
         if (query.Assets?.Count > MaxReferences || query.Names?.Count > MaxReferences)
             return Result<JsonLdReport>.Invalid(new ValidationError("assets", $"Send at most {MaxReferences} files and {MaxReferences} names."));
+        if (query.References?.Count > MaxReferences)
+            return Result<JsonLdReport>.Invalid(new ValidationError("references", $"Send at most {MaxReferences} posts."));
+        if (query.References?.Values.Any(r => r is null || (r.Url is { Length: > 0 } u && !(Uri.TryCreate(u, UriKind.Absolute, out var a) && a.Scheme is "http" or "https"))) == true)
+            return Result<JsonLdReport>.Invalid(new ValidationError("references", "A referenced post's url is an http or https address."));
         if (query.Assets?.Values.Any(a => a is null || string.IsNullOrWhiteSpace(a.Url)) == true)
             return Result<JsonLdReport>.Invalid(new ValidationError("assets", "Every file needs its url."));
         if (query.Url is { } url && !(Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
             return Result<JsonLdReport>.Invalid(new ValidationError("url", "The post's url is an http or https address."));
 
         var resolve = await PublishedFields.ForTreeAsync(fields, query.Root, ct);
-        var options = new JsonLdOptions(query.Assets, query.Names, query.Url, query.Language, query.Placeholders);
+        var options = new JsonLdOptions(query.Assets, query.Names, query.Url, query.Language, query.Placeholders, References: query.References);
 
         JsonLdDocument document;
         if (query.Draft is { } draft)

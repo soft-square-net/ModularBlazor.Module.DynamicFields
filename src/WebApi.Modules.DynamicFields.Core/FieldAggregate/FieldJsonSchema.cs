@@ -107,6 +107,7 @@ public static class FieldJsonSchema
             },
             PropertyKind.RichText => new JsonObject { ["type"] = "string", ["contentMediaType"] = "text/html" },
             PropertyKind.Lookup => Lookup(p.Lookup!),
+            PropertyKind.Reference => Reference(p.Reference ?? new ReferenceTarget()),
             _ => new JsonObject { ["type"] = "string" }
         };
         if (p.MinLength is { } min) schema["minLength"] = min;
@@ -115,6 +116,20 @@ public static class FieldJsonSchema
         if (p.Maximum is { } high) schema["maximum"] = high;
         if (p.Accept is { Count: > 0 } accept) schema["x-accept"] = new JsonArray([.. accept.Select(a => (JsonNode)a)]);
         if (p.UnitId is { } unit) schema["x-unit"] = unit;
+        return schema;
+    }
+
+    /// <summary>
+    /// A post reference, <c>{ key, text }</c> (the post id and its headline): <c>x-reference</c> <c>post</c>, the post kinds
+    /// it may name in <c>x-post-kinds</c> and its JSON-LD property in <c>x-relation</c>.
+    /// </summary>
+    private static JsonObject Reference(ReferenceTarget target)
+    {
+        var schema = Lookup(target.Binding());
+        schema.Remove("x-lookup");
+        schema["x-reference"] = "post";
+        if (target.PostKinds is { Count: > 0 } kinds) schema["x-post-kinds"] = new JsonArray([.. kinds.Select(k => (JsonNode)k)]);
+        schema["x-relation"] = ReferenceTarget.SchemaName(target.Relation);
         return schema;
     }
 

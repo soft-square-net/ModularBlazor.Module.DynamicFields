@@ -12,12 +12,14 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content;
 /// - a dependent value's parent is the key of its parent property;
 /// - a recursive value's path is a chain from the root key down to it, within the depth, ending at a leaf when asked.
 /// A lookup that cannot be reached is a problem at each value that uses it: content is never accepted unchecked.
+/// Reference values are checked the same way against Content's <c>content.posts</c> (<see cref="ReferenceTarget.Binding"/>:
+/// the post exists, was published, and is of one of the property's post kinds), with their own codes.
 /// </summary>
 public static class LookupReferences
 {
     private const int KeysPerRequest = 200;
 
-    private sealed record Reference(string At, FieldProperty Property, string Key, string? ParentKey, IReadOnlyList<string> Path);
+    private sealed record Reference(string At, FieldProperty Property, LookupBinding Binding, string Key, string? ParentKey, IReadOnlyList<string> Path);
 
     public static async Task CheckAsync(IEnumerable<(ContentNode Node, FieldSnapshot Field, string At)> nodes, ILookupClient lookups,
         List<ContentIssue> issues, CancellationToken ct)
@@ -37,8 +39,8 @@ public static class LookupReferences
         }
         foreach (var r in references)
         {
-            Want(r.Property.Lookup!.Key, r.Property.Lookup.PresetFilters, r.Key);
-            foreach (var ancestor in r.Path) Want(r.Property.Lookup.Key, null, ancestor);
+            Want(r.Binding.Key, r.Binding.PresetFilters, r.Key);
+            foreach (var ancestor in r.Path) Want(r.Binding.Key, null, ancestor);
         }
 
         var found = new Dictionary<(string Lookup, string Filters), Dictionary<string, LookupItem>>();
@@ -62,13 +64,25 @@ public static class LookupReferences
 
         foreach (var r in references)
         {
-            var b = r.Property.Lookup!;
+            var b = r.Binding;
             var label = r.Property.Label;
-            if (failed.TryGetValue(b.Key, out var why)) { issues.Add(IssueCodes.LookupUnavailable.At(r.At, ("label", label), ("reason", why))); continue; }
+            var post = r.Property.Kind == PropertyKind.Reference;
+            if (failed.TryGetValue(b.Key, out var why))
+            {
+                issues.Add((post ? IssueCodes.ReferenceUnavailable : IssueCodes.LookupUnavailable).At(r.At, ("label", label), ("reason", why)));
+                continue;
+            }
 
             var filtersId = b.PresetFilters is null ? "" : JsonSerializer.Serialize(b.PresetFilters.Select(f => new LookupFilter(f.Field, f.Op, f.Value, f.Values)).ToList());
             if (!found[(b.Key, filtersId)].TryGetValue(r.Key, out var item))
             {
+                if (post)
+                {
+                    issues.Add(r.Property.Reference?.PostKinds is { Count: > 0 } kinds
+                        ? IssueCodes.ReferenceNotOfKind.At($"{r.At}/key", ("label", label), ("key", r.Key), ("kinds", kinds))
+                        : IssueCodes.ReferenceNotFound.At($"{r.At}/key", ("label", label), ("key", r.Key)));
+                    continue;
+                }
                 issues.Add((b.PresetFilters is null ? IssueCodes.LookupNotInList : IssueCodes.LookupNotInFieldList).At($"{r.At}/key", ("label", label), ("key", r.Key)));
                 continue;
             }
@@ -136,11 +150,17 @@ public static class LookupReferences
         if (content.ValueKind != JsonValueKind.Object) return;
         foreach (var p in field.Properties)
         {
-            if (p.Kind != PropertyKind.Lookup || p.Lookup is null) continue;
+            var binding = p.Kind switch
+            {
+                PropertyKind.Lookup => p.Lookup,
+                PropertyKind.Reference => (p.Reference ?? new ReferenceTarget()).Binding(),
+                _ => null
+            };
+            if (binding is null) continue;
             if (!content.TryGetProperty(p.Key, out var value) || value.ValueKind == JsonValueKind.Null) continue;
 
             string? parentKey = null;
-            if (p.Lookup.ParentProperty is { } parent && content.TryGetProperty(parent, out var parentValue))
+            if (binding.ParentProperty is { } parent && content.TryGetProperty(parent, out var parentValue))
                 parentKey = KeyOf(parentValue);
 
             if (p.Multiple)
@@ -155,7 +175,7 @@ public static class LookupReferences
             {
                 if (KeyOf(element) is not { } key) return;
                 var path = new List<string>();
-                if (p.Lookup.Recursive && element.TryGetProperty("path", out var steps) && steps.ValueKind == JsonValueKind.Array)
+                if (binding.Recursive && element.TryGetProperty("path", out var steps) && steps.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var step in steps.EnumerateArray())
                     {
@@ -163,7 +183,7 @@ public static class LookupReferences
                         path.Add(stepKey);
                     }
                 }
-                references.Add(new(where, p, key, parentKey, path));
+                references.Add(new(where, p, binding, key, parentKey, path));
             }
         }
     }

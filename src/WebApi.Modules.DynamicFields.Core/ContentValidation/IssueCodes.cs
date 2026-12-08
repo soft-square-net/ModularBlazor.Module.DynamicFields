@@ -85,6 +85,11 @@ public static class IssueCodes
     public static readonly IssueCode UsersUnavailable = new("users-unavailable", "{label}: the people could not be checked. {reason}");
     public static readonly IssueCode UserNotMember = new("user-not-member", "{label}: '{user}' is not a member of this tenant.");
 
+    // Post references: the shape is a lookup item's (above), then Content's answer
+    public static readonly IssueCode ReferenceUnavailable = new("reference-unavailable", "{label}: the posts could not be checked. {reason}");
+    public static readonly IssueCode ReferenceNotFound = new("reference-not-found", "{label}: '{key}' is not a published post.");
+    public static readonly IssueCode ReferenceNotOfKind = new("reference-not-of-kind", "{label}: '{key}' is not a published post of the kinds it takes: {kinds}.");
+
     // Withdrawn files (MD3)
     public static readonly IssueCode Withdrawn = new("withdrawn", "{label}: the file was withdrawn. Replace it before publishing.");
     public static readonly IssueCode WithdrawnUnknownMember = new("withdrawn-unknown-member", "{label} (withdrawn) has no '{name}'.");

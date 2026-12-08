@@ -4,7 +4,7 @@
     DynamicFields.Contracts: the wire types of DynamicFields' HTTP API that other modules send and read, so they don't keep
     private copies that drift:
     - Content/: POST /content/validate and /content/validate-node (ContentTree, NodeValues, ContentNode → ContentReport,
-      ContentIssue), POST /content/jsonld's answer (JsonLdReport) and the files it is given (JsonLdAsset);
+      ContentIssue), POST /content/jsonld's answer (JsonLdReport) and the files and posts it is given (JsonLdAsset, JsonLdReference);
     - Displays/: a display's model (DisplayTrees, DisplayNode, DisplayCondition, Device), its draft, and the answers of
       /fields/{key}/displays… (DisplaySummaryDto, DisplayDetailDto, DisplayCheckDto, DisplayRevisionInfo, DisplayIssue).
 

@@ -45,6 +45,7 @@ public static class PreviewContent
                 RM.PropertyKind.Asset => SampleImageId,
                 RM.PropertyKind.Keyword or RM.PropertyKind.Term => SampleConceptId,
                 RM.PropertyKind.User => SampleUserId,
+                RM.PropertyKind.Reference => new JsonObject { ["key"] = SamplePostId, ["text"] = ar ? "منشور مرتبط تجريبي" : "A sample related post" },
                 _ => null
             };
             if (one is null) continue;
@@ -54,6 +55,7 @@ public static class PreviewContent
                 {
                     RM.PropertyKind.Keyword or RM.PropertyKind.Term => (JsonNode)SampleConceptId2,
                     RM.PropertyKind.User => SampleUserId2,
+                    RM.PropertyKind.Reference => new JsonObject { ["key"] = SamplePostId2, ["text"] = ar ? "منشور مرتبط آخر" : "Another related post" },
                     _ => one.DeepClone()
                 };
                 content[p.Key] = new JsonArray(one, second);
@@ -64,7 +66,7 @@ public static class PreviewContent
     }
 
     private const string SampleImageId = "preview-image", SampleConceptId = "preview-concept-1", SampleConceptId2 = "preview-concept-2",
-        SampleUserId = "preview-user-1", SampleUserId2 = "preview-user-2";
+        SampleUserId = "preview-user-1", SampleUserId2 = "preview-user-2", SamplePostId = "preview-post-1", SamplePostId2 = "preview-post-2";
 
     /// <summary>The image, keywords and people the sample values name (an inline SVG picture, so the preview needs no file service).</summary>
     public static RenderSources SampleSources(string language)
@@ -91,6 +93,13 @@ public static class PreviewContent
             {
                 [SampleUserId] = new(ar ? "سارة أحمد" : "Sara Ahmed"),
                 [SampleUserId2] = new(ar ? "عمر خالد" : "Omar Khaled"),
+            },
+            Posts = new Dictionary<string, RenderPost>
+            {
+                [SamplePostId] = new(ar ? "منشور مرتبط تجريبي" : "A sample related post", "#",
+                    ar ? "ملخص قصير للمنشور المرتبط كما يظهر في البطاقة." : "A short summary of the related post, as its card shows it.",
+                    new RenderImage(SampleImageId, 1600, 900, Url: url)),
+                [SamplePostId2] = new(ar ? "منشور مرتبط آخر" : "Another related post", "#")
             }
         };
     }

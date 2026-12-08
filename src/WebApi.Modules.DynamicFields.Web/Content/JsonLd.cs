@@ -16,6 +16,7 @@ public sealed class BuildJsonLd : IEndpoint
     /// <c>assets</c>: the files Asset values name, by id: <c>{ url, width?, height?, encodingFormat? }</c>. <c>names</c>:
     /// the names of the keywords and terms, by id. <c>url</c>, <c>language</c>: the post's canonical address and language.
     /// <c>draft</c>: build the root with this draft instead (a preview). <c>placeholders</c>: show empty values as ‹label›.
+    /// <c>references</c>: the posts Reference values name, by post id: <c>{ url?, headline?, type? }</c> (Content's).
     /// </summary>
     public sealed record JsonLdRequest(
         ContentNode Root,
@@ -24,7 +25,8 @@ public sealed class BuildJsonLd : IEndpoint
         string? Url,
         string? Language,
         FieldDraft? Draft,
-        bool? Placeholders);
+        bool? Placeholders,
+        IReadOnlyDictionary<string, JsonLdReference>? References = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder content) =>
         content.MapPost("/jsonld", HandleAsync)
@@ -34,5 +36,5 @@ public sealed class BuildJsonLd : IEndpoint
 
     private static async Task<Results<Ok<JsonLdReport>, ProblemHttpResult>> HandleAsync(JsonLdRequest body, ISender sender, CancellationToken ct) =>
         (await sender.Send(new BuildJsonLdQuery(body.Root, body.Assets, body.Names, body.Url, body.Language, body.Draft,
-            body.Placeholders ?? false), ct)).ToOkResult();
+            body.Placeholders ?? false, body.References), ct)).ToOkResult();
 }

@@ -172,12 +172,16 @@ public sealed class ContentEditorState
     private static JsonElement? Read(JsonElement? obj, string key) =>
         obj is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(key, out var v) && v.ValueKind != JsonValueKind.Null ? v : null;
 
+    /// <summary>Content's published posts, which Reference values pick from.</summary>
+    public const string PostsLookup = "content.posts";
+
     /// <summary>One content value as the controls hold it.</summary>
     public sealed class ValueState
     {
         public ValueState(FieldProperty property, JsonElement? value)
         {
             Property = property;
+            _lookup = property.Kind == PropertyKind.Reference ? ReferenceBinding(property.Reference) : property.Lookup;
             if (IsLookup)
             {
                 if (Multiple)
@@ -205,8 +209,23 @@ public sealed class ContentEditorState
         public bool Multiple => Property.Multiple == true;
         public bool Required => Property.Required == true;
         public bool IsChoice => Property.Kind == PropertyKind.Choice;
-        public bool IsLookup => Property.Kind == PropertyKind.Lookup && Property.Lookup is not null;
-        public LookupBinding? Lookup => Property.Lookup;
+        private readonly LookupBinding? _lookup;
+
+        /// <summary>A lookup value, or a post reference (an item of Content's posts lookup, picked the same way).</summary>
+        public bool IsLookup => _lookup is not null && Property.Kind is PropertyKind.Lookup or PropertyKind.Reference;
+        public LookupBinding? Lookup => _lookup;
+
+        /// <summary>
+        /// How a Reference value is picked: the posts picker (Content's <c>content.posts</c>, live posts, newest first),
+        /// limited to the property's post kinds; the server checks the same.
+        /// </summary>
+        public static LookupBinding ReferenceBinding(ReferenceTarget? target) => new()
+        {
+            Key = PostsLookup,
+            Mode = LookupMode.Picker,
+            AllowUserFilters = true,
+            PresetFilters = target?.PostKinds is { Count: > 0 } kinds ? [new LookupPresetFilter { Field = "Kind", Op = "in", Values = kinds }] : null
+        };
 
         /// <summary>A single lookup value.</summary>
         public LookupItem? Picked { get; set; }

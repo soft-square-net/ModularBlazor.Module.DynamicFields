@@ -193,7 +193,8 @@ public static class ContentTreeValidator
                 if (!String(value, out var id) || id.Trim().Length is 0 or > MaxIdLength)
                     issues.Add(IssueCodes.NotId.At(at, ("label", p.Label), ("max", MaxIdLength)));
                 return;
-            case PropertyKind.Lookup:
+            case PropertyKind.Lookup or PropertyKind.Reference:
+                // A reference is a posts lookup item, { key, text }; Content's answer is the second step.
                 LookupValue(p, value, at, issues);
                 return;
             case PropertyKind.User:

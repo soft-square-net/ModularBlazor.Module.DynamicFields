@@ -431,8 +431,9 @@ public sealed class SchemaContentValidator : IContentValidator
                 }
                 rest = rest[1..];
             }
-            if (p.Kind == PropertyKind.Lookup)
+            if (p.Kind is PropertyKind.Lookup or PropertyKind.Reference)
             {
+                // A reference is a posts lookup item, { key, text }, with the same shape issues.
                 LookupValue(p, rest, keyword, here, item);
                 return;
             }
@@ -470,7 +471,7 @@ public sealed class SchemaContentValidator : IContentValidator
             var label = p.Label;
             if (rest is ["path", _, ..] && item is { ValueKind: JsonValueKind.Object } value
                 && value.TryGetProperty("path", out var path) && path.ValueKind == JsonValueKind.Array
-                && path.GetArrayLength() >= p.Lookup!.MaxDepth)
+                && path.GetArrayLength() >= (p.Lookup?.MaxDepth ?? 1))
                 return;
             (string, object?) labelArg = ("label", label);
             ContentIssue Key(string at) => IssueCodes.LookupKey.At(at, labelArg, ("max", ContentTreeValidator.MaxIdLength));
@@ -493,7 +494,7 @@ public sealed class SchemaContentValidator : IContentValidator
                     Add(Text(here));
                     return;
                 case ["path"]:
-                    Add(here, IssueCodes.LookupPathTooLong, labelArg, ("max", p.Lookup!.MaxDepth - 1));
+                    Add(here, IssueCodes.LookupPathTooLong, labelArg, ("max", (p.Lookup?.MaxDepth ?? 1) - 1));
                     return;
                 case ["path", _]:
                     Add(here, IssueCodes.LookupPathItem, labelArg);

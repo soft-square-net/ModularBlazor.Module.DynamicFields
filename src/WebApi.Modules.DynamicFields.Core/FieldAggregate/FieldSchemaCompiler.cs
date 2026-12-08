@@ -168,6 +168,7 @@ public static class FieldSchemaCompiler
             },
             PropertyKind.RichText => new JsonObject { ["type"] = "string", ["contentMediaType"] = "text/html" },
             PropertyKind.Lookup => Lookup(p.Lookup!),
+            PropertyKind.Reference => Reference(p.Reference ?? new ReferenceTarget()),
             _ => new JsonObject { ["type"] = "string" }
         };
         // Required text has something besides spaces, as the editor and Content require.
@@ -187,6 +188,29 @@ public static class FieldSchemaCompiler
     /// </summary>
     private static JsonObject Lookup(LookupBinding b)
     {
+        var schema = ItemOf(b);
+        schema["refKind"] = "lookup";
+        schema["lookup"] = b.Key;
+        return schema;
+    }
+
+    /// <summary>
+    /// A post reference: the posts lookup's item <c>{ key, text? }</c>, <c>refKind</c> <c>post</c> (Content checks that
+    /// the post was published), the kinds it may be of in <c>postKinds</c> (none: any) and its JSON-LD property in
+    /// <c>relation</c>.
+    /// </summary>
+    private static JsonObject Reference(ReferenceTarget target)
+    {
+        var schema = ItemOf(target.Binding());
+        schema["refKind"] = "post";
+        if (target.PostKinds is { Count: > 0 } kinds) schema["postKinds"] = new JsonArray([.. kinds.Select(k => (JsonNode)k)]);
+        schema["relation"] = ReferenceTarget.SchemaName(target.Relation);
+        return schema;
+    }
+
+    /// <summary>A lookup item's shape, with its path when the lookup is recursive; no other members.</summary>
+    private static JsonObject ItemOf(LookupBinding b)
+    {
         JsonObject Item() => new()
         {
             ["type"] = "object",
@@ -201,8 +225,6 @@ public static class FieldSchemaCompiler
         if (b.Recursive)
             ((JsonObject)schema["properties"]!)["path"] = new JsonObject { ["type"] = new JsonArray("array", "null"), ["items"] = Item(), ["maxItems"] = b.MaxDepth - 1 };
         schema["additionalProperties"] = false;
-        schema["refKind"] = "lookup";
-        schema["lookup"] = b.Key;
         return schema;
     }
 
