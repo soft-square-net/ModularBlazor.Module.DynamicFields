@@ -31,7 +31,17 @@ public static class StarterConflictCodes
 
     /// <summary>The child field exists in the tenant but was never published, so it cannot be pinned.</summary>
     public const string ChildUnpublished = "child-unpublished";
+
+    /// <summary>A value kept its key but changed its kind between two versions: content made before would not pass.</summary>
+    public const string KindChanged = "kind-changed";
 }
+
+/// <summary>
+/// A child field's newer version published by hand (no <see cref="FieldSnapshot.StarterUpgrade"/> note) that already has
+/// what the starter update would add (<see cref="StarterUpgrades.HandCatchUp"/>): <see cref="Version"/>, its number, and
+/// <see cref="Brings"/>, the starter's additions it has that the pinned version lacks (child, value and style keys).
+/// </summary>
+public sealed record StarterCatchUp(int Version, IReadOnlyList<string> Brings);
 
 /// <summary>
 /// One starter addition left out: what it is (<see cref="Part"/>: <c>child</c>, <c>property</c> or <c>style</c>), its
@@ -210,4 +220,85 @@ public static class StarterUpgrades
     /// </summary>
     public static bool BehindAStarterUpdate(PinnedChild pinned, IEnumerable<FieldSnapshot> childVersions) =>
         childVersions.Any(v => v.Version > pinned.Version && v.StarterUpgrade is not null);
+
+    /// <summary>
+    /// Whether a parent pinning version <paramref name="pinned"/> of an installed starter field should be published again to
+    /// reach the field's newest version, although no starter update published that version: an admin added the starter's
+    /// additions by hand (acme's body v2, with the embed, factbox and correction blocks). That is so when all of these hold:
+    /// <list type="bullet">
+    /// <item>the field is the starter's (its version 1 has the starter's schema.org type);</item>
+    /// <item>the newest version (the last of <paramref name="history"/>, oldest first) is newer than the pinned one;</item>
+    /// <item>it already has everything the starter would add: <see cref="Merge"/> against it finds nothing to add (what
+    /// the tenant took out stays out, as in the merge);</item>
+    /// <item>it has starter additions the pinned version lacks, so the re-pin brings writers something of the starter's.</item>
+    /// </list>
+    /// Null otherwise. Whether the move is safe for content made before is <see cref="RepinConflicts"/>.
+    /// </summary>
+    public static StarterCatchUp? HandCatchUp(FieldDraft starter, IReadOnlyList<FieldSnapshot> history, int pinned)
+    {
+        ArgumentNullException.ThrowIfNull(starter);
+        ArgumentNullException.ThrowIfNull(history);
+        if (history.Count == 0 || history[0].SchemaType != starter.SchemaType) return null;
+        var newest = history[^1];
+        if (newest.Version <= pinned || history.FirstOrDefault(v => v.Version == pinned) is not { } old) return null;
+        if (Merge(starter, history, DraftOf(newest)).HasChanges) return null; // still lacks some: the starter update brings them
+
+        var installed = history[0];
+        static IEnumerable<string> Added<T>(IEnumerable<T> starterItems, IEnumerable<T> baseItems, IEnumerable<T> newItems, IEnumerable<T> oldItems, Func<T, string> key)
+        {
+            var had = baseItems.Select(key).Concat(oldItems.Select(key)).ToHashSet(StringComparer.Ordinal);
+            var have = newItems.Select(key).ToHashSet(StringComparer.Ordinal);
+            return starterItems.Select(key).Where(k => !had.Contains(k) && have.Contains(k));
+        }
+        List<string> brings =
+        [
+            .. Added(starter.Children.Select(c => c.FieldKey), installed.Children.Select(c => c.FieldKey), newest.Children.Select(c => c.FieldKey),
+                old.Children.Select(c => c.FieldKey), k => k),
+            .. Added(starter.Properties, installed.Properties, newest.Properties, old.Properties, p => p.Key),
+            .. Added(starter.Style, installed.Style, newest.Style, old.Style, s => s.Key),
+        ];
+        return brings.Count == 0 ? null : new(newest.Version, brings);
+    }
+
+    /// <summary>
+    /// What makes moving content from version <paramref name="from"/> of a child field to <paramref name="to"/> unsafe,
+    /// by the starter update's own rules: a value that is new and required, or became required (<c>required</c>); a
+    /// value whose kind changed (<c>kind-changed</c>); a child that is new with a minimum, or whose minimum grew
+    /// (<c>required</c>). Content made with <paramref name="from"/> would no longer pass. Empty: safe. What was taken out
+    /// is not a conflict (the tenant chose it, as in <see cref="Merge"/>).
+    /// </summary>
+    public static IReadOnlyList<StarterConflict> RepinConflicts(FieldDraft from, FieldDraft to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        List<StarterConflict> conflicts = [];
+        var before = from.Properties.ToDictionary(p => p.Key, StringComparer.Ordinal);
+        foreach (var p in to.Properties)
+        {
+            if (!before.TryGetValue(p.Key, out var was))
+            {
+                if (p.Required) conflicts.Add(new("property", p.Key, StarterConflictCodes.Required, $"The value {p.Key} is new and required."));
+            }
+            else if (was.Kind != p.Kind)
+                conflicts.Add(new("property", p.Key, StarterConflictCodes.KindChanged, $"The value {p.Key} changed from a {was.Kind} to a {p.Kind}."));
+            else if (p.Required && !was.Required)
+                conflicts.Add(new("property", p.Key, StarterConflictCodes.Required, $"The value {p.Key} became required."));
+        }
+        var children = from.Children.ToDictionary(c => c.FieldKey, StringComparer.Ordinal);
+        foreach (var c in to.Children)
+        {
+            var min = children.TryGetValue(c.FieldKey, out var was) ? was.Min : 0;
+            if (c.Min > min) conflicts.Add(new("child", c.FieldKey, StarterConflictCodes.Required, $"{c.FieldKey} now needs at least {c.Min}."));
+        }
+        return conflicts;
+    }
+
+    /// <summary>A published version as a draft, for <see cref="Merge"/> and <see cref="RepinConflicts"/>.</summary>
+    public static FieldDraft DraftOf(FieldSnapshot version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return new(version.Title, version.SchemaType, version.CanBeRoot, version.Properties, version.Style,
+            [.. version.Children.Select(c => new ChildRule(c.FieldKey, c.Min, c.Max, c.SchemaProperty))], version.Description,
+            version.EditorDialog, version.Groups, version.UrlPrefix, version.FormModes, version.DefaultFormMode, version.SeoDefaults);
+    }
 }

@@ -21,6 +21,13 @@ public static class StarterSkipCodes
 
     /// <summary>The merged draft does not pass the field rules (<see cref="StarterUpdateDto.SkipReason"/> says why).</summary>
     public const string Invalid = "invalid";
+
+    /// <summary>
+    /// A re-pin would move content to a child version it may not pass (a new or newly required value, a value of another
+    /// kind, a child's minimum grown: <see cref="StarterUpgrades.RepinConflicts"/>); <see cref="StarterRepinDto.SkipReason"/>
+    /// names them. Publish the field by hand once its content is ready.
+    /// </summary>
+    public const string RepinUnsafe = "repin-unsafe";
 }
 
 /// <summary>
@@ -45,7 +52,8 @@ public sealed record StarterUpdateDto(
 
 /// <summary>
 /// A field (a starter or the tenant's own) published again, unchanged, so it pins the newer versions of
-/// <see cref="Children"/> that a starter update published (a post kind reaching the body that now allows the factbox).
+/// <see cref="Children"/> that a starter update published (a post kind reaching the body that now allows the factbox), or
+/// that an admin published by hand with what the starter would add (<see cref="StarterUpgrades.HandCatchUp"/>).
 /// </summary>
 public sealed record StarterRepinDto(string Key, int FromVersion, int? ToVersion, IReadOnlyList<string> Children, string? SkipCode = null, string? SkipReason = null);
 
@@ -68,8 +76,12 @@ public sealed record StarterUpdatesReport(
 /// installed it gets a new version with only those additions; the tenant's own changes are kept, and an addition that
 /// conflicts with them is left out and reported. Starter fields an addition needs are installed first. Then every
 /// published field whose newest version pins an older version of a field a starter update published (in this run or an
-/// earlier one) is published again unchanged, children first, so writers get the new blocks in every post kind. A field
-/// with unpublished draft changes is skipped. Every version records who applied it (<see cref="FieldVersion.PublishedBy"/>),
+/// earlier one) is published again unchanged, children first, so writers get the new blocks in every post kind. So is a
+/// field pinning an older version of a starter field whose newest version was published by hand but already has what the
+/// starter would add (<see cref="StarterUpgrades.HandCatchUp"/>: an admin added the blocks to the body themselves), with
+/// <see cref="Keys"/> limiting those to the asked fields and the fields that contain them. A re-pin that would move
+/// content to a child version it may not pass is skipped (<see cref="StarterSkipCodes.RepinUnsafe"/>), and so is a field
+/// with unpublished draft changes. Every version records who applied it (<see cref="FieldVersion.PublishedBy"/>),
 /// when, and what it added (<see cref="FieldSnapshot.StarterUpgrade"/>). Running it again changes nothing.
 /// <see cref="DryRun"/>: report only. Never run on its own: an admin applies it (or automation through the endpoint).
 /// </summary>
@@ -101,7 +113,7 @@ public sealed class ApplyStarterUpdatesHandler(IRepository<FieldDefinition> fiel
         var starters = (await fields.ListAsync(new FieldsByKeysSpec([.. StarterFields.All.Select(f => f.Key)]), ct))
             .ToDictionary(f => f.Key, StringComparer.Ordinal);
         var published = (await fields.ListAsync(new PublishedFieldsSpec(), ct)).ToDictionary(f => f.Key, StringComparer.Ordinal);
-        var run = new RunState(published);
+        var run = new RunState(published, asked);
 
         List<string> installed = [];
         List<StarterUpdateDto> updates = [];
@@ -254,7 +266,8 @@ public sealed class ApplyStarterUpdatesHandler(IRepository<FieldDefinition> fiel
             var field = run.Published[key];
             var pins = run.Pins.GetValueOrDefault(key)
                 ?? field.GetVersion(field.LatestVersion)!.Snapshot.Children.ToDictionary(c => c.FieldKey, c => c.Version, StringComparer.Ordinal);
-            var behind = pins.Where(p => p.Key != key && run.Latest.TryGetValue(p.Key, out var newest) && newest > p.Value && run.IsMarkedAfter(p.Key, p.Value))
+            var behind = pins.Where(p => p.Key != key && run.Latest.TryGetValue(p.Key, out var newest) && newest > p.Value
+                    && (run.IsMarkedAfter(p.Key, p.Value) || run.HandCatchUpOf(p.Key, p.Value, key) is not null))
                 .Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
             if (behind.Count == 0) continue;
 
@@ -275,6 +288,17 @@ public sealed class ApplyStarterUpdatesHandler(IRepository<FieldDefinition> fiel
             if (draft is { CanBeRoot: true, UrlPrefix: { } prefix } && taken.Contains(prefix) && field.PublishedUrlPrefix != prefix)
             {
                 repins.Add(new(key, from, null, behind, StarterSkipCodes.UrlPrefixTaken, $"The URL prefix '{prefix}' belongs to another published post field."));
+                continue;
+            }
+
+            // Publishing pins the newest of every child: each one that moves must keep the content made before passing.
+            var unsafeMoves = pins.Where(p => p.Key != key && run.Latest.TryGetValue(p.Key, out var newest) && newest > p.Value)
+                .SelectMany(p => run.ConflictsMoving(p.Key, p.Value).Select(c => $"{p.Key}: {c.Message}"))
+                .ToList();
+            if (unsafeMoves.Count > 0)
+            {
+                repins.Add(new(key, from, null, behind, StarterSkipCodes.RepinUnsafe,
+                    $"Content made with it may not pass the newer versions: {string.Join(" ", unsafeMoves)}"));
                 continue;
             }
 
@@ -305,7 +329,7 @@ public sealed class ApplyStarterUpdatesHandler(IRepository<FieldDefinition> fiel
     /// run published, or would in a dry run), the pins of versions this run published (<see cref="Pins"/>) and the
     /// versions it published with a starter note (<see cref="Marked"/>).
     /// </summary>
-    private sealed class RunState(Dictionary<string, FieldDefinition> published)
+    private sealed class RunState(Dictionary<string, FieldDefinition> published, IReadOnlySet<string>? asked)
     {
         public Dictionary<string, FieldDefinition> Published { get; } = published;
         public Dictionary<string, int> Latest { get; } = published.ToDictionary(p => p.Key, p => p.Value.LatestVersion, StringComparer.Ordinal);
@@ -321,5 +345,28 @@ public sealed class ApplyStarterUpdatesHandler(IRepository<FieldDefinition> fiel
             Marked.Any(m => m.Key == key && m.Version > version)
             || (Published.TryGetValue(key, out var field)
                 && StarterUpgrades.BehindAStarterUpdate(new PinnedChild(key, version, 0, null), field.Versions.Select(v => v.Snapshot)));
+
+        /// <summary>
+        /// The hand-published newest version of starter field <paramref name="key"/> that a parent (<paramref name="parent"/>)
+        /// pinning <paramref name="version"/> should reach (<see cref="StarterUpgrades.HandCatchUp"/>); null when there is
+        /// none, when this run publishes a newer one (a starter update: <see cref="IsMarkedAfter"/>), or when the run is
+        /// limited to fields that are neither.
+        /// </summary>
+        public StarterCatchUp? HandCatchUpOf(string key, int version, string parent)
+        {
+            if (asked is not null && !asked.Contains(key) && !asked.Contains(parent)) return null;
+            if (StarterFields.Find(key) is not { } starter || !Published.TryGetValue(key, out var field)) return null;
+            if (Latest.GetValueOrDefault(key) != field.LatestVersion) return null;
+            return StarterUpgrades.HandCatchUp(starter.Draft, [.. field.Versions.OrderBy(v => v.Number).Select(v => v.Snapshot)], version);
+        }
+
+        /// <summary>What makes moving content from <paramref name="version"/> of <paramref name="key"/> to its newest unsafe.</summary>
+        public IReadOnlyList<StarterConflict> ConflictsMoving(string key, int version)
+        {
+            if (!Published.TryGetValue(key, out var field) || field.GetVersion(version) is not { } old) return [];
+            var to = Drafts.TryGetValue(key, out var draft) ? draft
+                : field.GetVersion(Latest.GetValueOrDefault(key, field.LatestVersion)) is { } newest ? StarterUpgrades.DraftOf(newest.Snapshot) : null;
+            return to is null ? [] : StarterUpgrades.RepinConflicts(StarterUpgrades.DraftOf(old.Snapshot), to);
+        }
     }
 }

@@ -228,6 +228,7 @@
     "changed-meanwhile" => L["Skipped: it changed while the update ran. Apply again."],
     "child-unpublished" => L["Skipped: a field it may contain is not published."],
     "url-prefix-taken" => L["Skipped: its URL prefix belongs to another published post field."],
+    "repin-unsafe" => L["Skipped: content made before may not pass the newer version of a field it contains ({0}). Publish it by hand once its content is ready.", reason ?? ""],
     _ => L["Skipped: {0}", reason ?? code],
   };
 
