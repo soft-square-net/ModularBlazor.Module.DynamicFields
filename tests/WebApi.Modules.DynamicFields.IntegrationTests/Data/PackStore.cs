@@ -190,6 +190,75 @@ public sealed class PackStore : IDisposable
         saved.GetVersion(2)!.Snapshot.Title.ShouldBe("Our quote"); // readers still see what they saw
     }
 
+    /// <summary>
+    /// Proposal #22: a field version's migration spec travels with the pack. A tenant that has the field's earlier version
+    /// gets it in the draft, starting from its own newest version; publishing keeps it with the new version, and that
+    /// tenant's export carries the same spec. A tenant without the field gets the field without it (nothing to migrate).
+    /// </summary>
+    [Fact]
+    public async Task AFieldVersionsMigrationSpecRoundTripsThroughAPack()
+    {
+        await SeedSourceAsync();
+        var before = await ExportAsync();
+        await WithAsync("globex", p => p.ApplyAsync(Request(before), Ct));
+
+        var spec = new FieldMigrationSpec(1, [
+            new MigrationOp(MigrationOps.Rename, From: "saidBy", To: "author"),
+            new MigrationOp(MigrationOps.SetDefault, To: "lang", Value: JsonDocument.Parse("\"ar\"").RootElement.Clone()),
+            new MigrationOp(MigrationOps.Rename, From: "align", To: "alignment", Scope: MigrationScopes.Style)]);
+        await using (var context = _database.For("acme"))
+        {
+            var fields = new EfRepository<FieldDefinition>(context);
+            var quote = (await fields.FirstOrDefaultAsync(new FieldByKeySpec("block.quote"), Ct))!;
+            quote.EditDraft(Renamed(quote.Draft) with { Migration = spec }, Now);
+            quote.Publish(new Dictionary<string, int>(), "u1", Now);
+            await fields.UpdateAsync(quote, Ct);
+        }
+
+        var after = await ExportAsync();
+        var packed = MigrationOf(after, "block.quote");
+        packed.ShouldBe(Json(spec));
+
+        var plan = await WithAsync("globex", p => p.PlanAsync(Request(after), Ct));
+        var conflict = plan.Items.Single(i => i.Key == "block.quote");
+        conflict.Action.ShouldBe(PackActions.Conflict);
+        (await WithAsync("globex", p => p.ApplyAsync(Request(after, true, conflict.Id), Ct)))
+            .Items.Single(i => i.Key == "block.quote").Action.ShouldBe(PackActions.Update);
+
+        await using (var context = _database.For("globex"))
+        {
+            var fields = new EfRepository<FieldDefinition>(context);
+            var quote = (await fields.FirstOrDefaultAsync(new FieldByKeySpec("block.quote"), Ct))!;
+            quote.LatestVersion.ShouldBe(1);
+            Json(quote.Draft.Migration).ShouldBe(Json(spec));
+            quote.Publish(new Dictionary<string, int>(), "u1", Now).Snapshot.Migration.ShouldNotBeNull();
+            await fields.UpdateAsync(quote, Ct);
+        }
+        var exported = await WithAsync("globex", p => p.ExportAsync(new([new("dynamicfields.field", "block.quote")]), Ct));
+        MigrationOf(exported.Content!.Value, "block.quote").ShouldBe(Json(spec));
+
+        // A tenant without the field: created and published as its version 1, with nothing to migrate from.
+        (await WithAsync("initech", p => p.ApplyAsync(Request(after), Ct))).Items.ShouldAllBe(i => !i.Blocks, Report([]));
+        await using var fresh = _database.For("initech");
+        var created = (await new EfRepository<FieldDefinition>(fresh).FirstOrDefaultAsync(new FieldDetailSpec("block.quote"), Ct))!;
+        created.LatestVersion.ShouldBe(1);
+        created.GetVersion(1)!.Snapshot.Migration.ShouldBeNull();
+        created.GetVersion(1)!.Snapshot.Properties.Select(p => p.Key).ShouldContain("author");
+    }
+
+    private static FieldDraft Renamed(FieldDraft quote) => quote with
+    {
+        Properties = [.. quote.Properties.Select(p => p.Key == "saidBy" ? p with { Key = "author" } : p),
+            new FieldProperty("lang", "Language", PropertyKind.Choice, Required: true, Options: ["ar", "en"])],
+        Style = [.. quote.Style.Select(s => s.Key == "align" ? s with { Key = "alignment" } : s)]
+    };
+
+    private static string Json(FieldMigrationSpec? spec) => JsonSerializer.Serialize(spec, FieldJson.Options);
+
+    private static string MigrationOf(JsonElement pack, string key) =>
+        pack.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == key)
+            .GetProperty("draft").GetProperty("migration").GetRawText();
+
     [Fact]
     public async Task ATakenUrlPrefixBlocksAndNothingIsSaved()
     {

@@ -756,6 +756,10 @@
               <dt>@L["Form modes"]</dt><dd>@L["the whole form, and {0} more; editors open with {1}", _s.FormModes.Count, DefaultModeLabel]</dd>
               <dt>@L["Find and filter"]</dt><dd>@L["{0} of {1} values indexed", _s.Indexed.Count(), FieldBuilderState.MaxIndexedValues]</dd>
             </dl>
+            @if (_detail is { LatestVersion: > 0 } published)
+            {
+              <MigrationPart State="_s" FieldKey="@published.Key" LatestVersion="published.LatestVersion" Dirty="Dirty" Changed="() => { }" />
+            }
             @if (Attention().ToList() is { Count: > 0 } attention)
             {
               <h3 class="mud-typography mud-typography-subtitle2">@L["Needs attention"]</h3>

@@ -123,6 +123,33 @@ public static class IssueCodes
     public static readonly IssueCode TranslationNotList = new("translation-not-list", "{label} is a list of texts.");
     public static readonly IssueCode TranslationEmpty = new("translation-empty", "The translation of {label} is empty: leave it out instead.");
 
+    // Field-version migrations (proposal #22): the spec's check (/fields/{key}/migration/check, publish) and what applying it warns
+    public static readonly IssueCode MigrationFromVersion = new("migration-from-version", "The migration is written from version {from}, but it must start from version {expected}.");
+    public static readonly IssueCode MigrationFirstVersion = new("migration-first-version", "A field's first version has nothing to migrate from: remove the migration.");
+    public static readonly IssueCode MigrationOpUnknown = new("migration-op-unknown", "'{op}' is not an operation; use one of: {ops}.");
+    public static readonly IssueCode MigrationNeeds = new("migration-needs", "{op} needs {member}.");
+    public static readonly IssueCode MigrationPathInvalid = new("migration-path-invalid", "'{path}' is not a value path: keys joined by '/'.");
+    public static readonly IssueCode MigrationScopeInvalid = new("migration-scope-invalid", "The scope is content or style, not '{scope}'.");
+    public static readonly IssueCode MigrationNoValue = new("migration-no-value", "There is no value '{key}' at this step: version {version} has none, or an earlier operation moved it.");
+    public static readonly IssueCode MigrationNotInNew = new("migration-not-in-new", "The new version has no value '{key}'.");
+    public static readonly IssueCode MigrationSamePath = new("migration-same-path", "'{path}' is moved onto itself.");
+    public static readonly IssueCode MigrationRenameParent = new("migration-rename-parent", "A rename keeps the value where it is, so '{from}' and '{to}' need the same parent; use move.");
+    public static readonly IssueCode MigrationTargetTwice = new("migration-target-twice", "'{path}' is written twice (also by operation {other}).");
+    public static readonly IssueCode MigrationTargetKept = new("migration-target-kept", "'{key}' still holds its own value: drop or move it before writing to it.");
+    public static readonly IssueCode MigrationKindUnknown = new("migration-kind-unknown", "convert takes one of: {kinds}; not '{kind}'.");
+    public static readonly IssueCode MigrationDefaultKind = new("migration-default-kind", "The default of {label} is not a {kind} value.");
+    public static readonly IssueCode MigrationNeedsDefault = new("migration-needs-default", "{label} is required in the new version and nothing fills it: add a setDefault.");
+    public static readonly IssueCode MigrationMayBeMissing = new("migration-may-be-missing", "{label} is required, but '{key}' it comes from is optional: add a setDefault after it.");
+    public static readonly IssueCode MigrationLeftOver = new("migration-left-over", "'{key}' is not in the new version: drop it or move it.");
+    public static readonly IssueCode MigrationChildOld = new("migration-child-old", "Version {version} cannot contain '{field}'.");
+    public static readonly IssueCode MigrationChildNew = new("migration-child-new", "The new version cannot contain '{field}'.");
+    public static readonly IssueCode MigrationTargetTaken = new(MigrationWarnings.TargetTaken, MigrationWarnings.TargetTakenText);
+    public static readonly IssueCode MigrationNotObject = new(MigrationWarnings.NotObject, MigrationWarnings.NotObjectText);
+    public static readonly IssueCode MigrationNotSplittable = new(MigrationWarnings.NotSplittable, MigrationWarnings.NotSplittableText);
+    public static readonly IssueCode MigrationSplitExtra = new(MigrationWarnings.SplitExtra, MigrationWarnings.SplitExtraText);
+    public static readonly IssueCode MigrationNotConvertible = new(MigrationWarnings.NotConvertible, MigrationWarnings.NotConvertibleText);
+    public static readonly IssueCode MigrationListCut = new(MigrationWarnings.ListCut, MigrationWarnings.ListCutText);
+
     /// <summary>Every code, in the order above.</summary>
     public static IReadOnlyList<IssueCode> All { get; } =
         [.. typeof(IssueCodes).GetFields(BindingFlags.Public | BindingFlags.Static)

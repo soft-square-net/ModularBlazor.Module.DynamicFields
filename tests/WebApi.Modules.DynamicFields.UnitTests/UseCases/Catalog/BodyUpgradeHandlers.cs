@@ -185,6 +185,10 @@ public class BodyUpgradeHandlers
         news.GetVersion(2)!.Snapshot.Properties.Single(p => p.Key == "image").Required.ShouldBeFalse();
         news.PublishedUrlPrefix.ShouldBe("news");
         _tenant["post.video"].GetVersion(2)!.Snapshot.Children.Single().SchemaProperty.ShouldBe("text");
+        // Proposal #22: the new version says how posts move, the blocks at the top into the body; the draft is clear of it.
+        news.GetVersion(2)!.Snapshot.Migration.ShouldBe(WellKnownMigrations.Body(1, Blocks, 1), new MigrationSpecComparer());
+        news.GetVersion(1)!.Snapshot.Migration.ShouldBeNull();
+        news.Draft.Migration.ShouldBeNull();
 
         var skipped = result.Value.Skipped.Select(s => s.Key).ToList();
         skipped.ShouldBe(["post.article", "post.review", "post.blog", "post.reportage", "post.photo-story", "post.other"]);
@@ -267,4 +271,13 @@ public class BodyUpgradeHandlers
 
         (await Handler.Handle(new UpgradeStarterPostsToBodyCommand(DryRun: false), Ct)).Status.ShouldBe(ResultStatus.Unauthorized);
     }
+}
+
+/// <summary>Specs compared by their JSON (records with lists compare lists by reference).</summary>
+internal sealed class MigrationSpecComparer : IEqualityComparer<FieldMigrationSpec?>
+{
+    public bool Equals(FieldMigrationSpec? x, FieldMigrationSpec? y) =>
+        System.Text.Json.JsonSerializer.Serialize(x, FieldJson.Options) == System.Text.Json.JsonSerializer.Serialize(y, FieldJson.Options);
+
+    public int GetHashCode(FieldMigrationSpec? obj) => 0;
 }

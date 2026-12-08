@@ -34,7 +34,8 @@ public sealed record BodyUpgradeReport(
 /// related link). Earlier versions are kept as they are, so posts made with them still validate until Content's body
 /// migration (<c>POST /api/content/body-migration</c>) moves them. The body's fields are installed first when the
 /// tenant lacks them. A kind with draft changes is skipped, so nobody's unpublished work is published. Running it again
-/// changes nothing. <see cref="DryRun"/>: report only.
+/// changes nothing. <see cref="DryRun"/>: report only. The new version carries its migration spec
+/// (<see cref="WellKnownMigrations.Body"/>, proposal #22): the blocks at the top go into the body.
 /// </summary>
 public sealed record UpgradeStarterPostsToBodyCommand(bool DryRun) : ICommand<Result<BodyUpgradeReport>>;
 
@@ -107,7 +108,7 @@ public sealed class UpgradeStarterPostsToBodyHandler(IRepository<FieldDefinition
                 continue;
             }
 
-            var next = WithBody(kind.Draft);
+            var next = WithBody(kind.Draft, kind.LatestVersion, bodyVersion);
             var missing = next.Children.Select(c => c.FieldKey).Where(k => k != key && !published.ContainsKey(k)).ToList();
             if (missing.Count > 0)
             {
@@ -144,10 +145,22 @@ public sealed class UpgradeStarterPostsToBodyHandler(IRepository<FieldDefinition
     /// </summary>
     public static FieldDraft WithBody(FieldDraft draft) => draft with
     {
-        Children =
+        Children = WithBodyChildren(draft)
+    };
+
+    /// <summary>
+    /// <see cref="WithBody(FieldDraft)"/> of a kind published as <paramref name="fromVersion"/>, carrying how its posts move
+    /// (proposal #22): the body's contents that sat at its top go into the body (<see cref="WellKnownMigrations.Body"/>).
+    /// </summary>
+    public static FieldDraft WithBody(FieldDraft draft, int fromVersion, int bodyVersion) => WithBody(draft) with
+    {
+        Migration = WellKnownMigrations.Body(fromVersion,
+            draft.Children.Select(c => c.FieldKey).Where(StarterFields.BodyContentKeys.Contains), bodyVersion)
+    };
+
+    private static IReadOnlyList<ChildRule> WithBodyChildren(FieldDraft draft) =>
         [
             StarterFields.BodyRule(draft.SchemaType),
             .. draft.Children.Where(c => c.FieldKey != StarterFields.Body && !StarterFields.BodyContentKeys.Contains(c.FieldKey))
-        ]
-    };
+        ];
 }

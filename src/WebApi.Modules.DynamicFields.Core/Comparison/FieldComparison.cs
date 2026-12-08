@@ -53,7 +53,7 @@ public static class FieldComparison
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == field.Key ? number : childVersions.GetValueOrDefault(c.FieldKey), c.Min, c.Max, c.SchemaProperty))],
             draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri, draft.FormModes, draft.DefaultFormMode,
-            draft.CanBeRoot ? draft.SeoDefaults : null);
+            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration);
     }
 
     /// <summary>Every difference from <paramref name="from"/> to <paramref name="to"/>, in the field's reading order.</summary>
