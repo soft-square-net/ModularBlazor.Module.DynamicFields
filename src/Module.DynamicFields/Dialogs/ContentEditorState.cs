@@ -175,6 +175,17 @@ public sealed class ContentEditorState
     /// <summary>Content's published posts, which Reference values pick from.</summary>
     public const string PostsLookup = "content.posts";
 
+    /// <summary>
+    /// The keys a picker must not list because they are the item being edited: the post itself in Content's posts lookup
+    /// (a Reference, or a Lookup value bound to <c>content.posts</c>), so a post can't reference itself. Content keys that
+    /// lookup by the post id, the same id callers pass as <c>postId</c>. Null when nothing is excluded (no post, or
+    /// another lookup).
+    /// </summary>
+    public static IReadOnlyCollection<string>? SelfKeys(LookupBinding? lookup, string? postId) =>
+        lookup is not null && string.Equals(lookup.Key, PostsLookup, StringComparison.OrdinalIgnoreCase) && postId?.Trim() is { Length: > 0 } post
+            ? [post]
+            : null;
+
     /// <summary>One content value as the controls hold it.</summary>
     public sealed class ValueState
     {

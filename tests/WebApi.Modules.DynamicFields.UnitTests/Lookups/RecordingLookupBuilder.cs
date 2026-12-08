@@ -73,6 +73,10 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public ILookupDefinitionBuilder<T> Permission(string permission) { RequiredPermission = permission; return this; }
     public ILookupDefinitionBuilder<T> Label(string label, string? description = null) { LabelText = label; return this; }
     public ILookupDefinitionBuilder<T> Source(Func<IServiceProvider, IQueryable<T>> source) { SourceFunc = source; return this; }
+    public Dictionary<(string Property, string Culture), string> FieldLabels { get; } = [];
+    public Dictionary<string, string> ColumnDisplays { get; } = [];
+    public ILookupDefinitionBuilder<T> FieldLabel(string property, string culture, string label) { FieldLabels[(property, culture)] = label; return this; }
+    public ILookupDefinitionBuilder<T> ColumnDisplay(string property, string display) { ColumnDisplays[property] = display; return this; }
 
     public void Check()
     {

@@ -11,7 +11,8 @@ namespace soft.square.net.Module.DynamicFields.Tests;
 
 /// <summary>
 /// A Reference value that may point at any post kind has no preset filters: the editor still gives the posts picker an
-/// empty list, never null (LookupPicker spreads it, and null failed the whole edit-content dialog).
+/// empty list, never null (LookupPicker spreads it, and null failed the whole edit-content dialog). It never lists the
+/// post being edited (fix3): the post id goes to the picker as an excluded key.
 /// </summary>
 public sealed class ReferencePickerRenderTests : BunitContext
 {
@@ -59,5 +60,37 @@ public sealed class ReferencePickerRenderTests : BunitContext
         var filter = cut.FindComponent<LookupPicker>().Instance.PresetFilters.ShouldHaveSingleItem();
         filter.Field.ShouldBe("Kind");
         filter.Values.ShouldBe(["post.news"]);
+    }
+
+    [Fact]
+    public void The_posts_picker_excludes_the_post_being_edited()
+    {
+        var cut = Render<ContentEditorForm>(p => p
+            .Add(x => x.State, new ContentEditorState(Field(), null, null))
+            .Add(x => x.PostId, " 35 "));
+
+        cut.FindComponent<LookupPicker>().Instance.ExcludeKeys.ShouldNotBeNull().ShouldBe(["35"]);
+    }
+
+    [Fact]
+    public void Without_a_post_nothing_is_excluded()
+    {
+        var cut = Render<ContentEditorForm>(p => p.Add(x => x.State, new ContentEditorState(Field(), null, null)));
+
+        cut.FindComponent<LookupPicker>().Instance.ExcludeKeys.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("content.posts", "7", "7")]
+    [InlineData("CONTENT.POSTS", "7", "7")]
+    [InlineData("content.categories", "7", null)]
+    [InlineData("content.posts", "  ", null)]
+    [InlineData("content.posts", null, null)]
+    public void Only_the_posts_lookup_excludes_the_post(string lookup, string? postId, string? excluded)
+    {
+        var keys = ContentEditorState.SelfKeys(new LookupBinding { Key = lookup }, postId);
+
+        if (excluded is null) keys.ShouldBeNull();
+        else keys.ShouldBe([excluded]);
     }
 }

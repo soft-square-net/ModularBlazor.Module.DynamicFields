@@ -33,7 +33,8 @@
   change (one disabled fieldset around the values and the style: inputs, pickers and lookups alike).
   Lookup values use the platform's lookup controls (the module that owns the lookup answers): an autocomplete (chips
   when multiple, filtered by its parent property's value when dependent), a picker with filter chips, or a cascade of
-  autocompletes for a recursive lookup.
+  autocompletes for a recursive lookup. The posts picker never lists the post being edited (PostId), so it can't
+  reference itself.
 *@
 
 <p class="mud-typography mud-typography-body2 mn-muted df-editor-type">
@@ -94,7 +95,7 @@
         else if (lookup.Mode == LookupMode.Picker)
         {
           <LookupPicker Lookup="@lookup.Key" Multiple="@value.Multiple" MaxSelections="@lookup.MaxSelections" PresetFilters="@Filters(lookup)"
-                        AllowUserFilters="@(lookup.AllowUserFilters == true)" Selected="@value.Selection" SelectedChanged="items => Pick(value, items)" />
+                        AllowUserFilters="@(lookup.AllowUserFilters == true)" ExcludeKeys="@ContentEditorState.SelfKeys(lookup, PostId)" Selected="@value.Selection" SelectedChanged="items => Pick(value, items)" />
         }
         else
         {
