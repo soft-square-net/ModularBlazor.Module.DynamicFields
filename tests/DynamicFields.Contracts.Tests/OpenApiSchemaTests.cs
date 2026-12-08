@@ -42,7 +42,7 @@ public sealed class OpenApiSchemaTests
     {
         var names = WireTypes().Select(row => row.Data).ToHashSet();
         string[] expected = [
-            "ContentNode", "ContentTree", "NodeValues", "ContentReport", "ContentIssue", "JsonLdAsset", "JsonLdReference", "JsonLdReport",
+            "ContentNode", "ContentTree", "NodeValues", "ContentReport", "ContentIssue", "PartialNode", "PartialTree", "PartialContentReport", "JsonLdAsset", "JsonLdReference", "JsonLdReport",
             "DisplayTrees", "DisplayNode", "DisplayCondition", "DisplayDraft", "DisplayIssue", "DisplayRevisionInfo",
             "DisplaySummaryDto", "DisplayDetailDto", "DisplayCheckDto"];
         expected.Where(n => !names.Contains(n)).ShouldBeEmpty();
@@ -66,7 +66,11 @@ public sealed class OpenApiSchemaTests
         {
             var member = (PropertyInfo)property.AttributeProvider!;
             var expected = Describe(member.PropertyType, nullability.Create(member).ReadState == NullabilityState.Nullable);
-            Describe(schemaProperties[property.Name]!).ShouldBe(expected, $"{name}.{property.Name}");
+            var actual = Describe(schemaProperties[property.Name]!);
+            // A JsonElement? parameter defaulting to null (PartialNode's content and style) is exported as {}: any JSON
+            // value, null included; elsewhere as a nullable reference.
+            if (expected == "ref:JsonElement?" && actual == "any") continue;
+            actual.ShouldBe(expected, $"{name}.{property.Name}");
         }
     }
 

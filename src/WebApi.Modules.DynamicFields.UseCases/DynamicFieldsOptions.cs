@@ -44,6 +44,13 @@ public sealed class DynamicFieldsOptions
     public int DisplayCacheSeconds { get; set; } = 300;
 
     /// <summary>
+    /// How many checked subtrees <c>POST /content/validate-partial</c> keeps, so a caller can send an unchanged one as its
+    /// hash only (per module load, all tenants together; least recently used leave first). 0 keeps none: every stub is
+    /// then missing, and callers send the whole tree.
+    /// </summary>
+    public int CheckedSubtreesSize { get; set; } = Content.ValidatePartial.CheckedSubtrees.DefaultCapacity;
+
+    /// <summary>
     /// The gateway's internal address, where this module asks Module.Seo for the tenant's AMP setting
     /// (<c>{ApiBaseUrl}/api/seo/site/settings.json</c>): with AMP off, a display's AMP tree blocks neither saving nor
     /// publishing. Always over HTTP: modules never call each other in process. Empty: Module.Seo is not asked, and every

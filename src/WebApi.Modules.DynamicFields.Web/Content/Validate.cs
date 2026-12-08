@@ -2,6 +2,7 @@ using System.Text.Json;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.ValidateNode;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.ValidatePartial;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Content;
 
@@ -37,4 +38,24 @@ public sealed class ValidateNode : IEndpoint
 
     private static async Task<Results<Ok<ContentReport>, ProblemHttpResult>> HandleAsync(NodeValues node, ISender sender, CancellationToken ct) =>
         (await sender.Send(new ValidateNodeQuery(node.Field, node.FieldVersion, node.Content, node.Style), ct)).ToOkResult();
+}
+
+/// <summary>
+/// POST /content/validate-partial: what /content/validate answers, when the caller sends only what changed. Any subtree
+/// may be a stub, <c>{ hash }</c> (its <see cref="ContentHash"/>), for one DynamicFields has checked before; the tree rules
+/// run over the whole tree, a node's values are checked once per hash. 200 with <c>{ valid, issues, warnings, missing,
+/// hash }</c>: <c>missing</c> lists the stubs no longer known (nothing was checked; send them in full), <c>hash</c> is the
+/// root's. <c>?publish=true</c> as for /content/validate. See docs/partial-validate.md.
+/// </summary>
+public sealed class ValidatePartial : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder content) =>
+        content.MapPost("/validate-partial", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_ValidateContentPartial")
+            .WithSummary("Check a content tree whose unchanged subtrees are sent as their content hash only; the same issues as /content/validate. missing: stubs to send in full again.");
+
+    private static async Task<Results<Ok<PartialContentReport>, ProblemHttpResult>> HandleAsync(PartialTree tree, ISender sender, CancellationToken ct,
+        bool publish = false) =>
+        (await sender.Send(new ValidatePartialQuery(tree.Root, publish), ct)).ToOkResult();
 }

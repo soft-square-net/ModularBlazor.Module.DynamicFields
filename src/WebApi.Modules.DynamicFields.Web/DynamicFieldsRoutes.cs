@@ -51,6 +51,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
 
         Content.Validate.Map(content);
         Content.ValidateNode.Map(content);
+        Content.ValidatePartial.Map(content);
         Content.CheckTranslation.Map(content);
         Content.ApplyTranslations.Map(content);
         Content.BuildJsonLd.Map(content);

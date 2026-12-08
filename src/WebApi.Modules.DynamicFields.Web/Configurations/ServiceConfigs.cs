@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Contracts.Packs;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Embeds;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.ValidatePartial;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Displays;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Packs;
 
@@ -35,6 +36,8 @@ public static class ServiceConfigs
                 sp.GetService<TimeProvider>() ?? TimeProvider.System,
                 sp.GetRequiredService<ILoggerFactory>().CreateLogger("soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content"));
         });
+        // POST /content/validate-partial's checked subtrees (one per module load, all tenants, keyed by tenant).
+        services.AddSingleton(sp => new CheckedSubtrees(sp.GetRequiredService<IOptions<DynamicFieldsOptions>>().Value.CheckedSubtreesSize));
         // The startup line about the engine (a warning while on compare), once per module load.
         services.AddHostedService<EngineStartupNotice>();
         // Displays: the resolve cache (one per module load, all tenants, keyed by tenant) and the outbox events.
