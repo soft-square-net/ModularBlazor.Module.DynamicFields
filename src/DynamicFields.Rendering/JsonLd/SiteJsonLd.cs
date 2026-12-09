@@ -116,8 +116,11 @@ public static class SiteJsonLd
         ["@graph"] = new JsonArray([.. nodes.Where(n => n is not null).Select(n => (JsonNode)Nested(n))])
     };
 
-    /// <summary>A <c>&lt;script type="application/ld+json"&gt;</c> holding the object, safe to write in a page (<c>&lt;</c> escaped).</summary>
-    public static string Script(JsonObject ld) => $"<script type=\"application/ld+json\">{ld.ToJsonString()}</script>";
+    /// <summary>
+    /// A <c>&lt;script type="application/ld+json"&gt;</c> holding the object, safe to write in a page: letters (Arabic) as
+    /// they are, <c>&lt;</c>, <c>&gt;</c>, <c>&amp;</c> and U+2028/U+2029 escaped (<see cref="JsonLdText"/>).
+    /// </summary>
+    public static string Script(JsonObject ld) => $"<script type=\"application/ld+json\">{JsonLdText.Safe(JsonLdText.Write(ld))}</script>";
 
     /// <summary>A copy without <c>@context</c>, to nest in another object.</summary>
     private static JsonObject Nested(JsonObject node)
