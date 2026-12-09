@@ -41,13 +41,8 @@ public sealed record PageHeadResult(IReadOnlyList<HeadTag> Tags, JsonObject? Jso
         return html.ToString();
     }
 
-    /// <summary>JSON inside a script element: no "&lt;" (so no "&lt;/script&gt;"), no line separators.</summary>
-    internal static string SafeJson(string json) =>
-        json.Replace("<", Escape(0x3c), StringComparison.Ordinal).Replace(((char)0x2028).ToString(), Escape(0x2028), StringComparison.Ordinal)
-            .Replace(((char)0x2029).ToString(), Escape(0x2029), StringComparison.Ordinal);
-
-    /// <summary>A JSON escape (backslash, u, four hex digits) of a character.</summary>
-    private static string Escape(int c) => (char)92 + "u" + c.ToString("x4", CultureInfo.InvariantCulture);
+    /// <summary>JSON inside a script element: no "&lt;" (so no "&lt;/script&gt;"), "&gt;" or "&amp;", no line separators.</summary>
+    internal static string SafeJson(string json) => JsonLdText.Safe(json);
 }
 
 /// <summary>
@@ -160,7 +155,7 @@ public static class PageHead
         }
 
         var jsonLd = PageJsonLd.Build(root, catalog, sources, page, culture);
-        if (jsonLd is not null) tags.Add(new("script", [new("type", "application/ld+json")], jsonLd.ToJsonString()));
+        if (jsonLd is not null) tags.Add(new("script", [new("type", "application/ld+json")], JsonLdText.Write(jsonLd)));
         return new(tags, jsonLd);
     }
 

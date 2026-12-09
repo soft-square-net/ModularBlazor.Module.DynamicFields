@@ -366,7 +366,10 @@ The renderer (server render) writes the head from the same post and its `seo` va
 - `og:image` from the lead image, with its size;
 - the canonical URL, `hreflang` for each published language (and `x-default`), and `amphtml` (and, on the AMP page, its
   canonical);
-- the JSON-LD.
+- the JSON-LD, one `<script type="application/ld+json">` in the head of the web page and of the AMP page (AMP allows it as
+  a non-executable script). It is written by `JsonLdText`: letters (Arabic) as they are, and `<`, `>`, `&` and the line
+  separators U+2028/U+2029 escaped, so no value can end the script or open a comment. The host may add to it (Module.Site
+  writes the trail, the publisher's logo and `dateModified` into the same `@graph`).
 
 The library also writes the whole document (`RenderedDisplay.Document`): `<html lang dir>`, charset, viewport, the head
 and the host's stylesheets. On an AMP page it adds `<html amp>`, the AMP runtime, the extension script of each AMP
