@@ -54,6 +54,28 @@ public static class DisplayLibrary
     }
 
     /// <summary>
+    /// The picker's counter: the English text to translate and the number to put in it. Arabic counts its nouns (لا قوالب،
+    /// قالب واحد، قالبان، ٣–١٠ قوالب، ١١–٩٩ قالبًا، ١٠٠ قالب) and writes Arabic-Indic digits; .NET's "ar" culture writes
+    /// Western ones, so «3 قالبًا» showed before (L4 browser check).
+    /// </summary>
+    public static (string Text, string Number) TemplateCount(int count, CultureInfo culture)
+    {
+        var arabic = culture.TwoLetterISOLanguageName == "ar";
+        var number = count.ToString(CultureInfo.InvariantCulture);
+        if (arabic) number = string.Concat(number.Select(c => c is >= '0' and <= '9' ? (char)('٠' + (c - '0')) : c));
+        if (count == 0) return ("No templates", number);
+        if (count == 1) return ("One template", number);
+        if (!arabic) return ("{0} templates", number);
+        if (count == 2) return ("Two templates", number);
+        return (count % 100) switch
+        {
+            >= 3 and <= 10 => ("{0} templates (3 to 10)", number),
+            >= 11 and <= 99 => ("{0} templates", number),
+            _ => ("{0} templates (hundreds)", number)
+        };
+    }
+
+    /// <summary>
     /// Text folded for Arabic search with the Platform's <see cref="ArabicFold"/>, so the dialogs match with the same
     /// rules the lookup engine searches with (أ/إ/آ → ا, ة → ه, ى → ي, ؤ → و, ئ → ي, no tashkeel or tatweel).
     /// </summary>

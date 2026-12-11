@@ -217,6 +217,20 @@ public sealed class TemplateLibraryDialogTests : BunitContext
     }
 
     [Theory]
+    [InlineData(0, "ar", "No templates", "٠")]
+    [InlineData(1, "ar", "One template", "١")]
+    [InlineData(2, "ar", "Two templates", "٢")]
+    [InlineData(3, "ar", "{0} templates (3 to 10)", "٣")]
+    [InlineData(12, "ar", "{0} templates", "١٢")]
+    [InlineData(100, "ar", "{0} templates (hundreds)", "١٠٠")]
+    [InlineData(3, "en", "{0} templates", "3")]
+    [InlineData(1, "en", "One template", "1")]
+    public void ThePickerCountsInArabicWithArabicIndicDigits(int count, string culture, string text, string number)
+    {
+        DisplayLibrary.TemplateCount(count, CultureInfo.GetCultureInfo(culture)).ShouldBe((text, number));
+    }
+
+    [Theory]
     [InlineData("صوره", "صورة")]
     [InlineData("اسلام", "إسلام")]
     [InlineData("مستشفى", "مستشفي")]
