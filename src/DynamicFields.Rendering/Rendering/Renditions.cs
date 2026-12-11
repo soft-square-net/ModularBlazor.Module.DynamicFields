@@ -58,14 +58,19 @@ public static class Renditions
         _ => "(min-width: 960px) 960px, 100vw"
     };
 
-    public static ImageMarkup? Markup(RenderImage? image, string? crop, string sizes, string? fallbackUrl = null, int fallbackWidth = FallbackWidth)
+    public static ImageMarkup? Markup(RenderImage? image, string? crop, string sizes, string? fallbackUrl = null, int fallbackWidth = FallbackWidth, ImageSize? fileSize = null)
     {
-        if (image is null) return fallbackUrl is null ? null : new ImageMarkup(fallbackUrl, null, null, null, null, [], "original");
+        // Storage's image info missing: the file's own size, when the host knows it (never a guessed one).
+        var known = fileSize is { Width: > 0, Height: > 0 } ? fileSize : null;
+        if (image is null) return fallbackUrl is null ? null : new ImageMarkup(fallbackUrl, known?.Width, known?.Height, null, null, [], "original");
         var chosen = Crop(image, crop);
         if (image.Path is not { Length: > 0 } || chosen is null || chosen.Sizes.Count == 0)
         {
             var url = image.Url ?? fallbackUrl;
-            return url is null ? null : new ImageMarkup(url, image.Width, image.Height, null, null, [], "original");
+            if (url is null) return null;
+            // A zero size means "not probed": fall back to the file's size, else leave it out.
+            var own = image.Width > 0 && image.Height > 0 ? new ImageSize(image.Width, image.Height) : known;
+            return new ImageMarkup(url, own?.Width, own?.Height, null, null, [], "original");
         }
         var formats = image.Formats ?? ["jpg"];
         var main = formats.Contains("jpg") ? "jpg" : formats.Contains("jpeg") ? "jpeg" : formats[0];

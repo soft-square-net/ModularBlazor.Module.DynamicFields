@@ -286,6 +286,25 @@ public sealed class RendererTests
     }
 
     [Fact]
+    public void Markup_takes_the_size_from_the_file_when_storages_image_info_is_missing_and_never_guesses()
+    {
+        // No image info at all: the file's own size.
+        Renditions.Markup(null, null, "100vw", "https://files.test/a.jpg", fileSize: new ImageSize(800, 450))!
+            .ShouldBe(new ImageMarkup("https://files.test/a.jpg", 800, 450, null, null, [], "original"));
+        // Unknown everywhere: no size, so the host (Site's WithLeadImageSpace) can reserve space itself.
+        var unknown = Renditions.Markup(null, null, "100vw", "https://files.test/a.jpg")!;
+        (unknown.Width, unknown.Height).ShouldBe((null, null));
+        // Image info that was never probed (0x0): not emitted as a size; the file's size fills in.
+        var image = TestData.Image("f1", 0, 0, "x") with { Path = null, Url = "https://files.test/f1.jpg" };
+        var noSize = Renditions.Markup(image, null, "100vw")!;
+        (noSize.Width, noSize.Height).ShouldBe((null, null));
+        var fromFile = Renditions.Markup(image, null, "100vw", fileSize: new ImageSize(640, 360))!;
+        (fromFile.Width, fromFile.Height).ShouldBe((640, 360));
+        // A half-known file size is no size.
+        Renditions.Markup(null, null, "100vw", "u", fileSize: new ImageSize(640, 0))!.Width.ShouldBeNull();
+    }
+
+    [Fact]
     public void JsonLd_uses_the_child_rules_schema_property()
     {
         var catalog = TestData.Catalog();
