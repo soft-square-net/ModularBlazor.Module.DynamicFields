@@ -36,4 +36,4 @@
 - يُكتب العمودان `Tags` و`Views` بالشكل `|a|b|`، فالبحث عن وسم بعينه هو `Tags contains "|long-read|"`.
 - `Origin` مشتق لكل مستخدم: `starter` (ثبّتتها حزمة النظام)، أو `mine` (أنشأها المستخدم نفسه)، أو `tenant`.
 - `PreviewUrl` هو `/api/storage/public/{tenant}/{fileId}/preview`، ولا تظهر الصورة إلا إذا كان الملف عامًا.
-- البحث مع طيّ الحروف العربية ينتظر إصدار المنصة الذي فيه `FoldArabic`. انظر [template-library.ar.md](template-library.ar.md).
+- البحث في `displays` يطوي الحروف العربية (`FoldArabic()`): أ/إ/آ←ا، ة←ه، ى←ي، ؤ←و، ئ←ي، بلا تشكيل ولا تطويل. المرشّحات لا تُطوى. انظر [template-library.ar.md](template-library.ar.md).

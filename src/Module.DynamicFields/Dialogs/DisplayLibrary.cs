@@ -1,3 +1,4 @@
+using soft.square.net.ModularBlazor.Abstractions.Localization;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -53,39 +54,19 @@ public static class DisplayLibrary
     }
 
     /// <summary>
-    /// Text folded for Arabic search, the template library's rules: أ/إ/آ/ٱ → ا, ة → ه, ى → ي, ؤ → و, ئ → ي, no tashkeel
-    /// and no tatweel, lower case. TODO(L1p): use the Platform's <c>ArabicFold</c> (Abstractions) once it is released,
-    /// so the client highlights with the same rules the lookup engine searches with.
+    /// Text folded for Arabic search with the Platform's <see cref="ArabicFold"/>, so the dialogs match with the same
+    /// rules the lookup engine searches with (أ/إ/آ → ا, ة → ه, ى → ي, ؤ → و, ئ → ي, no tashkeel or tatweel).
     /// </summary>
-    public static string Fold(string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return "";
-        var b = new StringBuilder(text.Length);
-        foreach (var c in text.ToLowerInvariant())
-        {
-            switch (c)
-            {
-                case 'أ' or 'إ' or 'آ' or 'ٱ': b.Append('ا'); break;
-                case 'ة': b.Append('ه'); break;
-                case 'ى': b.Append('ي'); break;
-                case 'ؤ': b.Append('و'); break;
-                case 'ئ': b.Append('ي'); break;
-                case 'ـ': break; // tatweel
-                case >= 'ً' and <= 'ٟ' or 'ٰ': break; // tashkeel
-                default: b.Append(c); break;
-            }
-        }
-        return b.ToString();
-    }
+    public static string Fold(string? text) => string.IsNullOrEmpty(text) ? "" : ArabicFold.Fold(text) ?? "";
 
     /// <summary>Whether a display matches the search box: its titles, description, tags and key, all folded.</summary>
     public static bool Matches(DisplaySummaryDto display, string? query)
     {
-        var q = Fold(query?.Trim());
-        if (q.Length == 0) return true;
+        var q = query?.Trim();
+        if (Fold(q).Length == 0) return true;
         IEnumerable<string?> texts = [
             display.Key, .. display.Title?.Values ?? [], .. display.Description?.Values ?? [], .. display.Tags ?? []];
-        return texts.Any(t => Fold(t).Contains(q, StringComparison.Ordinal));
+        return texts.Any(t => !string.IsNullOrEmpty(t) && ArabicFold.Contains(t, q!));
     }
 
     /// <summary>The displays shown for an origin chip (<c>all</c> or one of the API's origins) and a search.</summary>

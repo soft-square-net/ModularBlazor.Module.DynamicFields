@@ -57,6 +57,7 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public string[] ColumnNames { get; private set; } = [];
     public Func<IServiceProvider, IQueryable<T>>? SourceFunc { get; private set; }
     public string? ParentProperty { get; private set; }
+    public bool FoldsArabic { get; private set; }
 
     public ILookupDefinitionBuilder<T> Key<TKey>(Expression<Func<T, TKey>> key) { KeyExpression = key; return this; }
     public ILookupDefinitionBuilder<T> Text(Expression<Func<T, string>> text) { TextExpression = text; return this; }
@@ -64,6 +65,7 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public ILookupDefinitionBuilder<T> TextField(string property) { TextExpression = PropertyLambda<string>(property); return this; }
     public ILookupDefinitionBuilder<T> Render(Func<LookupItem, string> render) => this;
     public ILookupDefinitionBuilder<T> SearchOn(params string[] properties) { SearchFields = properties; return this; }
+    public ILookupDefinitionBuilder<T> FoldArabic() { FoldsArabic = true; return this; }
     public ILookupDefinitionBuilder<T> Where(Expression<Func<T, bool>> predicate) { Wheres.Add(predicate); return this; }
     public ILookupDefinitionBuilder<T> OrderBy<TValue>(Expression<Func<T, TValue>> order, bool descending = false) { Order = order; return this; }
     public ILookupDefinitionBuilder<T> ParentField(string property) { ParentProperty = property; return this; }

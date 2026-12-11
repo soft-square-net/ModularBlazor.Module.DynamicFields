@@ -191,8 +191,8 @@ them under `/api/dynamicfields/lookups/{name}`, with `/keys` and `POST /query`.
   exact tag is `Tags contains "|long-read|"`; `Origin` is `starter` (installed by a system pack), `mine` (the caller's) or
   `tenant`, derived per caller; `PreviewUrl` is `/api/storage/public/{tenant}/{fileId}/preview`. The migration
   `AddDisplayLibraryMetadata` adds `Tags`, `Views`, `AmpReady` and `PreviewAssetId` and backfills `Views` and `AmpReady`
-  (has an AMP tree) from the listed version. Arabic folding on the search waits for the Platform release with
-  `FoldArabic` (TODO in `DynamicFieldsLookups`).
+  (has an AMP tree) from the listed version. The `displays` search folds Arabic (`FoldArabic()`: أ/إ/آ→ا, ة→ه, ى→ي, ؤ→و,
+  ئ→ي, no tashkeel or tatweel); filters are not folded.
 - Module.Content's posts lookup filters its kind with `valueLookup: "dynamicfields.post-kinds"`; keep that name.
 - The field lookups read columns `fields` already keeps (`Title`, `SchemaType`, `PublishedUrlPrefix`, `LatestVersion`) through a
   `Source(...)` projection (`FieldLookupRow`). No JSON is read, nothing is loaded into memory, and no migration was

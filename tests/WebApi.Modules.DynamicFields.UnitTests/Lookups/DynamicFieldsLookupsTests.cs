@@ -79,6 +79,7 @@ public sealed class DynamicFieldsLookupsTests
     public void DisplaysCarryTheTemplateLibrarysColumnsAndFilters()
     {
         var displays = Declared().Get<DisplayLookupRow>(DynamicFieldsLookups.Displays);
+        displays.FoldsArabic.ShouldBeTrue();
 
         displays.ColumnNames.ShouldBe([
             nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Field), nameof(DisplayLookupRow.Tags), nameof(DisplayLookupRow.Views),

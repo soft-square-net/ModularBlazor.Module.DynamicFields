@@ -73,8 +73,6 @@ public sealed class DynamicFieldsLookups : ILookupModule
             .OrderBy(f => f.Title)
             .Columns(nameof(FieldLookupRow.LatestVersion), nameof(FieldLookupRow.SchemaType));
 
-        // TODO(L1p): turn on Arabic folding on the title search (أ/إ/آ→ا, ة→ه, ى→ي, ؤ/ئ, tashkeel, tatweel) once the
-        // Platform package with LookupFold.Arabic / FoldArabic() is released and this module is bumped to it.
         lookups.For<DisplayLookupRow>(Displays)
             .Label("Displays", "The published displays of each field (card, teaser, full), and your own drafts; pick the field first.")
             .Permission(DynamicFieldsPermissions.Read)
@@ -84,6 +82,7 @@ public sealed class DynamicFieldsLookups : ILookupModule
             .Text("ar", d => d.TitleAr ?? d.TitleEn ?? d.Key)
             .Text("en", d => d.TitleEn ?? d.TitleAr ?? d.Key)
             .SearchOn(nameof(DisplayLookupRow.TitleAr), nameof(DisplayLookupRow.TitleEn), nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Tags))
+            .FoldArabic()
             .ParentField(nameof(DisplayLookupRow.Field))
             .FilterOn(nameof(DisplayLookupRow.Field), "Field", valueLookup: "dynamicfields.fields")
             .FieldLabel(nameof(DisplayLookupRow.Field), "ar", "الحقل")
