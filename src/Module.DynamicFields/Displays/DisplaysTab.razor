@@ -1,6 +1,7 @@
 @inherits DynamicFieldsPageBase
 @inject IModuleDialogs ModuleDialogs
 @using System.Text.Json
+@using soft.square.net.Module.DynamicFields.Dialogs
 @using System.Net.Http.Json
 @using soft.square.net.DynamicFields.Rendering
 @using RenderMode = soft.square.net.DynamicFields.Rendering.RenderMode
@@ -115,6 +116,42 @@
             <div class="mud-input-helper-text">@FitsText(ed.Fits)</div>
           </div>
         </div>
+        <details class="df-display-library" open="@(ed.Description.Count > 0 || ed.Tags.Count > 0 || ed.PreviewAssetId is not null)">
+          <summary class="mud-typography mud-typography-subtitle2">@DfIcons.Svg("library") @L["Template library"]</summary>
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["How the designer's template library shows this display. All optional; versioned with each revision."]</p>
+          @foreach (var lang in Languages)
+          {
+            var l = lang;
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dd-{l}")">@(l == "ar" ? L["Description (Arabic)"] : L["Description (English)"])</label>
+              <div class="mud-input-wrapper"><textarea id="@($"dd-{l}")" class="mud-input-slot" rows="2" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="300" disabled="@readOnly"
+                     value="@ed.Description.GetValueOrDefault(l)" @onchange="e => SetDescription(l, e.Value)"></textarea></div>
+            </div>
+          }
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="dd-tags">@L["Tags"]</label>
+            <div class="mud-input-wrapper"><input id="dd-tags" class="mud-input-slot" dir="auto" maxlength="500" disabled="@readOnly"
+                   value="@string.Join("، ", ed.Tags)" @onchange="e => SetTags(e.Value)" /></div>
+            <div class="mud-input-helper-text">@L["Separate tags with commas, e.g. مقال-طويل، صورة"]</div>
+          </div>
+          <div class="mud-input-control">
+            <span class="mud-input-label">@L["Preview image"]</span>
+            <div class="mn-row-actions">
+              @if (ed.PreviewAssetId is { } preview)
+              {
+                <code dir="ltr">@preview</code>
+                <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@readOnly" @onclick="() => SetPreview(null)">
+                  @DfIcons.Svg("x") @L["Remove"]</button>
+              }
+              else { <span class="mn-muted">@L["None: the library draws a live preview."]</span> }
+              @if (ModuleDialogs.FindProvider(PickerCapabilities.Asset) is not null)
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@readOnly" @onclick="PickPreviewAsync">
+                  @DfIcons.Svg("image") @L["Choose an image…"]</button>
+              }
+            </div>
+          </div>
+        </details>
         <div class="df-display-status">
           <code>@ed.Key</code>
           @if (_detail is { } det)
@@ -555,6 +592,31 @@
     Touched();
   }
 
+  private void SetDescription(string language, object? value)
+  {
+    _editor!.Description[language] = value?.ToString() ?? "";
+    Touched();
+  }
+
+  private void SetTags(object? value)
+  {
+    _editor!.Tags = DisplayEditor.ParseTags(value?.ToString());
+    Touched();
+  }
+
+  private void SetPreview(string? assetId)
+  {
+    _editor!.PreviewAssetId = assetId;
+    Touched();
+  }
+
+  /// <summary>The preview image, picked with whichever module provides <c>picker:asset</c> (public images only: the library shows it to anyone).</summary>
+  private async Task PickPreviewAsync()
+  {
+    var picked = await ModuleDialogs.PickAsync(PickerCapabilities.Asset, new PickerParameters(Accept: "image/*", PublicOnly: true));
+    if (picked?.Ids.FirstOrDefault() is { } id) SetPreview(id);
+  }
+
   private void SetFits(object? value)
   {
     _editor!.Fits = value?.ToString();
@@ -715,7 +777,8 @@
   {
     if (_editor is null || _revision == 0) return;
     var revision = _editor;
-    _editor = new DisplayEditor(revision.Key, revision.Title, _draftWhileViewing?.Fits, revision.ToTrees());
+    _editor = new DisplayEditor(revision.Key, revision.Title, _draftWhileViewing?.Fits, revision.ToTrees())
+      .WithLibrary(revision.Description, revision.Tags, revision.PreviewAssetId);
     _draftWhileViewing = null;
     _revision = 0;
     _selected = _editor.Tree(_editor.SourceOf(_device));

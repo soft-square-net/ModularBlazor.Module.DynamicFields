@@ -21,7 +21,7 @@ public sealed class DynamicFieldsLookupsTests
     {
         var builder = Declared();
 
-        builder.Lookups.Select(l => l.Name).ShouldBe(["post-kinds", "fields", "displays"]);
+        builder.Lookups.Select(l => l.Name).ShouldBe(["post-kinds", "fields", "displays", "display-tags"]);
         foreach (var lookup in builder.Lookups) lookup.Check();
     }
 
@@ -71,7 +71,38 @@ public sealed class DynamicFieldsLookupsTests
 
         displays.ParentProperty.ShouldBe(nameof(DisplayLookupRow.Field));
         displays.CultureTexts.Keys.ShouldBe(["ar", "en"], ignoreOrder: true);
-        displays.ColumnNames.ShouldBe([nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Field)]);
-        displays.SearchFields.ShouldBe([nameof(DisplayLookupRow.TitleAr), nameof(DisplayLookupRow.TitleEn), nameof(DisplayLookupRow.Key)]);
+        displays.SearchFields.ShouldBe([nameof(DisplayLookupRow.TitleAr), nameof(DisplayLookupRow.TitleEn), nameof(DisplayLookupRow.Key),
+            nameof(DisplayLookupRow.Tags)]);
+    }
+
+    [Fact]
+    public void DisplaysCarryTheTemplateLibrarysColumnsAndFilters()
+    {
+        var displays = Declared().Get<DisplayLookupRow>(DynamicFieldsLookups.Displays);
+        displays.FoldsArabic.ShouldBeTrue();
+
+        displays.ColumnNames.ShouldBe([
+            nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Field), nameof(DisplayLookupRow.Tags), nameof(DisplayLookupRow.Views),
+            nameof(DisplayLookupRow.AmpReady), nameof(DisplayLookupRow.Origin), nameof(DisplayLookupRow.PreviewUrl), nameof(DisplayLookupRow.Published)]);
+        displays.Filters.Select(f => f.Property).ShouldBe([
+            nameof(DisplayLookupRow.Field), nameof(DisplayLookupRow.Tags), nameof(DisplayLookupRow.Views), nameof(DisplayLookupRow.AmpReady),
+            nameof(DisplayLookupRow.Origin), nameof(DisplayLookupRow.Published)]);
+        // The tag chips pick their values from display-tags; the field filter from the fields lookup.
+        displays.Filters.Single(f => f.Property == nameof(DisplayLookupRow.Tags)).ValueLookup.ShouldBe("dynamicfields.display-tags");
+        displays.Filters.Single(f => f.Property == nameof(DisplayLookupRow.Field)).ValueLookup.ShouldBe("dynamicfields.fields");
+        // Arabic first: every filter has an Arabic label.
+        foreach (var (property, _, _) in displays.Filters) displays.FieldLabels.ShouldContainKey((property, "ar"));
+        displays.FieldLabels[(nameof(DisplayLookupRow.AmpReady), "ar")].ShouldBe("جاهز لـ AMP");
+        displays.ColumnDisplays[nameof(DisplayLookupRow.PreviewUrl)].ShouldBe("hidden");
+    }
+
+    [Fact]
+    public void DisplayTagsListTagsByThemselves()
+    {
+        var tags = Declared().Get<DisplayTagRow>(DynamicFieldsLookups.DisplayTags);
+
+        tags.SearchFields.ShouldBe([nameof(DisplayTagRow.Tag)]);
+        tags.RequiredPermission.ShouldBe(DynamicFieldsPermissions.Read);
+        tags.SourceFunc.ShouldNotBeNull();
     }
 }

@@ -19,6 +19,10 @@ public sealed class DisplayConfiguration : IEntityTypeConfiguration<FieldDisplay
         // The newest revision's titles, for the dynamicfields.displays lookup (set when publishing).
         display.Property(d => d.PublishedTitleAr).HasMaxLength(DisplayRules.TitleMaxLength);
         display.Property(d => d.PublishedTitleEn).HasMaxLength(DisplayRules.TitleMaxLength);
+        // The listed version's library metadata (|a|b| lists), for the lookup's filters. Arabic tags: Unicode columns.
+        display.Property(d => d.Tags).HasMaxLength(DisplayRules.MaxTags * (DisplayRules.TagMaxLength + 1) + 1);
+        display.Property(d => d.Views).HasMaxLength(64);
+        display.Property(d => d.PreviewAssetId).HasMaxLength(64);
         display.Property(d => d.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         display.Property(d => d.Version).IsConcurrencyToken();
         display.Ignore(d => d.Draft);

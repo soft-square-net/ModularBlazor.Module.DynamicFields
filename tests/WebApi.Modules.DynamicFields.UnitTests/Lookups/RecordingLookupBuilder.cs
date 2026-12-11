@@ -57,6 +57,7 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public string[] ColumnNames { get; private set; } = [];
     public Func<IServiceProvider, IQueryable<T>>? SourceFunc { get; private set; }
     public string? ParentProperty { get; private set; }
+    public bool FoldsArabic { get; private set; }
 
     public ILookupDefinitionBuilder<T> Key<TKey>(Expression<Func<T, TKey>> key) { KeyExpression = key; return this; }
     public ILookupDefinitionBuilder<T> Text(Expression<Func<T, string>> text) { TextExpression = text; return this; }
@@ -64,6 +65,7 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
     public ILookupDefinitionBuilder<T> TextField(string property) { TextExpression = PropertyLambda<string>(property); return this; }
     public ILookupDefinitionBuilder<T> Render(Func<LookupItem, string> render) => this;
     public ILookupDefinitionBuilder<T> SearchOn(params string[] properties) { SearchFields = properties; return this; }
+    public ILookupDefinitionBuilder<T> FoldArabic() { FoldsArabic = true; return this; }
     public ILookupDefinitionBuilder<T> Where(Expression<Func<T, bool>> predicate) { Wheres.Add(predicate); return this; }
     public ILookupDefinitionBuilder<T> OrderBy<TValue>(Expression<Func<T, TValue>> order, bool descending = false) { Order = order; return this; }
     public ILookupDefinitionBuilder<T> ParentField(string property) { ParentProperty = property; return this; }
@@ -92,9 +94,18 @@ public sealed class RecordedLookup<T>(string name) : ILookupDefinitionBuilder<T>
 
     /// <summary>A search as the host runs it: the fixed filters, eq filters, a contains search on the search fields, the order, a page.</summary>
     public List<(string Key, string Text)> Search(IServiceProvider services, string? q = null, IReadOnlyDictionary<string, object>? eq = null, int take = 20,
-        string? parent = null, string? culture = null)
+        string? parent = null, string? culture = null, IReadOnlyDictionary<string, string>? containsFilters = null)
     {
         var query = Filtered(services, eq);
+        foreach (var (field, value) in containsFilters ?? new Dictionary<string, string>())
+        {
+            // A text filter's contains, as the host runs it (null never matches).
+            if (Filters.All(f => f.Property != field)) throw new ArgumentException($"Lookup '{Name}' does not filter on '{field}'.");
+            var x = Expression.Parameter(typeof(T), "x");
+            var body = Expression.AndAlso(Expression.NotEqual(Expression.Property(x, field), Expression.Constant(null, typeof(string))),
+                Expression.Call(Expression.Property(x, field), typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!, Expression.Constant(value)));
+            query = query.Where(Expression.Lambda<Func<T, bool>>(body, x));
+        }
         if (parent is not null)
         {
             var p = Expression.Parameter(typeof(T), "x");

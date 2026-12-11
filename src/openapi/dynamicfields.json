@@ -450,6 +450,45 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Create a new display as a draft (needs dynamicfields.displays.draft or dynamicfields.displays); it never changes an existing display or publishes. Without a key, one is made from the English title.",
+        "operationId": "DynamicFields_CreateDisplayDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/dynamicfields/fields/{key}/displays/{display}": {
@@ -2064,6 +2103,30 @@
             "items": {
               "$ref": "#/components/schemas/DisplayIssue"
             }
+          },
+          "description": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2084,6 +2147,30 @@
             "$ref": "#/components/schemas/DisplayTrees"
           },
           "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
             "type": [
               "null",
               "string"
@@ -2436,6 +2523,57 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "views": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "ampReady": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "published": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -2487,6 +2625,24 @@
                 "$ref": "#/components/schemas/DisplayNode"
               }
             ]
+          }
+        }
+      },
+      "DraftCreate": {
+        "required": [
+          "key",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draft": {
+            "$ref": "#/components/schemas/DisplayDraft"
           }
         }
       },

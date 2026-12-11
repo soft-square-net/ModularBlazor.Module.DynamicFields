@@ -15,12 +15,13 @@ public sealed class DisplayTitleColumnsTests
         display.Publish(DisplayRules.Check("block.image", "card", display.Draft, [ImageV1], publishing: true), "u1", Now);
 
     [Fact]
-    public void ADraftHasNoPublishedTitles()
+    public void ANeverPublishedDraftListsItsOwnTitles()
     {
+        // The template library lists its author's drafts, so the listed titles are the draft's until the first revision.
         var display = Draft(new Dictionary<string, string> { ["en"] = "Card", ["ar"] = "بطاقة" });
 
-        display.PublishedTitleAr.ShouldBeNull();
-        display.PublishedTitleEn.ShouldBeNull();
+        display.PublishedTitleAr.ShouldBe("بطاقة");
+        display.PublishedTitleEn.ShouldBe("Card");
     }
 
     [Fact]

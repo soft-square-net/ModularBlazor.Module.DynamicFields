@@ -40,6 +40,22 @@ public sealed class FieldDisplay : AggregateRoot<int>, ITenantOwned
     /// <summary>The newest published revision's English title (<c>en</c>, else <c>en-*</c>), like <see cref="PublishedTitleAr"/>.</summary>
     public string? PublishedTitleEn { get; private set; }
 
+    // ---- The listed version's metadata, in columns for the dynamicfields.displays lookup (filters run in SQL). The
+    // listed version is the newest published revision; before the first, the draft (the template library lists its
+    // author's own drafts). The titles above follow the same rule. ----
+
+    /// <summary>The listed version's tags, written <c>|long-read|photo|</c> (null: none), so a tag filter is a <c>contains "|tag|"</c>.</summary>
+    public string? Tags { get; private set; }
+
+    /// <summary>The devices the listed version has a tree for, written <c>|default|mobile|amp|</c> (<see cref="DisplayRules.Views"/>).</summary>
+    public string Views { get; private set; } = "|default|";
+
+    /// <summary>Whether the listed version is ready for AMP (<see cref="DisplayRules.AmpReady"/>).</summary>
+    public bool AmpReady { get; private set; }
+
+    /// <summary>The listed version's curated preview image (a Storage file id), or null.</summary>
+    public string? PreviewAssetId { get; private set; }
+
     /// <summary>Whether the draft changed since the newest revision (true before the first).</summary>
     public bool HasDraftChanges { get; private set; }
 
@@ -91,21 +107,41 @@ public sealed class FieldDisplay : AggregateRoot<int>, ITenantOwned
         if (check.HasErrors) throw new DomainException($"Display '{Key}' of '{FieldKey}' does not fit its field: {string.Join("; ", check.Errors)}");
 
         var snapshot = new DisplaySnapshot(FieldKey, Key, LatestRevision + 1, check.Draft.Title, check.Fits.ToString(), check.CheckedThrough,
-            check.Draft.Trees);
+            check.Draft.Trees)
+        {
+            Description = check.Draft.Description, Tags = check.Draft.Tags, PreviewAssetId = check.Draft.PreviewAssetId
+        };
         var revision = new DisplayRevision(snapshot, publishedBy, now);
         _revisions.Add(revision);
         SetDraftJson(check.Draft);
         LatestRevision = snapshot.Revision;
-        PublishedTitleAr = TitleIn(snapshot.Title, "ar");
-        PublishedTitleEn = TitleIn(snapshot.Title, "en");
+        List(check);
         HasDraftChanges = false;
         UpdatedAt = now;
         Version++;
         return revision;
     }
 
+    /// <summary>Writes the listed version's columns from a check of it (the published one, or the draft before the first revision).</summary>
+    private void List(DisplayCheck check)
+    {
+        PublishedTitleAr = TitleIn(check.Draft.Title, "ar");
+        PublishedTitleEn = TitleIn(check.Draft.Title, "en");
+        Tags = JoinList(check.Draft.Tags);
+        Views = JoinList(DisplayRules.Views(check.Draft.Trees)) ?? "|default|";
+        AmpReady = DisplayRules.AmpReady(check);
+        PreviewAssetId = check.Draft.PreviewAssetId;
+    }
+
+    /// <summary><c>|a|b|</c>, or null for none: a list in one column that SQL can filter with <c>contains "|a|"</c>.</summary>
+    public static string? JoinList(IReadOnlyList<string>? items) => items is { Count: > 0 } ? "|" + string.Join('|', items) + "|" : null;
+
+    /// <summary>The items of a <see cref="JoinList"/> column.</summary>
+    public static IReadOnlyList<string> SplitList(string? column) =>
+        string.IsNullOrEmpty(column) ? [] : column.Split('|', StringSplitOptions.RemoveEmptyEntries);
+
     /// <summary>The text for a language: its own (<c>ar</c>), else the first of a region of it (<c>ar-EG</c>).</summary>
-    internal static string? TitleIn(IReadOnlyDictionary<string, string> title, string language) =>
+    public static string? TitleIn(IReadOnlyDictionary<string, string> title, string language) =>
         title.TryGetValue(language, out var text) ? text
         : title.Where(t => t.Key.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase)).OrderBy(t => t.Key, StringComparer.Ordinal)
             .Select(t => t.Value).FirstOrDefault();
@@ -122,6 +158,7 @@ public sealed class FieldDisplay : AggregateRoot<int>, ITenantOwned
         Belongs(check);
         if (check.HasErrors) throw new DomainException($"Display '{Key}' of '{FieldKey}' does not fit its field: {string.Join("; ", check.Errors)}");
         SetDraftJson(check.Draft);
+        if (LatestRevision == 0) List(check);
         HasDraftChanges = true;
         UpdatedAt = now;
     }

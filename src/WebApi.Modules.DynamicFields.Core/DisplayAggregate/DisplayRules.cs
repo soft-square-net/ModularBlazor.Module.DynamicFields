@@ -106,6 +106,13 @@ public static partial class DisplayRules
     public const int MaxOptionsLength = 4000;
     public const int MaxDisplaysPerField = 50;
 
+    /// <summary>Tags on one display (the template library's chips), and the length of one.</summary>
+    public const int MaxTags = 12;
+    public const int TagMaxLength = 40;
+
+    /// <summary>A display's description, per language (the template library's cards).</summary>
+    public const int DescriptionMaxLength = 300;
+
     /// <summary>The key of a page display, which must show the SEO roles.</summary>
     public const string FullKey = "full";
 
@@ -134,6 +141,23 @@ public static partial class DisplayRules
     /// <summary>A language: <c>en</c>, <c>ar</c>, <c>ar-EG</c>, <c>zh-Hant</c>.</summary>
     [GeneratedRegex("^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")]
     private static partial Regex LanguagePattern();
+
+    /// <summary>
+    /// A tag: lowercase words of letters (any script, so Arabic tags work: <c>مقال-طويل</c>) and digits joined by '-':
+    /// <c>long-read</c>, <c>photo</c>.
+    /// </summary>
+    [GeneratedRegex(@"^[\p{Ll}\p{Lo}\p{Nd}]+(?:-[\p{Ll}\p{Lo}\p{Nd}]+)*$")]
+    private static partial Regex TagPattern();
+
+    /// <summary>A tag as it is stored: trimmed, lower case, spaces and '_' as '-'; null when empty.</summary>
+    public static string? NormalizeTag(string? tag)
+    {
+        var t = string.Join('-', (tag ?? "").Trim().ToLowerInvariant().Split([' ', '_', '\t'], StringSplitOptions.RemoveEmptyEntries));
+        return t.Length == 0 ? null : t;
+    }
+
+    /// <summary>Whether a (normalized) tag is valid: <see cref="TagPattern"/>, at most <see cref="TagMaxLength"/> characters.</summary>
+    public static bool IsTag(string? tag) => tag is { Length: > 0 and <= TagMaxLength } && TagPattern().IsMatch(tag);
 
     public static bool IsKey(string? key) => key is { Length: > 0 and <= KeyMaxLength } && KeyPattern().IsMatch(key);
 
@@ -181,6 +205,12 @@ public static partial class DisplayRules
         var issues = new List<DisplayIssue>();
 
         var title = Languages(draft.Title, "/title", "A display's title", TitleMaxLength, required: true, issues) ?? new Dictionary<string, string>();
+        var description = Languages(draft.Description, "/description", "A display's description", DescriptionMaxLength, required: false, issues);
+        var tags = Tags(draft.Tags, issues);
+        var previewAssetId = Trimmed(draft.PreviewAssetId);
+        if (previewAssetId is not null && !Guid.TryParse(previewAssetId, out _))
+            issues.Add(new("/previewAssetId", $"'{previewAssetId}' is not a file id (a GUID from the file picker)."));
+        draft = draft with { Description = description, Tags = tags, PreviewAssetId = previewAssetId };
 
         // The field versions it fits: given, or from the newest on.
         var latest = versions.Count == 0 ? 0 : versions.Max(v => v.Version);
@@ -226,7 +256,7 @@ public static partial class DisplayRules
         }
 
         var checkedThrough = fits.From == 0 ? 0 : versions.Where(v => fits.Includes(v.Version)).Select(v => v.Version).DefaultIfEmpty(0).Max();
-        return new DisplayCheck(fieldKey, key, new DisplayDraft(title, trees, fits.From == 0 ? draft.Fits?.Trim() : fits.ToString()),
+        return new DisplayCheck(fieldKey, key, draft with { Title = title, Trees = trees, Fits = fits.From == 0 ? draft.Fits?.Trim() : fits.ToString() },
             fits, checkedThrough, issues, publishing);
     }
 
@@ -503,6 +533,37 @@ public static partial class DisplayRules
         }
         return result;
     }
+
+    /// <summary>The tags as stored (normalized, duplicates dropped, in the order given); null when there are none.</summary>
+    private static IReadOnlyList<string>? Tags(IReadOnlyList<string>? tags, List<DisplayIssue> issues)
+    {
+        if (tags is null || tags.Count == 0) return null;
+        var result = new List<string>();
+        for (var i = 0; i < tags.Count; i++)
+        {
+            if (NormalizeTag(tags[i]) is not { } tag) continue;
+            if (!IsTag(tag))
+                issues.Add(new($"/tags/{i}", $"'{tags[i]}' is not a tag: words of letters and digits joined by '-' (long-read, مقال-طويل), at most {TagMaxLength} characters."));
+            else if (!result.Contains(tag, StringComparer.Ordinal)) result.Add(tag);
+        }
+        if (result.Count > MaxTags) issues.Add(new("/tags", $"At most {MaxTags} tags."));
+        return result.Count == 0 ? null : result;
+    }
+
+    /// <summary>
+    /// The devices a display has a tree of its own for, <c>default</c> first (<c>default</c>, <c>mobile</c>,
+    /// <c>tablet</c>, <c>desktop</c>, <c>amp</c>); <c>default</c> serves every device without one.
+    /// </summary>
+    public static IReadOnlyList<string> Views(DisplayTrees trees) =>
+        [.. trees.Present().Select(t => t.Device.ToString().ToLowerInvariant())];
+
+    /// <summary>
+    /// Whether a checked display is ready for AMP: it has an AMP tree of its own and the check found no problem in it
+    /// (counting the problems that became warnings only because the tenant's AMP is off).
+    /// </summary>
+    public static bool AmpReady(DisplayCheck check) =>
+        check.Draft.Trees?.Amp is not null
+        && !check.Issues.Any(i => IsAmpPath(i.Path) && (!i.Warning || i.Message.EndsWith(AmpOffNote, StringComparison.Ordinal)));
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

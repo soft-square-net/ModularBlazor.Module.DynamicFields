@@ -78,6 +78,8 @@ var webApi = builder.AddProject<Projects.WebApi>("webapi", launchProfileName: nu
     .WithEnvironment("Access__DevGrants__1__Tenant", "acme")
     .WithEnvironment("Access__DevGrants__1__Email", "editor@modular.local")
     .WithEnvironment("Access__DevGrants__1__Permissions__0", "dynamicfields.read")
+    // As a designer who may arrange posts: save a field template (a display draft), never change or publish displays.
+    .WithEnvironment("Access__DevGrants__1__Permissions__1", "dynamicfields.displays.draft")
     .WaitFor(identity)
     .WithHttpHealthCheck("/health");
 if (mode == "dev")

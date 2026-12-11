@@ -21,7 +21,7 @@ internal static class FieldVersions
 /// <summary>A field's displays by key, with what each fits.</summary>
 public sealed record ListDisplaysQuery(string Field) : IQuery<Result<IReadOnlyList<DisplaySummaryDto>>>;
 
-public sealed class ListDisplaysHandler(IReadRepository<FieldDefinition> fields, IReadRepository<FieldDisplay> displays)
+public sealed class ListDisplaysHandler(IReadRepository<FieldDefinition> fields, IReadRepository<FieldDisplay> displays, IAccessScopes access)
     : IQueryHandler<ListDisplaysQuery, Result<IReadOnlyList<DisplaySummaryDto>>>
 {
     public async ValueTask<Result<IReadOnlyList<DisplaySummaryDto>>> Handle(ListDisplaysQuery query, CancellationToken ct)
@@ -30,7 +30,7 @@ public sealed class ListDisplaysHandler(IReadRepository<FieldDefinition> fields,
             return Result<IReadOnlyList<DisplaySummaryDto>>.NotFound(FieldResults.NotFoundMessage(query.Field));
         var latest = versions.Count == 0 ? null : versions[^1];
         var list = await displays.ListAsync(new DisplaysOfFieldSpec(query.Field), ct);
-        return Result<IReadOnlyList<DisplaySummaryDto>>.Success([.. list.Select(d => DisplayDtos.Summary(d, latest))]);
+        return Result<IReadOnlyList<DisplaySummaryDto>>.Success([.. list.Select(d => DisplayDtos.Summary(d, latest, access.UserId))]);
     }
 }
 
@@ -104,6 +104,86 @@ public sealed class SaveDisplayDraftHandler(IReadRepository<FieldDefinition> fie
             await displays.UpdateAsync(display, ct);
         }
         return DisplayDtos.Draft(display, [.. check.Warnings]);
+    }
+}
+
+// ---- POST /fields/{key}/displays ----
+
+/// <summary>
+/// Create a new display as a draft: the template library's "save the current look as a template" (the dialog
+/// <c>Module.DynamicFields/save-display-draft</c>). It needs <see cref="DynamicFieldsPermissions.DisplaysDraft"/> or
+/// <see cref="DynamicFieldsPermissions.Displays"/>; it never changes an existing display and never publishes, so the
+/// draft waits for someone with <c>dynamicfields.displays</c>. <paramref name="Key"/> null: a free key is made from the
+/// English title, else <c>template</c> (<c>side-by-side</c>, <c>side-by-side-2</c>). Only holders of
+/// <c>dynamicfields.displays</c> may create a page display (<c>full</c>, <c>full-…</c>).
+/// </summary>
+public sealed record CreateDisplayDraftCommand(string Field, string? Key, DisplayDraft Draft) : ICommand<Result<DisplayDetailDto>>;
+
+public sealed class CreateDisplayDraftHandler(IReadRepository<FieldDefinition> fields, IRepository<FieldDisplay> displays, IAccessScopes access,
+    TimeProvider clock, TenantAmp amp, ITenantContext tenant) : ICommandHandler<CreateDisplayDraftCommand, Result<DisplayDetailDto>>
+{
+    public async ValueTask<Result<DisplayDetailDto>> Handle(CreateDisplayDraftCommand command, CancellationToken ct)
+    {
+        if (access.UserId is not { Length: > 0 } me) return Result<DisplayDetailDto>.Unauthorized("Sign in first.");
+        var full = await access.HasPermissionAsync(DynamicFieldsPermissions.Displays, ct);
+        if (!full && !await access.HasPermissionAsync(DynamicFieldsPermissions.DisplaysDraft, ct))
+            return Result<DisplayDetailDto>.Forbidden($"Saving a display draft needs {DynamicFieldsPermissions.DisplaysDraft}.");
+        if (command.Draft is null) return Result<DisplayDetailDto>.Invalid(new ValidationError("draft", "The draft is missing."));
+        var given = string.IsNullOrWhiteSpace(command.Key) ? null : command.Key.Trim();
+        if (given is not null && !DisplayRules.IsKey(given))
+            return Result<DisplayDetailDto>.Invalid(new ValidationError("key", $"A display key is lowercase words joined by '-' (e.g. card, list-item): '{given}'."));
+        if (given is not null && !full && DisplayRules.IsPageKey(given))
+            return Result<DisplayDetailDto>.Forbidden($"A page display ('{given}') needs {DynamicFieldsPermissions.Displays}.");
+        if (await FieldVersions.OfAsync(fields, command.Field, ct) is not { } versions)
+            return Result<DisplayDetailDto>.NotFound(FieldResults.NotFoundMessage(command.Field));
+
+        var taken = (await displays.ListAsync(new DisplaysOfFieldSpec(command.Field), ct)).Select(d => d.Key).ToHashSet(StringComparer.Ordinal);
+        if (taken.Count >= DisplayRules.MaxDisplaysPerField)
+            return Result<DisplayDetailDto>.Conflict($"Field '{command.Field}' has {DisplayRules.MaxDisplaysPerField} displays, the most it can have.");
+        string key;
+        if (given is not null)
+        {
+            if (taken.Contains(given)) return Result<DisplayDetailDto>.Conflict($"Field '{command.Field}' already has a display '{given}'.");
+            key = given;
+        }
+        else key = DisplayKeys.Free(DisplayKeys.From(command.Draft.Title), taken);
+
+        var check = DisplayRules.Check(command.Field, key, command.Draft, versions, amp: await amp.OnAsync(tenant.TenantId, ct));
+        if (check.HasErrors) return DisplayResults.Invalid<DisplayDetailDto>(check);
+
+        var display = FieldDisplay.Create(check, me, clock.GetUtcNow());
+        await displays.AddAsync(display, ct);
+        return DisplayDtos.Draft(display, [.. check.Warnings]);
+    }
+}
+
+/// <summary>Display keys made from a title, for drafts saved without one.</summary>
+public static class DisplayKeys
+{
+    /// <summary>A key from the English title (<c>Side by side</c> → <c>side-by-side</c>), else <c>template</c>; never a page key.</summary>
+    public static string From(IReadOnlyDictionary<string, string>? title)
+    {
+        var text = title is null ? null : FieldDisplay.TitleIn(title, "en");
+        var words = new List<string>();
+        var word = new System.Text.StringBuilder();
+        foreach (var c in (text ?? "").ToLowerInvariant())
+        {
+            if (c is >= 'a' and <= 'z' or >= '0' and <= '9') word.Append(c);
+            else if (word.Length > 0) { words.Add(word.ToString()); word.Clear(); }
+        }
+        if (word.Length > 0) words.Add(word.ToString());
+        var key = string.Join('-', words);
+        while (key.Length > 0 && !char.IsAsciiLetterLower(key[0])) key = key[1..].TrimStart('-');
+        if (key.Length > DisplayRules.KeyMaxLength - 4) key = key[..(DisplayRules.KeyMaxLength - 4)].TrimEnd('-');
+        return key.Length == 0 || !DisplayRules.IsKey(key) || DisplayRules.IsPageKey(key) ? "template" : key;
+    }
+
+    /// <summary><paramref name="key"/>, or the first of <c>key-2</c>, <c>key-3</c>, … that no display of the field has.</summary>
+    public static string Free(string key, IReadOnlySet<string> taken)
+    {
+        if (!taken.Contains(key)) return key;
+        for (var n = 2; ; n++)
+            if (!taken.Contains($"{key}-{n}")) return $"{key}-{n}";
     }
 }
 
