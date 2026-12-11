@@ -39,6 +39,7 @@ public sealed class DynamicFieldsRoutes : ICarterModule
         Displays.Get.Map(fieldDisplays);
         Displays.Compare.Map(fieldDisplays);
         Displays.SaveDraft.Map(fieldDisplays);
+        Displays.CreateDraft.Map(fieldDisplays);
         Displays.CheckDraft.Map(fieldDisplays);
         Displays.Publish.Map(fieldDisplays);
         Displays.Delete.Map(fieldDisplays);

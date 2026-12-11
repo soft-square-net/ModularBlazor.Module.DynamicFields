@@ -1,0 +1,180 @@
+@attribute [ClientDialog(DisplayLibrary.PickId, Title = "اختر قالبًا", MaxWidth = "960px", Provides = new[] { DisplayLibrary.PickCapability }, Permissions = new[] { DisplayLibrary.ReadPermission })]
+@using System.Globalization
+@using soft.square.net.DynamicFields.Rendering
+@using RM = soft.square.net.DynamicFields.Rendering.Model
+@inherits DynamicFieldsPageBase
+
+@*
+  Dialog "Module.DynamicFields/pick-display" (picker:display): choose one of a field's displays (field templates), Arabic
+  first and in RTL. Any module opens it by capability (IModuleDialogs.PickAsync("picker:display", ...)); DynamicFields
+  reads its own data and checks its own permission (dynamicfields.read).
+    parameters  PickerParameters: { "multiple": false, "selected": ["block.image/card"], "values": ["block.image"] }
+                values[0] is the field key (required).
+    result      PickerResult: { "ids": ["block.image/side-by-side"],
+                                "items": [{ "id": "block.image/side-by-side", "text": "جنبًا إلى جنب", "detail": "side-by-side" }] }
+                ids are {field}/{display}, the keys of the dynamicfields.displays lookup; cancel: no result.
+*@
+
+<div class="mud-dialog-content df-library" dir="@_dir" lang="@_culture.TwoLetterISOLanguageName">
+  @if (!MayPick)
+  {
+    <p class="mud-typography mud-typography-body2 df-library-refused" role="alert">@DfIcons.Svg("lock") @L["You don't have the permission to browse templates (dynamicfields.read)."]</p>
+  }
+  else if (_field is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="alert">@L["No field was given: open this picker with the field key in values[0]."]</p>
+  }
+  else
+  {
+    <div class="df-library-bar">
+      <div class="mud-input-control df-library-search">
+        <label class="mud-input-label" for="dl-search">@DfIcons.Svg("search") @L["Search templates"]</label>
+        <div class="mud-input-wrapper"><input id="dl-search" class="mud-input-slot" type="search" dir="auto" value="@_query" @oninput="e => _query = e.Value?.ToString()" /></div>
+      </div>
+      <div class="df-library-chips" role="group" aria-label="@L["Origin"]">
+        @foreach (var origin in DisplayLibrary.Origins)
+        {
+          var o = origin;
+          <button type="button" class="mn-chip @(o == _origin ? "is-selected" : null)" aria-pressed="@(o == _origin ? "true" : "false")" @onclick="() => _origin = o">@OriginText(o)</button>
+        }
+      </div>
+    </div>
+
+    @if (Busy && _displays is null)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted" role="status">@L["Loading templates…"]</p>
+    }
+    else if (Error is { } error)
+    {
+      <p class="mud-typography mud-typography-body2 df-warn" role="alert">@error</p>
+    }
+    else
+    {
+      var shown = DisplayLibrary.Filter(_displays ?? [], _origin, _query);
+      <p class="mud-typography mud-typography-caption mn-muted" role="status" aria-live="polite">@L["{0} templates", shown.Count.ToString(_culture)]</p>
+      <ul class="df-library-cards" role="listbox" aria-multiselectable="@(_multiple ? "true" : "false")" aria-label="@L["Templates"]">
+        @foreach (var display in shown)
+        {
+          var d = display;
+          var id = $"{d.Field}/{d.Key}";
+          var selected = _selected.Contains(id);
+          <li class="df-library-card @(selected ? "is-selected" : null)" role="option" aria-selected="@(selected ? "true" : "false")" tabindex="0"
+              @onclick="() => Toggle(id)" @onkeydown="e => KeyAsync(e, id)">
+            <div class="df-library-preview">
+              @if (_trees.TryGetValue(d.Key, out var trees))
+              {
+                <DisplaySkeleton Trees="trees" Culture="@_culture.TwoLetterISOLanguageName" Dir="@_dir" />
+              }
+              else
+              {
+                <div class="df-library-nopreview" aria-hidden="true">@DfIcons.Svg("library", 28)</div>
+              }
+            </div>
+            <strong class="df-library-title">@DisplayLibrary.TitleOf(d.Title, d.Key, _culture)</strong>
+            @if (d.Description is { Count: > 0 } description)
+            {
+              <span class="mud-typography mud-typography-body2 mn-muted">@DisplayLibrary.TitleOf(description, null, _culture)</span>
+            }
+            <span class="df-library-meta">
+              <span class="mn-chip">@OriginText(d.Origin ?? DisplayOriginsClient.Tenant)</span>
+              @if (d.Published == false) { <span class="mn-chip df-warn">@L["draft"]</span> }
+              @if (d.AmpReady == true) { <span class="mn-chip">AMP</span> }
+              @foreach (var tag in d.Tags ?? []) { <span class="mn-chip">@DfIcons.Svg("tag", 12) @tag</span> }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>
+<div class="mud-dialog-actions" dir="@_dir">
+  <button type="button" class="mud-button-root mud-button-text" @onclick="() => Dialog.Cancel()">@L["Cancel"]</button>
+  <button type="button" class="mud-button-root mud-button-filled mud-button-primary" disabled="@(!MayPick || _selected.Count == 0)" @onclick="Pick">
+    @DfIcons.Svg("check") @L["Choose"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+  [Inject] private IUserPermissions Permissions { get; set; } = default!;
+
+  private CultureInfo _culture = CultureInfo.CurrentUICulture;
+  private string _dir = "rtl";
+  private string? _field;
+  private bool _multiple;
+  private readonly List<string> _selected = [];
+  private string _origin = "all";
+  private string? _query;
+  private IReadOnlyList<DisplaySummaryDto>? _displays;
+  private readonly Dictionary<string, RM.DisplayTrees> _trees = new(StringComparer.Ordinal);
+
+  /// <summary>Only users with dynamicfields.read browse templates; the API refuses the others too.</summary>
+  private bool MayPick => Permissions.IsLoaded && Permissions.Has(DisplayLibrary.ReadPermission);
+
+  protected override async Task OnInitializedAsync()
+  {
+    var parameters = Dialog.GetParameters<PickerParameters>() ?? new PickerParameters();
+    _dir = DisplayLibrary.Direction(null, _culture);
+    _field = parameters.Values is { Count: > 0 } values && !string.IsNullOrWhiteSpace(values[0]) ? values[0].Trim() : null;
+    _multiple = parameters.Multiple;
+    _selected.AddRange(parameters.Selected ?? []);
+    if (!MayPick || _field is null) return;
+
+    await RunAsync(async () =>
+    {
+      var displays = await Api.ListDisplaysAsync(_field);
+      _displays = [.. displays.OrderBy(d => d.Origin == DisplayOriginsClient.Starter ? 0 : 1).ThenBy(d => DisplayLibrary.TitleOf(d.Title, d.Key, _culture), StringComparer.Create(_culture, true))];
+    }, toast: false);
+    if (_displays is { Count: > 0 }) await PreviewsAsync(_field);
+  }
+
+  /// <summary>
+  /// The published trees, for the skeleton previews (one resolve call; drafts show no preview). Previews are a nicety:
+  /// when they cannot be read the cards still show, without them.
+  /// </summary>
+  private async Task PreviewsAsync(string fieldKey)
+  {
+    try
+    {
+      var field = await Api.GetFieldAsync(fieldKey);
+      if (field.LatestVersion < 1) return;
+      var resolved = await Api.ResolveDisplaysAsync(new ResolveRequest { Items = [new DisplayRequest { Field = fieldKey, Version = field.LatestVersion }] });
+      foreach (var display in resolved.SelectMany(r => r.Displays))
+        if (DisplayLibrary.ToRendering(display.Trees) is { } trees) _trees[display.Key] = trees;
+    }
+    catch (Exception e) when (e is DynamicFieldsApiException or HttpRequestException or System.Text.Json.JsonException) { }
+  }
+
+  private string OriginText(string origin) => origin switch
+  {
+    "all" => L["All"],
+    DisplayOriginsClient.Starter => L["Starter"],
+    DisplayOriginsClient.Mine => L["Mine"],
+    _ => L["Organization"]
+  };
+
+  private void Toggle(string id)
+  {
+    if (_selected.Remove(id)) return;
+    if (!_multiple) _selected.Clear();
+    _selected.Add(id);
+  }
+
+  private Task KeyAsync(KeyboardEventArgs e, string id)
+  {
+    if (e.Key is " ") Toggle(id);
+    else if (e.Key is "Enter") { if (!_selected.Contains(id)) Toggle(id); Pick(); }
+    return Task.CompletedTask;
+  }
+
+  private void Pick()
+  {
+    if (!MayPick || _selected.Count == 0) return;
+    var items = _selected.Select(id =>
+    {
+      var key = id[(id.IndexOf('/') + 1)..];
+      var display = _displays?.FirstOrDefault(d => $"{d.Field}/{d.Key}" == id);
+      return new PickedItem(id, DisplayLibrary.TitleOf(display?.Title, key, _culture), Detail: key);
+    }).ToList();
+    Dialog.Close(new PickerResult([.. _selected], items));
+  }
+}

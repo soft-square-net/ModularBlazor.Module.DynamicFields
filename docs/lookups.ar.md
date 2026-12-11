@@ -8,7 +8,8 @@
 | --- | --- | --- | --- | --- |
 | `dynamicfields.post-kinds` | الحقول المنشورة التي يكون أحدث إصدار منها جذرًا، أي أنواع المنشورات | مفتاح الحقل (`post.news`) / العنوان | `SchemaType` | `UrlPrefix`، `SchemaType` |
 | `dynamicfields.fields` | كل حقل منشور، الجذور والكتل | مفتاح الحقل / العنوان | `Root` (صحيح: أنواع المنشورات، خطأ: الكتل)، `SchemaType` | `LatestVersion`، `SchemaType` |
-| `dynamicfields.displays` | طرق العرض المنشورة للحقول المنشورة؛ `ParentField` هو مفتاح الحقل (من `post-kinds` أو `fields`) | `{field}/{display}` (`post.news/card`) / العنوان: العربي، وإلا الإنجليزي، وإلا مفتاح طريقة العرض (`Text("en")` يفضّل الإنجليزي) | `?parent=` | `Key`، `Field` |
+| `dynamicfields.displays` | طرق العرض المنشورة للحقول المنشورة، ومسودات المستخدم نفسه التي لم تُنشر قط؛ `ParentField` هو مفتاح الحقل (من `post-kinds` أو `fields`) | `{field}/{display}` (`post.news/card`) / العنوان: العربي، وإلا الإنجليزي، وإلا مفتاح طريقة العرض (`Text("en")` يفضّل الإنجليزي) | `?parent=`، `Field`، `Tags`، `Views`، `AmpReady`، `Origin`، `Published` | `Key`، `Field`، `Tags`، `Views`، `AmpReady`، `Origin`، `PreviewUrl` (مخفي)، `Published` |
+| `dynamicfields.display-tags` | وسوم طرق العرض التي تسردها `dynamicfields.displays` | الوسم / الوسم | — | — |
 
 - تحتاج القوائم الثلاث إلى الصلاحية `dynamicfields.read`، ولا تُظهر إلا بيانات المستأجر نفسه.
 - في قائمتَي الحقول يجري البحث في العنوان والمفتاح، والترتيب بالعنوان. وفي طرق العرض يجري البحث في العنوانين والمفتاح،
@@ -29,3 +30,10 @@
 - طريقة العرض المحذوفة لا تُحل بعد ذلك في `dynamicfields.displays`.
 - النوع الذي لم يعد أحدث إصدار منه جذرًا يخرج من `post-kinds`. محرك المنصة يطبّق المرشِّح الثابت على `/keys` أيضًا،
   فلا يُحل هناك كذلك. لكنه يبقى قابلًا للحل في `dynamicfields.fields`.
+
+## مكتبة القوالب
+
+- يُكتب العمودان `Tags` و`Views` بالشكل `|a|b|`، فالبحث عن وسم بعينه هو `Tags contains "|long-read|"`.
+- `Origin` مشتق لكل مستخدم: `starter` (ثبّتتها حزمة النظام)، أو `mine` (أنشأها المستخدم نفسه)، أو `tenant`.
+- `PreviewUrl` هو `/api/storage/public/{tenant}/{fileId}/preview`، ولا تظهر الصورة إلا إذا كان الملف عامًا.
+- البحث مع طيّ الحروف العربية ينتظر إصدار المنصة الذي فيه `FoldArabic`. انظر [template-library.ar.md](template-library.ar.md).

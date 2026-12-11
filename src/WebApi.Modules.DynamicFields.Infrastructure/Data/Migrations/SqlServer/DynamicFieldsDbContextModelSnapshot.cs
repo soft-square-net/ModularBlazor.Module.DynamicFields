@@ -135,6 +135,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AmpReady")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -163,6 +166,10 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
                     b.Property<int>("LatestRevision")
                         .HasColumnType("int");
 
+                    b.Property<string>("PreviewAssetId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("PublishedTitleAr")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -170,6 +177,10 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
                     b.Property<string>("PublishedTitleEn")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Tags")
+                        .HasMaxLength(493)
+                        .HasColumnType("nvarchar(493)");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
@@ -182,6 +193,11 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data.Migra
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
+
+                    b.Property<string>("Views")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.HasKey("Id");
 

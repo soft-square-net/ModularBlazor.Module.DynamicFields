@@ -40,7 +40,30 @@ public sealed class DisplayEditor
 
     /// <summary>A copy of a display the API served (its draft or a revision).</summary>
     public static DisplayEditor From(DisplayDetailDto detail) =>
-        new(detail.Key, detail.Title, detail.Fits, Clone(detail.Trees));
+        new DisplayEditor(detail.Key, detail.Title, detail.Fits, Clone(detail.Trees)).WithLibrary(detail.Description, detail.Tags, detail.PreviewAssetId);
+
+    /// <summary>Sets the template library's metadata (description, tags, preview image) and returns this editor.</summary>
+    public DisplayEditor WithLibrary(IDictionary<string, string>? description, IEnumerable<string>? tags, string? previewAssetId)
+    {
+        Description.Clear();
+        foreach (var (language, text) in description ?? new Dictionary<string, string>()) Description[language] = text;
+        Tags = [.. tags ?? []];
+        PreviewAssetId = previewAssetId;
+        return this;
+    }
+
+    /// <summary>What the display is for, per language (the template library's cards); Arabic first in the builder.</summary>
+    public Dictionary<string, string> Description { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The template library's tags (<c>long-read</c>, <c>مقال-طويل</c>).</summary>
+    public List<string> Tags { get; set; } = [];
+
+    /// <summary>A curated preview image, a Storage file id; null: the library draws a live or skeleton preview.</summary>
+    public string? PreviewAssetId { get; set; }
+
+    /// <summary>Tags from a comma-separated text (Arabic commas too), trimmed, duplicates dropped; the API normalizes them.</summary>
+    public static List<string> ParseTags(string? text) =>
+        [.. (text ?? "").Split([',', '،', ';', '؛'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal)];
 
     /// <summary>A new display from rendering's model (a starter display or a field's starter layout).</summary>
     public static DisplayEditor From(string key, IReadOnlyDictionary<string, string>? title, RM.DisplayTrees trees) =>
@@ -319,7 +342,12 @@ public sealed class DisplayEditor
     {
         Title = Title.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value.Trim()),
         Fits = string.IsNullOrWhiteSpace(Fits) ? null : Fits.Trim(),
-        Trees = ToTrees()
+        Trees = ToTrees(),
+        Description = Description.Any(p => !string.IsNullOrWhiteSpace(p.Value))
+            ? Description.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value.Trim())
+            : null,
+        Tags = Tags.Count > 0 ? [.. Tags] : null,
+        PreviewAssetId = string.IsNullOrWhiteSpace(PreviewAssetId) ? null : PreviewAssetId.Trim()
     };
 
     /// <summary>The draft as rendering reads it, for the live preview (the API's JSON, read by rendering's model).</summary>

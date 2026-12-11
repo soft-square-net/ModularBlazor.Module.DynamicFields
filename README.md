@@ -46,10 +46,13 @@ playground/    Aspire AppHost: the platform (from a Platform checkout) with this
 docs/          clean-architecture.md: layers, dependency rules, adding a feature
                displays.md: the design proposal for displays (templates that show a field's content)
                display-bundles.md: export and import of displays (ar: display-bundles.ar.md)
+               template-library.md: display metadata, the library lookups and dialogs (ar: template-library.ar.md)
 ```
 
 The module's id, route prefix and database schema are `dynamicfields`; its permissions are `dynamicfields.read`,
-`dynamicfields.manage` and `dynamicfields.displays`. It publishes one integration event through its outbox,
+`dynamicfields.manage`, `dynamicfields.displays` and `dynamicfields.displays.draft` (create a new display as a draft
+only: the template library's "save the current look as a template"; give it to the default roles that may arrange
+posts). It publishes one integration event through its outbox,
 `dynamicfields.display-published.v1`.
 
 ## The API
@@ -87,6 +90,7 @@ The module's id, route prefix and database schema are `dynamicfields`; its permi
 | `GET /fields/{key}/displays/{display}?revision=&draft=` | `dynamicfields.read` | `GetDisplayQuery`: the draft, a revision, or the newest revision |
 | `GET /fields/{key}/displays/{display}/compare?from=&to=` | `dynamicfields.read` | `CompareDisplayRevisionsQuery`: what changed between two revisions (or the draft): title, fits, device views, nodes by id; read-only |
 | `PUT /fields/{key}/displays/{display}/draft` `{ version, draft }` | `dynamicfields.displays` | `SaveDisplayDraftCommand`: version 0 creates the display; 400 with every error (JSON Pointers); warnings come back with the draft |
+| `POST /fields/{key}/displays` `{ key?, draft }` | `dynamicfields.displays.draft` or `dynamicfields.displays` (checked in the use case) | `CreateDisplayDraftCommand`: 201, a new display as a draft only (never an existing one, never published); without `key`, one is made from the English title (`side-by-side`, then `side-by-side-2`); page keys (`full`, `full-…`) need `dynamicfields.displays`. The save-display-draft dialog calls it ([docs/template-library.md](docs/template-library.md)) |
 | `POST /fields/{key}/displays/{display}/publish` `{ version }` | `dynamicfields.displays` | `PublishDisplayCommand`: the next revision, checked against each field version it fits; raises `dynamicfields.display-published.v1` |
 | `DELETE /fields/{key}/displays/{display}?version=` | `dynamicfields.displays` | `DeleteDisplayCommand`: 204; a published display raises the event with `removed: true` |
 | `POST /displays/resolve?displays=draft` `{ items: [{ field, version, display?, draft? }], displays? }` | `dynamicfields.read`; drafts: `dynamicfields.displays` | `ResolveDisplaysQuery`: per request, the displays serving that field version (none: the starter layout); cached per tenant. `displays=draft` (or an item's `draft`): each display's draft where it fits the version, else its published revision, marked `isDraft`; read from the database every time, never cached, answered with `Cache-Control: no-store`; 403 without `dynamicfields.displays` |
@@ -176,11 +180,19 @@ them under `/api/dynamicfields/lookups/{name}`, with `/keys` and `POST /query`.
 | --- | --- | --- | --- | --- |
 | `dynamicfields.post-kinds` | published fields whose newest version is a root (the kinds of post) | field key (`post.news`) / title | `SchemaType` | `UrlPrefix`, `SchemaType` |
 | `dynamicfields.fields` | every published field, roots and blocks | field key / title | `Root` (true: post kinds, false: blocks), `SchemaType` | `LatestVersion`, `SchemaType` |
-| `dynamicfields.displays` | published displays of published fields; `ParentField` = the field key (from `post-kinds` or `fields`) | `{field}/{display}` (`post.news/card`) / title: ar, else en, else the display key (`Text("en")` prefers en) | `?parent=` | `Key`, `Field` |
+| `dynamicfields.displays` | published displays of published fields, and the caller's own never-published drafts; `ParentField` = the field key (from `post-kinds` or `fields`) | `{field}/{display}` (`post.news/card`) / title: ar, else en, else the display key (`Text("en")` prefers en) | `?parent=`, `Field`, `Tags`, `Views`, `AmpReady`, `Origin`, `Published` | `Key`, `Field`, `Tags`, `Views`, `AmpReady`, `Origin`, `PreviewUrl` (hidden), `Published` |
+| `dynamicfields.display-tags` | the tags of the displays `dynamicfields.displays` lists | the tag / the tag | — | — |
 
 - All need `dynamicfields.read` and keep to the tenant. The field lookups search the title and the key and order by
   title; displays search both titles and the key and order by key.
-- A field or display that was never published is not listed.
+- A field or display that was never published is not listed, except the caller's own display drafts in
+  `dynamicfields.displays` (`Published` false), so a template saved from the designer shows at once in its author's library.
+- Template library ([docs/template-library.md](docs/template-library.md)): `Tags` and `Views` are `|a|b|` columns, so an
+  exact tag is `Tags contains "|long-read|"`; `Origin` is `starter` (installed by a system pack), `mine` (the caller's) or
+  `tenant`, derived per caller; `PreviewUrl` is `/api/storage/public/{tenant}/{fileId}/preview`. The migration
+  `AddDisplayLibraryMetadata` adds `Tags`, `Views`, `AmpReady` and `PreviewAssetId` and backfills `Views` and `AmpReady`
+  (has an AMP tree) from the listed version. Arabic folding on the search waits for the Platform release with
+  `FoldArabic` (TODO in `DynamicFieldsLookups`).
 - Module.Content's posts lookup filters its kind with `valueLookup: "dynamicfields.post-kinds"`; keep that name.
 - The field lookups read columns `fields` already keeps (`Title`, `SchemaType`, `PublishedUrlPrefix`, `LatestVersion`) through a
   `Source(...)` projection (`FieldLookupRow`). No JSON is read, nothing is loaded into memory, and no migration was

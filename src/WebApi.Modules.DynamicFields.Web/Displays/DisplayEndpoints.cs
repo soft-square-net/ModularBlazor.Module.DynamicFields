@@ -63,6 +63,29 @@ public sealed class SaveDraft : IEndpoint
 }
 
 /// <summary>
+/// POST /fields/{key}/displays: create a new display as a draft (the template library's "save the current look as a
+/// template"). Needs <c>dynamicfields.displays.draft</c> or <c>dynamicfields.displays</c> (checked by the use case, since
+/// either will do); never changes an existing display, never publishes. 201 with the draft and its key.
+/// </summary>
+public sealed class CreateDraft : IEndpoint
+{
+    /// <summary>The request body: the key (null: made from the English title) and the draft.</summary>
+    public sealed record DraftCreate(string? Key, DisplayDraft Draft);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder fields) =>
+        fields.MapPost("/{key}/displays", HandleAsync)
+            .RequirePermission(DynamicFieldsPermissions.Read)
+            .WithName("DynamicFields_CreateDisplayDraft")
+            .WithSummary("Create a new display as a draft (needs dynamicfields.displays.draft or dynamicfields.displays); " +
+                "it never changes an existing display or publishes. Without a key, one is made from the English title.");
+
+    private static async Task<Results<Created<DisplayDetailDto>, ProblemHttpResult>> HandleAsync(string key, DraftCreate create,
+        ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CreateDisplayDraftCommand(key, create.Key, create.Draft), ct))
+        .ToCreatedResult(d => $"/api/dynamicfields/fields/{Uri.EscapeDataString(d.Field)}/displays/{Uri.EscapeDataString(d.Key)}?draft=true");
+}
+
+/// <summary>
 /// POST /fields/{key}/displays/{display}/check?publishing=: check a draft (the body) against the field's versions
 /// without saving it. 200 with the errors and warnings either way; publishing=true checks as publishing does (the page
 /// roles of <c>full</c> and <c>full-…</c> displays are errors). Saves nothing, so reading the field is enough.

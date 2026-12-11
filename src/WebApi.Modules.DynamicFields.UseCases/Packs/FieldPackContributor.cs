@@ -44,7 +44,7 @@ public sealed class FieldPackContributor(
     public const string ModuleKey = "dynamicfields";
 
     /// <summary>Who made what the platform itself installed (a tenant seed): there is no user.</summary>
-    public const string SystemAuthor = "platform:pack";
+    public const string SystemAuthor = DisplayOrigins.StarterAuthor;
 
     public string Key => ModuleKey;
 

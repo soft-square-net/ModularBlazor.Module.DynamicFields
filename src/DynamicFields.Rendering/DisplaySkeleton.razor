@@ -1,0 +1,36 @@
+@* <DisplaySkeleton Trees="display.Trees" Device="Device.Mobile" Culture="ar" Dir="rtl" />: a display's skeleton (bars for
+   text, boxes for assets, the layout nodes kept) for when there is no content to show: the template library's cards in
+   the Content Designer Studio, a list while it loads. Drawn by SkeletonRenderer, which is pure: no service, HTTP call or
+   database, so it runs in a Blazor WebAssembly client. The root is aria-hidden; Culture (default ar) is its lang and
+   picks the sample text, Dir (rtl or ltr; null: from the culture) its dir. Tree: one tree to draw instead of Trees
+   (a tree being edited). Sample: sample text in place of the text bars. Styles: write SkeletonRenderer.Css with it
+   (default yes). Field: the display's field, when known (what a value without "as" is, which value is the title). *@
+@((MarkupString)_html)
+
+@code {
+    /// <summary>The display's trees; the device's tree is drawn (<see cref="DisplayTrees.For"/>).</summary>
+    [Parameter] public DisplayTrees? Trees { get; set; }
+
+    /// <summary>One tree to draw, used when <see cref="Trees"/> is not given.</summary>
+    [Parameter] public DisplayNode? Tree { get; set; }
+
+    [Parameter] public Device Device { get; set; } = Device.Default;
+    [Parameter] public string Culture { get; set; } = "ar";
+    [Parameter] public string? Dir { get; set; }
+    [Parameter] public bool Sample { get; set; }
+    [Parameter] public bool Styles { get; set; } = true;
+    [Parameter] public RenderField? Field { get; set; }
+
+    /// <summary>How many placeholder contents a <c>children</c> node without a limit shows (1 to 6).</summary>
+    [Parameter] public int Children { get; set; } = 2;
+
+    private string _html = "";
+
+    protected override void OnParametersSet()
+    {
+        var options = new SkeletonOptions { Culture = Culture, Dir = Dir, Sample = Sample, Styles = Styles, Field = Field, Children = Children };
+        _html = Trees is not null ? SkeletonRenderer.Render(Trees, Device, options)
+            : Tree is not null ? SkeletonRenderer.Render(Tree, options)
+            : "";
+    }
+}

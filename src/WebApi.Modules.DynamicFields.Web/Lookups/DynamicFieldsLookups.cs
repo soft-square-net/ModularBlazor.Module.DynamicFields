@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts.Lookups;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Infrastructure.Data;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Lookups;
@@ -24,7 +25,14 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Web.Lookups;
 /// its title in Arabic, else English, else the display key; <c>Text("ar")</c> and <c>Text("en")</c> prefer their own
 /// language. <c>ParentField</c> = the field key, picked from <c>dynamicfields.post-kinds</c> or
 /// <c>dynamicfields.fields</c>, so <c>?parent=post.news</c> lists one field's displays. Columns: the display key and
-/// the field key. For the ContentDesigner placement display picker and the Readers allowed formats.</item>
+/// the field key. For the ContentDesigner placement display picker and the Readers allowed formats. The template library
+/// (template-library-plan, L1) adds filters <c>Field</c>, <c>Tags</c>, <c>Views</c>, <c>AmpReady</c>, <c>Origin</c>
+/// and <c>Published</c> and the matching columns plus <c>PreviewUrl</c>. <c>Tags</c> and <c>Views</c> are written
+/// <c>|a|b|</c>, so an exact tag is <c>Tags contains "|long-read|"</c>. It also lists the caller's own drafts that were
+/// never published (<c>Published</c> false), so a template saved from the designer shows at once; nobody else sees them.
+/// <c>Origin</c> (<see cref="DisplayOrigins"/>) is derived per caller.</item>
+/// <item><c>dynamicfields.display-tags</c>: the tags of the displays <c>dynamicfields.displays</c> lists. Key = text =
+/// the tag. The value lookup of the <c>Tags</c> filter.</item>
 /// </list>
 /// All read plain columns (<see cref="FieldLookupRow.Query"/>, <see cref="DisplayLookupRow.Query"/>), so no JSON is
 /// read and nothing is loaded into memory. A published field is never deleted and its versions never go away, so every
@@ -37,6 +45,7 @@ public sealed class DynamicFieldsLookups : ILookupModule
     public const string PostKinds = "post-kinds";
     public const string Fields = "fields";
     public const string Displays = "displays";
+    public const string DisplayTags = "display-tags";
 
     public void Register(ILookupBuilder lookups)
     {
@@ -64,24 +73,52 @@ public sealed class DynamicFieldsLookups : ILookupModule
             .OrderBy(f => f.Title)
             .Columns(nameof(FieldLookupRow.LatestVersion), nameof(FieldLookupRow.SchemaType));
 
+        // TODO(L1p): turn on Arabic folding on the title search (أ/إ/آ→ا, ة→ه, ى→ي, ؤ/ئ, tashkeel, tatweel) once the
+        // Platform package with LookupFold.Arabic / FoldArabic() is released and this module is bumped to it.
         lookups.For<DisplayLookupRow>(Displays)
-            .Label("Displays", "The published displays of each field (card, teaser, full); pick the field first.")
+            .Label("Displays", "The published displays of each field (card, teaser, full), and your own drafts; pick the field first.")
             .Permission(DynamicFieldsPermissions.Read)
             .Source(DisplayLookupRow.Query)
             .Key(d => d.Id)
             .Text(d => d.TitleAr ?? d.TitleEn ?? d.Key)
             .Text("ar", d => d.TitleAr ?? d.TitleEn ?? d.Key)
             .Text("en", d => d.TitleEn ?? d.TitleAr ?? d.Key)
-            .SearchOn(nameof(DisplayLookupRow.TitleAr), nameof(DisplayLookupRow.TitleEn), nameof(DisplayLookupRow.Key))
+            .SearchOn(nameof(DisplayLookupRow.TitleAr), nameof(DisplayLookupRow.TitleEn), nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Tags))
             .ParentField(nameof(DisplayLookupRow.Field))
+            .FilterOn(nameof(DisplayLookupRow.Field), "Field", valueLookup: "dynamicfields.fields")
+            .FieldLabel(nameof(DisplayLookupRow.Field), "ar", "الحقل")
+            .FilterOn(nameof(DisplayLookupRow.Tags), "Tags", valueLookup: "dynamicfields." + DisplayTags)
+            .FieldLabel(nameof(DisplayLookupRow.Tags), "ar", "الوسوم")
+            .FilterOn(nameof(DisplayLookupRow.Views), "Views")
+            .FieldLabel(nameof(DisplayLookupRow.Views), "ar", "العروض")
+            .FilterOn(nameof(DisplayLookupRow.AmpReady), "Ready for AMP")
+            .FieldLabel(nameof(DisplayLookupRow.AmpReady), "ar", "جاهز لـ AMP")
+            .FilterOn(nameof(DisplayLookupRow.Origin), "Origin")
+            .FieldLabel(nameof(DisplayLookupRow.Origin), "ar", "المصدر")
+            .FilterOn(nameof(DisplayLookupRow.Published), "Published")
+            .FieldLabel(nameof(DisplayLookupRow.Published), "ar", "منشور")
+            .FieldLabel(nameof(DisplayLookupRow.Key), "ar", "المفتاح")
+            .FieldLabel(nameof(DisplayLookupRow.PreviewUrl), "ar", "صورة المعاينة")
             .OrderBy(d => d.Key)
-            .Columns(nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Field));
+            .Columns(nameof(DisplayLookupRow.Key), nameof(DisplayLookupRow.Field), nameof(DisplayLookupRow.Tags), nameof(DisplayLookupRow.Views),
+                nameof(DisplayLookupRow.AmpReady), nameof(DisplayLookupRow.Origin), nameof(DisplayLookupRow.PreviewUrl), nameof(DisplayLookupRow.Published))
+            .ColumnDisplay(nameof(DisplayLookupRow.PreviewUrl), LookupColumnDisplay.Hidden);
+
+        lookups.For<DisplayTagRow>(DisplayTags)
+            .Label("Display tags", "The tags used on the displays you can list (the template library's tag chips).")
+            .Permission(DynamicFieldsPermissions.Read)
+            .Source(DisplayTagRow.Query)
+            .Key(t => t.Tag)
+            .Text(t => t.Tag)
+            .SearchOn(nameof(DisplayTagRow.Tag))
+            .OrderBy(t => t.Tag);
     }
 }
 
 /// <summary>
-/// One row of <c>dynamicfields.displays</c>: a published display of a published field, with the titles of its newest
-/// revision (<c>displays.PublishedTitleAr</c> and <c>PublishedTitleEn</c>, kept when it is published).
+/// One row of <c>dynamicfields.displays</c>: a published display of a published field, or the caller's own draft that
+/// was never published, with the listed version's titles and library metadata (the columns <c>displays</c> keeps:
+/// <c>PublishedTitleAr</c>, <c>PublishedTitleEn</c>, <c>Tags</c>, <c>Views</c>, <c>AmpReady</c>, <c>PreviewAssetId</c>).
 /// </summary>
 public sealed class DisplayLookupRow
 {
@@ -97,22 +134,70 @@ public sealed class DisplayLookupRow
     public string? TitleAr { get; set; }
     public string? TitleEn { get; set; }
 
-    /// <summary>The tenant's published displays whose field is published (the tenant filter comes from the module's DbContext).</summary>
+    /// <summary>The tags, written <c>|long-read|photo|</c>; null when none. Filter one with <c>contains "|long-read|"</c>.</summary>
+    public string? Tags { get; set; }
+
+    /// <summary>The devices with a tree of their own, written <c>|default|mobile|amp|</c>; <c>default</c> serves the others.</summary>
+    public string Views { get; set; } = "";
+
+    /// <summary>Whether it has an AMP tree with no problem in it.</summary>
+    public bool AmpReady { get; set; }
+
+    /// <summary><c>starter</c>, <c>tenant</c> or <c>mine</c> (<see cref="DisplayOrigins"/>), as the caller sees it.</summary>
+    public string Origin { get; set; } = "";
+
+    /// <summary>
+    /// The curated preview image, a path under the API root (<c>/api/storage/public/{tenant}/{fileId}/preview</c>, which
+    /// Storage redirects to the public file); null when there is none. A file that is not public does not load.
+    /// </summary>
+    public string? PreviewUrl { get; set; }
+
+    /// <summary>Whether it has a published revision (false: the caller's own draft).</summary>
+    public bool Published { get; set; }
+
+    /// <summary>
+    /// The tenant's published displays whose field is published, and the caller's own never-published drafts (the tenant
+    /// filter comes from the module's DbContext; the caller from <see cref="IAccessScopes"/>, none outside a request).
+    /// </summary>
     public static IQueryable<DisplayLookupRow> Query(IServiceProvider services)
     {
         var db = services.GetRequiredService<DynamicFieldsDbContext>();
+        var me = services.GetService<IAccessScopes>()?.UserId;
         var published = db.Fields.AsNoTracking().Where(f => f.LatestVersion > 0).Select(f => f.Key);
         return db.Displays.AsNoTracking()
-            .Where(d => d.LatestRevision > 0 && published.Contains(d.FieldKey))
+            .Where(d => (d.LatestRevision > 0 || (me != null && d.CreatedBy == me)) && published.Contains(d.FieldKey))
             .Select(d => new DisplayLookupRow
             {
                 Id = d.FieldKey + "/" + d.Key,
                 Field = d.FieldKey,
                 Key = d.Key,
                 TitleAr = d.PublishedTitleAr,
-                TitleEn = d.PublishedTitleEn
+                TitleEn = d.PublishedTitleEn,
+                Tags = d.Tags,
+                Views = d.Views,
+                AmpReady = d.AmpReady,
+                Origin = d.CreatedBy == DisplayOrigins.StarterAuthor ? DisplayOrigins.Starter
+                    : me != null && d.CreatedBy == me ? DisplayOrigins.Mine : DisplayOrigins.Tenant,
+                PreviewUrl = d.PreviewAssetId == null ? null : "/api/storage/public/" + d.TenantId + "/" + d.PreviewAssetId + "/preview",
+                Published = d.LatestRevision > 0
             });
     }
+}
+
+/// <summary>One row of <c>dynamicfields.display-tags</c>: a tag used by a display that <c>dynamicfields.displays</c> lists.</summary>
+public sealed class DisplayTagRow
+{
+    public string Tag { get; set; } = "";
+
+    /// <summary>
+    /// The distinct tags of the listed displays. The tags are kept as one <c>|a|b|</c> column per display, which SQL
+    /// cannot split on every engine, so the columns are read (one short string per display, at most 50 displays per
+    /// field) and split here; search, order and paging then run in memory.
+    /// </summary>
+    public static IQueryable<DisplayTagRow> Query(IServiceProvider services) =>
+        DisplayLookupRow.Query(services).Where(d => d.Tags != null).Select(d => d.Tags!).ToList()
+            .SelectMany(FieldDisplay.SplitList).Distinct(StringComparer.Ordinal)
+            .Select(t => new DisplayTagRow { Tag = t }).AsQueryable();
 }
 
 /// <summary>

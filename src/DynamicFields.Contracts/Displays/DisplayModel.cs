@@ -135,9 +135,25 @@ public sealed record DisplayTrees(
 /// <summary>
 /// What an editor saves: the display's <see cref="Title"/> per language (<c>{ "en": "Card", "ar": "بطاقة" }</c>), the field
 /// versions it <see cref="Fits"/> (<c>^3</c>, <c>3</c> or <c>3-5</c>; null: from the field's
-/// newest version on) and its <see cref="Trees"/>.
+/// newest version on) and its <see cref="Trees"/>. The template library's metadata is optional: a
+/// <see cref="Description"/> per language, <see cref="Tags"/> and a <see cref="PreviewAssetId"/>. They are kept in the
+/// draft and in each published revision, so the revisions version them like the trees; a client that predates them sends
+/// none and keeps none.
 /// </summary>
-public sealed record DisplayDraft(IReadOnlyDictionary<string, string> Title, DisplayTrees Trees, string? Fits = null);
+public sealed record DisplayDraft(IReadOnlyDictionary<string, string> Title, DisplayTrees Trees, string? Fits = null)
+{
+    /// <summary>What the display is for, per language (<c>{ "ar": "صورة كبيرة فوق العنوان", "en": "A large image above the title" }</c>); optional.</summary>
+    public IReadOnlyDictionary<string, string>? Description { get; init; }
+
+    /// <summary>
+    /// Tags for the template library's chips and filters (<c>long-read</c>, <c>photo</c>): lowercase words joined by
+    /// <c>-</c>, at most <c>DisplayRules.MaxTags</c>; optional.
+    /// </summary>
+    public IReadOnlyList<string>? Tags { get; init; }
+
+    /// <summary>A curated preview image: a Storage file id (a GUID); null: the library draws a live or skeleton preview.</summary>
+    public string? PreviewAssetId { get; init; }
+}
 
 /// <summary>One finding of a display check, at a JSON Pointer into the draft (<c>/trees/default/children/0/as</c>).</summary>
 public sealed record DisplayIssue(string Path, string Message, bool Warning = false)

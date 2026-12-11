@@ -15,7 +15,17 @@ public sealed record DisplaySnapshot(
     IReadOnlyDictionary<string, string> Title,
     string Fits,
     int CheckedThrough,
-    DisplayTrees Trees);
+    DisplayTrees Trees)
+{
+    /// <summary>The draft's description when it was published (<see cref="DisplayDraft.Description"/>); null when none.</summary>
+    public IReadOnlyDictionary<string, string>? Description { get; init; }
+
+    /// <summary>The draft's tags when it was published (<see cref="DisplayDraft.Tags"/>); null when none.</summary>
+    public IReadOnlyList<string>? Tags { get; init; }
+
+    /// <summary>The draft's preview image when it was published (<see cref="DisplayDraft.PreviewAssetId"/>); null when none.</summary>
+    public string? PreviewAssetId { get; init; }
+}
 
 /// <summary>
 /// The field versions a display fits: <see cref="From"/> through <see cref="To"/> (null: and every later version, until

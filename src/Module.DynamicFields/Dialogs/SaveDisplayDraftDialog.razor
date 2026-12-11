@@ -1,0 +1,127 @@
+@attribute [ClientDialog(DisplayLibrary.SaveId, Title = "احفظ الشكل قالبًا", MaxWidth = "720px", Provides = new[] { DisplayLibrary.SaveCapability }, Permissions = new[] { "dynamicfields.displays.draft", "dynamicfields.displays" })]
+@using System.Globalization
+@using soft.square.net.DynamicFields.Rendering
+@inherits DynamicFieldsPageBase
+
+@*
+  Dialog "Module.DynamicFields/save-display-draft" (editor:display-draft): saves a field's current look as a new display
+  draft (a field template), Arabic first and in RTL. The Content Designer's Studio opens it with the field, the tree and
+  suggested titles; the user edits the titles, the description and the tags. DynamicFields creates the draft under its
+  own rules (POST /fields/{field}/displays) and its own permission: dynamicfields.displays.draft (or
+  dynamicfields.displays). The draft is never published here.
+    parameters  SaveDraftParameters (DisplayLibrary.cs):
+                { "field": "block.image", "trees": { "default": {...} } | "tree": {...},
+                  "title": { "ar": "…", "en": "…" }, "description"?: { "ar": "…" }, "tags"?: ["…"], "key"?: null,
+                  "culture"?: "ar", "dir"?: "rtl" }
+    result      SaveDraftResult: { "field": "block.image", "key": "side-by-side", "id": "block.image/side-by-side",
+                                   "title": { "ar": "…", "en": "…" }, "published": false }; cancel: no result.
+*@
+
+<div class="mud-dialog-content df-library df-save-draft" dir="@_dir" lang="@_culture.TwoLetterISOLanguageName">
+  @if (!MaySave)
+  {
+    <p class="mud-typography mud-typography-body2 df-library-refused" role="alert">@DfIcons.Svg("lock") @L["You don't have the permission to save templates (dynamicfields.displays.draft)."]</p>
+  }
+  else if (_parameters?.Field is not { Length: > 0 } || (_parameters.Trees is null && _parameters.Tree is null))
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted" role="alert">@L["Nothing to save: open this dialog with the field and its display tree."]</p>
+  }
+  else
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["The look is saved as a draft template of {0}. Someone who may publish displays makes it available to everyone.", _parameters.Field]</p>
+    @if (_preview is { } preview)
+    {
+      <div class="df-library-preview df-save-draft-preview"><DisplaySkeleton Trees="preview" Culture="@_culture.TwoLetterISOLanguageName" Dir="@_dir" /></div>
+    }
+    @foreach (var lang in Languages)
+    {
+      var l = lang;
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="@($"sd-title-{l}")">@(l == "ar" ? L["Title (Arabic)"] : L["Title (English)"])</label>
+        <div class="mud-input-wrapper"><input id="@($"sd-title-{l}")" class="mud-input-slot" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="120"
+               value="@_title.GetValueOrDefault(l)" @onchange="e => SetText(_title, l, e.Value)" /></div>
+      </div>
+    }
+    @foreach (var lang in Languages)
+    {
+      var l = lang;
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="@($"sd-desc-{l}")">@(l == "ar" ? L["Description (Arabic)"] : L["Description (English)"])</label>
+        <div class="mud-input-wrapper"><textarea id="@($"sd-desc-{l}")" class="mud-input-slot" rows="2" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="300"
+               value="@_description.GetValueOrDefault(l)" @onchange="e => SetText(_description, l, e.Value)"></textarea></div>
+      </div>
+    }
+    <div class="mud-input-control">
+      <label class="mud-input-label" for="sd-tags">@DfIcons.Svg("tag") @L["Tags"]</label>
+      <div class="mud-input-wrapper"><input id="sd-tags" class="mud-input-slot" dir="auto" maxlength="500"
+             value="@string.Join("، ", _tags)" @onchange="e => _tags = soft.square.net.Module.DynamicFields.Displays.DisplayEditor.ParseTags(e.Value?.ToString())" /></div>
+      <div class="mud-input-helper-text">@L["Separate tags with commas, e.g. مقال-طويل، صورة"]</div>
+    </div>
+    @if (Error is { } error)
+    {
+      <p class="mud-typography mud-typography-body2 df-warn" role="alert">@error</p>
+    }
+  }
+</div>
+<div class="mud-dialog-actions" dir="@_dir">
+  <button type="button" class="mud-button-root mud-button-text" @onclick="() => Dialog.Cancel()">@L["Cancel"]</button>
+  <button type="button" class="mud-button-root mud-button-filled mud-button-primary" disabled="@(!CanSave)" @onclick="SaveAsync">
+    @DfIcons.Svg("save") @L["Save as a template"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+  [Inject] private IUserPermissions Permissions { get; set; } = default!;
+
+  /// <summary>Arabic first.</summary>
+  private static readonly string[] Languages = ["ar", "en"];
+
+  private SaveDraftParameters? _parameters;
+  private CultureInfo _culture = CultureInfo.CurrentUICulture;
+  private string _dir = "rtl";
+  private readonly Dictionary<string, string> _title = new(StringComparer.Ordinal);
+  private readonly Dictionary<string, string> _description = new(StringComparer.Ordinal);
+  private List<string> _tags = [];
+  private soft.square.net.DynamicFields.Rendering.Model.DisplayTrees? _preview;
+
+  /// <summary>Only users with dynamicfields.displays.draft (or dynamicfields.displays) save templates; the API refuses the others too.</summary>
+  private bool MaySave => Permissions.IsLoaded && Permissions.HasAny(DisplayLibrary.DraftPermissions);
+
+  private bool CanSave => MaySave && !Busy && _parameters?.Field is { Length: > 0 } && (_parameters.Trees is not null || _parameters.Tree is not null)
+    && _title.Values.Any(t => !string.IsNullOrWhiteSpace(t));
+
+  protected override void OnInitialized()
+  {
+    _parameters = Dialog.GetParameters<SaveDraftParameters>();
+    if (_parameters?.Culture is { Length: > 0 } culture)
+    {
+      try { _culture = CultureInfo.GetCultureInfo(culture); } catch (CultureNotFoundException) { }
+    }
+    _dir = DisplayLibrary.Direction(_parameters?.Dir, _culture);
+    foreach (var (language, text) in _parameters?.Title ?? new Dictionary<string, string>()) _title[language] = text;
+    foreach (var (language, text) in _parameters?.Description ?? new Dictionary<string, string>()) _description[language] = text;
+    _tags = [.. _parameters?.Tags ?? []];
+    try
+    {
+      if (_parameters is { } p && (p.Trees is not null || p.Tree is not null))
+        _preview = DisplayLibrary.ToRendering(DisplayLibrary.ToDraft(p, _title, _description, _tags).Trees);
+    }
+    catch (System.Text.Json.JsonException) { _preview = null; } // the API reports a bad tree when saving
+  }
+
+  private static void SetText(Dictionary<string, string> texts, string language, object? value) => texts[language] = value?.ToString() ?? "";
+
+  private async Task SaveAsync()
+  {
+    if (!CanSave || _parameters is not { Field: { } field } p) return;
+    DisplayDetailDto? saved = null;
+    await RunAsync(async () =>
+    {
+      var draft = DisplayLibrary.ToDraft(p, _title, _description, _tags);
+      saved = await Api.CreateDisplayDraftAsync(field, new DraftCreate { Key = string.IsNullOrWhiteSpace(p.Key) ? null : p.Key, Draft = draft });
+    }, toast: false);
+    if (saved is not null)
+      Dialog.Close(new SaveDraftResult(saved.Field, saved.Key, $"{saved.Field}/{saved.Key}",
+        new Dictionary<string, string>(saved.Title), saved.LatestRevision > 0));
+  }
+}
