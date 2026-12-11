@@ -538,8 +538,9 @@ public sealed class DisplayView : ComponentBase
             var image = _sources.Image(id);
             var aspect = node.Option("aspect") ?? node.Token("aspect") ?? StyleToken(scope.Content.Style, "aspect");
             var width = node.Token("width") ?? StyleToken(scope.Content.Style, "width") ?? (view.Mode == RenderMode.List && scope.IsRoot ? "card" : null);
-            var markup = Renditions.Markup(image, Renditions.CropFor(aspect), node.Option("sizes") ?? Renditions.SizesFor(width), _sources.File(id)?.Url,
-                Renditions.FallbackFor(width));
+            var file = _sources.File(id);
+            var markup = Renditions.Markup(image, Renditions.CropFor(aspect), node.Option("sizes") ?? Renditions.SizesFor(width), file?.Url,
+                Renditions.FallbackFor(width), file is { Width: { } fw, Height: { } fh } ? new ImageSize(fw, fh) : null);
             if (markup is null) return;
 
             var lead = Page && scope.IsRoot && !_lead && SeoRoles.LeadImageOf(scope.Field)?.Key == p.Key;
