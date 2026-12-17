@@ -156,13 +156,24 @@ public sealed class ValueRulesUiTests : BunitContext
     // ───────────── What is saved, and the checks before saving ─────────────
 
     [Fact]
-    public void SavingLeavesHiddenValuesOutAndPutsCalculatedOnesIn()
+    public void SavingKeepsHiddenValuesAndPutsCalculatedOnesIn()
     {
         var content = State(new { format = "online", venue = "City hall", price = 10, seats = 4, total = 1 }).Content();
 
-        content.ContainsKey("venue").ShouldBeFalse();
+        content["venue"]!.ToString().ShouldBe("City hall");
         decimal.Parse(content["total"]!.ToJsonString(), CultureInfo.InvariantCulture).ShouldBe(40);
         content["format"]!.ToString().ShouldBe("online");
+    }
+
+    [Fact]
+    public void AHiddenValueTheContentDidNotHaveIsNotMadeUp()
+    {
+        var state = State(new { format = "in person" });
+        state.Values.Single(v => v.Property.Key == "venue").Text = "City hall";
+        state.Content()["venue"]!.ToString().ShouldBe("City hall");
+
+        state.Values.Single(v => v.Property.Key == "format").Text = "online";
+        state.Content().ContainsKey("venue").ShouldBeFalse();
     }
 
     [Fact]
@@ -170,10 +181,77 @@ public sealed class ValueRulesUiTests : BunitContext
     {
         var state = State(new { format = "in person", venue = "City hall" });
         var format = state.Values.Single(v => v.Property.Key == "format");
+        state.Values.Single(v => v.Property.Key == "venue").Text = "Town hall";
         format.Text = "online";
-        state.Content().ContainsKey("venue").ShouldBeFalse();
-        format.Text = "in person";
+
+        // Saved as the content had it; the form holds what was typed.
         state.Content()["venue"]!.ToString().ShouldBe("City hall");
+        format.Text = "in person";
+        state.Content()["venue"]!.ToString().ShouldBe("Town hall");
+    }
+
+    [Fact]
+    public void WhatTheContentHeldOutlivesTheElementItWasReadFrom()
+    {
+        ContentEditorState state;
+        using (var document = JsonDocument.Parse("""{ "format": "online", "venue": "City hall", "tags": null }"""))
+            state = new ContentEditorState(Event(), document.RootElement, null);
+
+        state.Content()["venue"]!.ToString().ShouldBe("City hall");
+    }
+
+    private static FieldSnapshot FreeEvent() => new()
+    {
+        Key = "post.event",
+        Version = 1,
+        Title = "Event",
+        SchemaType = "Event",
+        Properties =
+        [
+            new FieldProperty { Key = "free", Label = "Free", Kind = PropertyKind.Boolean },
+            new FieldProperty
+            {
+                Key = "price", Label = "Price", Kind = PropertyKind.Decimal,
+                Rules = Rules(new(VisibleWhen: When("free", Engine.TestOperator.Is, "false")))
+            },
+            new FieldProperty { Key = "seats", Label = "Seats", Kind = PropertyKind.Integer },
+            new FieldProperty
+            {
+                Key = "total", Label = "Total", Kind = PropertyKind.Decimal,
+                Rules = Rules(new(Formula: "price * seats", VisibleWhen: When("free", Engine.TestOperator.Is, "false")))
+            }
+        ],
+        Style = [],
+        Children = []
+    };
+
+    [Fact]
+    public void MakingAnEventFreeKeepsItsPriceAndWorksTheTotalOutAgainWhenItIsPaidAgain()
+    {
+        var state = new ContentEditorState(FreeEvent(),
+            JsonSerializer.SerializeToElement(new { free = false, price = 150, seats = 40, total = 6000 }), null);
+        var free = state.Values.Single(v => v.Property.Key == "free");
+        decimal.Parse(state.Content()["total"]!.ToJsonString(), CultureInfo.InvariantCulture).ShouldBe(6000);
+
+        free.Flag = true;
+        var saved = state.Content();
+        saved["free"]!.GetValue<bool>().ShouldBeTrue();
+        saved["price"]!.ToJsonString().ShouldBe("150");
+        saved["seats"]!.ToJsonString().ShouldBe("40");
+        // Calculated from a price nobody is shown: not kept, as it would only go out of date.
+        saved.ContainsKey("total").ShouldBeFalse();
+
+        free.Flag = false;
+        decimal.Parse(state.Content()["total"]!.ToJsonString(), CultureInfo.InvariantCulture).ShouldBe(6000);
+        state.Content()["price"]!.ToJsonString().ShouldBe("150");
+    }
+
+    [Fact]
+    public void AHiddenValueIsStillNotRequiredOrChecked()
+    {
+        // A free event with no price held, and one with a price that is not a number: nothing to ask.
+        Messages(new ContentEditorState(FreeEvent(), JsonSerializer.SerializeToElement(new { free = true }), null)).ShouldBeEmpty();
+        Messages(new ContentEditorState(FreeEvent(), JsonSerializer.SerializeToElement(new { free = true, price = "abc" }), null)).ShouldBeEmpty();
     }
 
     [Fact]
