@@ -4293,6 +4293,42 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ComparisonOperator
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"GreaterThan")]
+        GreaterThan = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"AtLeast")]
+        AtLeast = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"LessThan")]
+        LessThan = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"AtMost")]
+        AtMost = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Same")]
+        Same = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Different")]
+        Different = 5,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ConditionMatch
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"All")]
+        All = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Any")]
+        Any = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ContentIssue
     {
 
@@ -5658,6 +5694,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("embed")]
         public EmbedTarget? Embed { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("rules")]
+        public ValueRules? Rules { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -7747,6 +7786,39 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum TestOperator
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"IsSet")]
+        IsSet = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"IsEmpty")]
+        IsEmpty = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Is")]
+        Is = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"IsNot")]
+        IsNot = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"GreaterThan")]
+        GreaterThan = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"AtLeast")]
+        AtLeast = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"LessThan")]
+        LessThan = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"AtMost")]
+        AtMost = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Contains")]
+        Contains = 8,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class TranslatedValue
     {
 
@@ -7955,6 +8027,56 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ValueComparison
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("op")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ComparisonOperator>))]
+        public ComparisonOperator Op { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("other")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Other { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("message")]
+        public System.Collections.Generic.IDictionary<string, string>? Message { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ValueCondition
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("tests")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<ValueTest> Tests { get; set; } = new System.Collections.Generic.List<ValueTest>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("match")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ConditionMatch>))]
+        public ConditionMatch? Match { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ValueIndex
     {
 
@@ -7971,6 +8093,81 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("sort")]
         public bool? Sort { get; set; } = false;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ValueRules
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("formula")]
+        public string? Formula { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("visibleWhen")]
+        public ValueCondition? VisibleWhen { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabledWhen")]
+        public ValueCondition? EnabledWhen { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("requiredWhen")]
+        public ValueCondition? RequiredWhen { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("pattern")]
+        public string? Pattern { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("minItems")]
+        public int? MinItems { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("maxItems")]
+        public int? MaxItems { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("earliest")]
+        public string? Earliest { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("latest")]
+        public string? Latest { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("compare")]
+        public System.Collections.Generic.IReadOnlyList<ValueComparison>? Compare { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("messages")]
+        public System.Collections.Generic.IDictionary<string, System.Collections.Generic.IDictionary<string, string>>? Messages { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ValueTest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("key")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Key { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("op")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<TestOperator>))]
+        public TestOperator Op { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("to")]
+        public System.Collections.Generic.IReadOnlyList<string>? To { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

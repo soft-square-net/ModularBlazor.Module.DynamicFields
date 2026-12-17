@@ -53,7 +53,8 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
     {
         var report = new RenderReport();
         // A published content leaves a caption, alt or credit empty to show Media's (MD2): fill them from its pins first.
-        var content = AssetPins.Resolve(request.Content, request.Catalog, request.Culture);
+        // The values' rules first (hidden values out, calculated ones computed), so the head reads what the page shows.
+        var content = AssetPins.Resolve(Logic.RenderLogic.Apply(request.Content, request.Catalog), request.Catalog, request.Culture);
         await using var renderer = new HtmlRenderer(services, loggers);
         var html = await renderer.Dispatcher.InvokeAsync(async () =>
         {
@@ -102,7 +103,7 @@ public sealed class DisplayPageRenderer(IServiceProvider services, ILoggerFactor
                 var report = new RenderReport();
                 var output = await renderer.RenderComponentAsync<DisplayView>(ParameterView.FromDictionary(new Dictionary<string, object?>
                 {
-                    [nameof(DisplayView.Content)] = AssetPins.Resolve(item.Content, request.Catalog, request.Culture),
+                    [nameof(DisplayView.Content)] = AssetPins.Resolve(Logic.RenderLogic.Apply(item.Content, request.Catalog), request.Catalog, request.Culture),
                     [nameof(DisplayView.Catalog)] = request.Catalog,
                     [nameof(DisplayView.Display)] = request.Display,
                     [nameof(DisplayView.Device)] = request.Device,

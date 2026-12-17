@@ -27,12 +27,13 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
         if (field?.GetVersion(query.FieldVersion) is not { } version)
             return Result<ContentReport>.NotFound(Texts.T("Field '{0}' version {1} is not published.", query.Field, query.FieldVersion));
 
-        var issues = validator.ValidateValues(version.Snapshot, query.Content, query.Style, tenant.TenantId).ToList();
-        var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, query.Content, query.Style);
+        var issues = ContentRules.ValidateValues(validator, version.Snapshot, query.Content, query.Style, tenant.TenantId).ToList();
+        var shown = ContentRules.Apply(version.Snapshot, query.Content);
+        var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, shown, query.Style);
         await LookupReferences.CheckAsync([(node, version.Snapshot, "")], lookups, issues, ct);
         await UserReferences.CheckAsync([(node, version.Snapshot, "")], users, issues, ct);
         EmbedReferences.Check([(node, version.Snapshot, "")], embeds?.Current ?? EmbedRules.Defaults, issues);
         // MD3: a withdrawn file's placeholder is kept on save, with a warning to replace it before publishing.
-        return ContentReport.Of(issues, WithdrawnAssets.Find(version.Snapshot, query.Content));
+        return ContentReport.Of(issues, WithdrawnAssets.Find(version.Snapshot, shown));
     }
 }

@@ -82,7 +82,8 @@ public static partial class ContentTranslator
 
     /// <summary>Text and RichText values, unless the field says the property is not language (Translatable false).</summary>
     public static bool IsTranslatable(FieldProperty property) =>
-        property.Kind is PropertyKind.Text or PropertyKind.RichText && property.Translatable != false;
+        property.Kind is PropertyKind.Text or PropertyKind.RichText && property.Translatable != false
+        && property.Rules?.Formula is null; // a calculated text is calculated again from the translated values
 
     /// <summary>A short hash of a source value (16 hex digits of SHA-256): equal values, equal hashes.</summary>
     public static string SourceHash(JsonElement value)

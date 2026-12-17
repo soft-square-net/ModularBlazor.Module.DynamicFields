@@ -56,6 +56,7 @@ public static class PageJsonLd
         string? culture = null, bool placeholders = false)
     {
         if (catalog.Field(root.Field, root.FieldVersion) is not { } field) return null;
+        root = Logic.RenderLogic.Apply(root, catalog);
         var walk = new Walk(catalog, sources ?? RenderSources.Empty, placeholders, field);
         page ??= new PageInfo();
 

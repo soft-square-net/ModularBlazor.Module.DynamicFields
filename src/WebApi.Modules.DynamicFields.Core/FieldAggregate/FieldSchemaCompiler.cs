@@ -104,8 +104,10 @@ public static class FieldSchemaCompiler
     private static JsonObject Content(FieldSnapshot field)
     {
         var properties = new JsonObject();
-        foreach (var p in field.Properties)
+        foreach (var declared in field.Properties)
         {
+            // A value that shows or can be edited only sometimes is required only then, which its rules check.
+            var p = FieldLogic.IsConditional(declared) ? declared with { Required = false } : declared;
             var value = Value(p);
             var schema = p.Multiple ? new JsonObject { ["type"] = "array", ["items"] = value } : value;
             if (p.Multiple && p.Required) schema["minItems"] = 1;
@@ -124,7 +126,7 @@ public static class FieldSchemaCompiler
         }
 
         var content = new JsonObject { ["type"] = "object", ["properties"] = properties, ["additionalProperties"] = false };
-        var required = field.Properties.Where(p => p.Required).Select(p => (JsonNode)p.Key).ToArray();
+        var required = field.Properties.Where(FieldLogic.IsAlwaysRequired).Select(p => (JsonNode)p.Key).ToArray();
         if (required.Length > 0) content["required"] = new JsonArray(required);
         return content;
     }

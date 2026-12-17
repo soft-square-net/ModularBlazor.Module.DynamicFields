@@ -425,6 +425,33 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 /* ContentDesigner E2/E3: the editor opened on one value, read only, and inline in a host's pane (NodeEditorPanel). */
 .df-form-set { border: 0; margin: 0; padding: 0; min-width: 0; }
 .df-form-set:disabled .df-value { opacity: .85; }
+/* A value's rules: a locked value's controls are off and dimmed, a calculated one is a result, not an input. */
+.df-value-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.df-value-set:disabled { opacity: .6; }
+.df-calculated { background: var(--mud-palette-background-gray, rgba(127, 127, 127, .08)); border-radius: 6px; }
+.df-calculated-value { display: block; min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.df-value-note { color: var(--mud-palette-text-secondary); }
+/* The Rules step of the field builder: each value's rules, its conditions as rows of value, question and operand. */
+.df-rules-try { margin-bottom: 10px; }
+.df-rule-row .df-row-toggle { flex-wrap: wrap; }
+.df-rule-chip { font-weight: 400; max-width: 100%; white-space: normal; text-align: start; }
+.df-rules-body { display: grid; gap: 14px; }
+.df-rule { border: 1px solid var(--mud-palette-lines-default, rgba(127, 127, 127, .25)); border-radius: 8px; padding: 6px 12px 10px; margin: 0; min-width: 0; display: grid; gap: 10px; }
+.df-rule > legend { padding: 0 6px; }
+.df-rule-choices { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.df-condition { display: grid; gap: 8px; }
+.df-condition-match { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.df-condition-test { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.df-condition-test > .mud-input-wrapper { flex: 1 1 10rem; max-width: 20rem; }
+.df-condition-options { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 9rem; overflow-y: auto; }
+.df-comparison { display: grid; gap: 4px; }
+.df-comparison-subject { font-weight: 500; }
+.df-rule-insert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.df-rule-insert button.mn-chip, .df-rule-functions button.mn-chip { cursor: pointer; }
+.df-rule-functions summary, .df-rule-messages summary { cursor: pointer; }
+.df-rule-functions ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 14rem; overflow-y: auto; }
+.df-rule-functions li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.df-rule-message { border: 0; padding: 0; margin: 8px 0 0; min-width: 0; }
 .df-value--focus { outline: 2px solid var(--mud-palette-primary, #2563eb); outline-offset: 4px; border-radius: 4px; }
 .df-value--focus:focus-visible { outline-width: 3px; }
 .df-readonly-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; font-size: .875rem;

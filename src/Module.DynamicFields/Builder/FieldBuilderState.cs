@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Localization;
 using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.Module.DynamicFields.Dialogs;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
+using Engine = soft.square.net.DynamicFields.Rendering.Logic;
 
 namespace soft.square.net.Module.DynamicFields.Builder;
 
@@ -285,9 +287,50 @@ public sealed partial class FieldBuilderState
 
     /// <summary>
     /// One value's setting the server would refuse: the row, and the message as an English template with its arguments
-    /// (the keys of <c>i18n/ar.json</c>), localized by the page with <c>L[Text, Args]</c>.
+    /// (the keys of <c>i18n/ar.json</c>), localized by the page with <see cref="Say(IStringLocalizer, string, object[])"/>.
     /// </summary>
-    public sealed record ValueProblem(PropertyRow Row, string Text, params object[] Args);
+    public sealed record ValueProblem(PropertyRow Row, string Text, params object[] Args)
+    {
+        /// <summary>Whether the problem is with the value's rules, so it is fixed on the Rules step.</summary>
+        public bool OfRules { get; init; }
+    }
+
+    /// <summary>A message in the user's language. An argument can be a message itself (what is wrong inside a formula).</summary>
+    public static string Say(IStringLocalizer l, string text, object[] args) =>
+        l[text, [.. args.Select(a => a is Engine.RuleText inner ? Say(l, inner.Text, inner.Args) : a)]].Value;
+
+    // ───────────── The values' rules (the Rules step) ─────────────
+
+    /// <summary>The values as their rules read them, in the field's order: one per row.</summary>
+    public IReadOnlyList<Engine.LogicValue> LogicValues() => [.. Properties.Select(p => p.ToLogicValue())];
+
+    /// <summary>What is wrong with the values' rules, as the server would say it (the checks are shared with it).</summary>
+    public IReadOnlyList<Engine.RuleProblem> RuleProblems() => Engine.RuleValidation.Check(LogicValues());
+
+    /// <summary>
+    /// A value's key changed from <paramref name="from"/> to <paramref name="to"/>: the conditions, comparisons and
+    /// formulas that name it follow it. Nothing changes while another value still has the old key.
+    /// </summary>
+    public void RenameValue(string? from, string to)
+    {
+        from = from?.Trim();
+        to = to.Trim();
+        if (string.IsNullOrEmpty(from) || to.Length == 0 || from == to || Properties.Any(p => p.Key.Trim() == from)) return;
+        foreach (var row in Properties)
+        {
+            foreach (var condition in new[] { row.Rules.Visible, row.Rules.Enabled, row.Rules.Required })
+                foreach (var test in condition.Tests)
+                    if (test.Key == from) test.Key = to;
+            foreach (var comparison in row.Rules.Comparisons)
+                if (comparison.Other == from) comparison.Other = to;
+            if (row.Rules.Formula.Length > 0)
+                row.Rules.Formula = FormulaToken().Replace(row.Rules.Formula, m => m.Groups["name"].Success && m.Groups["name"].Value == from ? to : m.Value);
+        }
+    }
+
+    // A text in quotes (left alone), or a name that is not a function's.
+    [GeneratedRegex("""("[^"]*"?|'[^']*'?)|(?<name>(?>[\p{L}_][\p{L}\p{Nd}_]*))(?!\s*\()""")]
+    private static partial Regex FormulaToken();
 
     /// <summary>
     /// The values' settings the server's rules (<c>FieldRules</c>) refuse, at most one per value, in the values' order,
@@ -321,6 +364,11 @@ public sealed partial class FieldBuilderState
                 : null;
             if (problem is not null) problems.Add(problem);
         }
+        // Then the values' rules, one problem per value too: a value with a slip above says that first.
+        var flagged = problems.Select(p => p.Row).ToHashSet();
+        foreach (var problem in RuleProblems())
+            if (Properties.FirstOrDefault(r => r.Key.Trim() == problem.Key) is { } row && flagged.Add(row))
+                problems.Add(new ValueProblem(row, problem.Problem.Text, problem.Problem.Args) { OfRules = true });
         return problems;
     }
 
@@ -464,6 +512,16 @@ public sealed partial class FieldBuilderState
         /// <summary>Whether the row's details are shown in the builder.</summary>
         public bool Open { get; set; }
 
+        /// <summary>The value's rules: calculated, shown when, changed when, required when, its checks (the Rules step).</summary>
+        public RulesRow Rules { get; set; } = new();
+
+        /// <summary>Whether the value's rules are open in the Rules step.</summary>
+        public bool RulesOpen { get; set; }
+
+        /// <summary>The value as its rules read it.</summary>
+        public Engine.LogicValue ToLogicValue() => new(Key.Trim(), Label.Trim(), Kind.ToString(), Multiple, Required && !Rules.Calculated,
+            Rules.ToModel(Kind.ToString(), Multiple), Kind == PropertyKind.Choice ? SplitList(OptionsText) : null);
+
         public bool IsText => Kind is PropertyKind.Text or PropertyKind.RichText;
         public bool IsNumber => Kind is PropertyKind.Integer or PropertyKind.Decimal;
         public bool IsLookup => Kind == PropertyKind.Lookup;
@@ -502,7 +560,8 @@ public sealed partial class FieldBuilderState
             Picker = p.Picker,
             ReferenceKinds = [.. (p.Reference?.PostKinds ?? []).Select(k => new LookupItem(k, k))],
             Relation = p.Reference?.Relation ?? ReferenceRelation.Mentions,
-            EmbedProviders = new HashSet<string>(p.Embed?.Providers ?? [], StringComparer.Ordinal)
+            EmbedProviders = new HashSet<string>(p.Embed?.Providers ?? [], StringComparer.Ordinal),
+            Rules = RulesRow.From(ValueRulesOf.Read(p.Rules))
         };
 
         /// <summary>
@@ -531,7 +590,8 @@ public sealed partial class FieldBuilderState
             Key = Key.Trim(),
             Label = Label.Trim(),
             Kind = Kind,
-            Required = Required,
+            Required = Required && !Rules.Calculated,
+            Rules = ValueRulesOf.Write(Rules.ToModel(Kind.ToString(), Multiple)),
             Multiple = Multiple,
             SchemaProperty = Kind is PropertyKind.Reference or PropertyKind.Embed ? null : Blank(SchemaProperty),
             Translatable = IsText && !Translatable ? false : null,

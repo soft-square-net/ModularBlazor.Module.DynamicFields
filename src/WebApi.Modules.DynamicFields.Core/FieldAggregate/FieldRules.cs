@@ -217,7 +217,7 @@ public static partial class FieldRules
         Unique(properties.Select(p => p.Key), "property");
         CheckLookupParents(properties);
         CheckIndexed(ownKey, properties);
-        properties = InGroups(properties, groups);
+        properties = CheckValueRules(InGroups(properties, groups));
 
         var style = (draft.Style ?? []).Select(CheckStyle).ToList();
         if (style.Count > MaxStyleProperties) throw new DomainException($"A field has at most {MaxStyleProperties} style properties.");
@@ -294,6 +294,19 @@ public static partial class FieldRules
             if (!keys.Contains(p.Group)) throw new DomainException($"Property '{p.Key}': the field has no value group '{p.Group}'.");
             return p;
         })];
+    }
+
+    /// <summary>
+    /// The values' rules as they are kept, checked together (<see cref="RuleValidation"/>): formulas read, conditions and
+    /// comparisons name values of the field that can be tested so, and nothing depends on itself in a circle. The field
+    /// builder shows the same problems while the rules are written; a save names the first.
+    /// </summary>
+    private static List<FieldProperty> CheckValueRules(List<FieldProperty> properties)
+    {
+        var kept = properties.Select(p => p.Rules is null ? p : p with { Rules = RuleValidation.Normalize(p.Rules) }).ToList();
+        var problems = RuleValidation.Check(FieldLogic.ValuesOf(kept));
+        if (problems.Count > 0) throw new DomainException(problems[0].Problem.ToString());
+        return kept;
     }
 
     private static FieldProperty CheckProperty(FieldProperty p)

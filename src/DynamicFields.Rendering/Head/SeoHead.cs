@@ -18,6 +18,7 @@ public static class SeoHead
     {
         sources ??= RenderSources.Empty;
         if (catalog.Field(root.Field, root.FieldVersion) is not { } field) return null;
+        root = Logic.RenderLogic.Apply(root, catalog);
         string? Text(RenderProperty? p) => p is null ? null : SeoTokens.Text(Values.Get(root.Content, p.Key));
         string? Id(RenderProperty? p) => p is { Kind: PropertyKind.Asset } ? Values.Id(Values.Get(root.Content, p.Key)) : null;
 

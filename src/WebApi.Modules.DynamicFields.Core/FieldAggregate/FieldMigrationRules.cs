@@ -59,7 +59,7 @@ public static class FieldMigrationRules
 
         var newValues = to.Properties.ToDictionary(p => p.Key, StringComparer.Ordinal);
         var newStyle = to.Style.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
-        var content = new Scope(MigrationScopes.Content, from.Properties.ToDictionary(p => p.Key, p => new Source(p.Required, p.Key), StringComparer.Ordinal),
+        var content = new Scope(MigrationScopes.Content, from.Properties.ToDictionary(p => p.Key, p => new Source(FieldLogic.IsAlwaysRequired(p), p.Key), StringComparer.Ordinal),
             k => newValues.ContainsKey(k));
         var style = new Scope(MigrationScopes.Style, from.Style.ToDictionary(s => s.Key, s => new Source(false, s.Key), StringComparer.Ordinal),
             newStyle.Contains);
@@ -199,7 +199,7 @@ public static class FieldMigrationRules
         foreach (var scope in new[] { content, style })
             foreach (var key in scope.Values.Keys.Where(k => !scope.InNew(k)).Order(StringComparer.Ordinal))
                 issues.Add(IssueCodes.MigrationLeftOver.At("/ops", ("key", scope.Name == MigrationScopes.Style ? $"style/{key}" : key)));
-        foreach (var property in to.Properties.Where(p => p.Required))
+        foreach (var property in to.Properties.Where(FieldLogic.IsAlwaysRequired))
         {
             if (!content.Values.TryGetValue(property.Key, out var source))
                 issues.Add(IssueCodes.MigrationNeedsDefault.At("/ops", ("label", property.Label)));

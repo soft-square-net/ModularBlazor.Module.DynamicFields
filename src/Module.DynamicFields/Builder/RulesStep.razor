@@ -1,0 +1,441 @@
+@using soft.square.net.Module.DynamicFields.Dialogs
+@using Engine = soft.square.net.DynamicFields.Rendering.Logic
+@implements IHandleEvent
+@inject IStringLocalizer<RulesStep> L
+
+@*
+  The Rules step of the field builder: what a value does with the others, written without JSON. Per value: a formula that
+  calculates it, when it shows, when it can be changed, when it is required, what it must look like, and how it compares
+  with another value, with the field's own messages in English and Arabic. The preview window shows the rules working on
+  the draft as they are written, and the problems listed are the ones the server would refuse (RuleValidation is shared
+  with it).
+*@
+
+<p class="mud-typography mud-typography-body2 mn-muted">@L["Optional. Open a value to make the form react to what the author fills in: calculate it from other values, show or lock it, require it, or check it against another value."]</p>
+@if (State.Properties.Count == 0)
+{
+  <p class="mud-typography mud-typography-body2 mn-muted">@L["Add values in the Values step first; their rules are written here."]</p>
+}
+else
+{
+  <div class="mn-row-actions df-rules-try">
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" aria-pressed="@(PreviewOpen ? "true" : "false")"
+            aria-haspopup="dialog" @onclick="() => OnTry.InvokeAsync()" title="@L["Opens a window with the form as it is now: fill it in to see the rules work"]">
+      <span aria-hidden="true">👁</span> @(PreviewOpen ? L["Close preview"] : L["Try the form"])
+    </button>
+  </div>
+}
+
+@{
+  var values = State.LogicValues();
+  var problems = State.RuleProblems();
+}
+@foreach (var property in State.Properties)
+{
+  var r = property;
+  var rules = r.Rules;
+  var kind = r.Kind.ToString();
+  var index = State.Properties.IndexOf(r);
+  var id = $"fb-r-{index}";
+  var me = values[index];
+  var others = values.Where((v, i) => i != index && v.Key.Length > 0 && v.Key != me.Key).ToList();
+  var mine = problems.Where(p => p.Key == me.Key).ToList();
+  var summary = RuleWords.Summary(me, values, L);
+  <div class="df-row df-rule-row @(r.RulesOpen ? "df-row-open" : "") @(mine.Count > 0 ? "df-row-warn" : "")" @key="r" data-value="@me.Key">
+    <div class="df-row-head">
+      <button type="button" class="df-row-toggle" aria-expanded="@r.RulesOpen" @onclick="() => r.RulesOpen = !r.RulesOpen">
+        <span class="df-caret" aria-hidden="true">▸</span>
+        <strong>@(r.Label.Trim().Length > 0 ? L[r.Label.Trim()] : L["(no label)"])</strong>
+        <span class="mn-chip">@L[FieldBuilderState.KindName(r.Kind)]@(r.Multiple ? " · " + L["list"] : "")</span>
+        @if (summary.Count == 0)
+        {
+          <span class="df-schema">@L["no rules"]</span>
+        }
+        @foreach (var words in summary)
+        {
+          <span class="mn-chip df-rule-chip" dir="auto">@words</span>
+        }
+      </button>
+    </div>
+    @foreach (var problem in mine)
+    {
+      <p class="mud-input-helper-text mn-error df-row-problem" role="status">@FieldBuilderState.Say(L, problem.Problem.Text, problem.Problem.Args)</p>
+    }
+    @if (r.RulesOpen)
+    {
+      <div class="df-row-body df-rules-body">
+        @if ((Engine.ValueLogic.ComputableKinds.Contains(kind) && !r.Multiple) || rules.Calculated)
+        {
+          <fieldset class="df-rule" data-rule="calculated">
+            <legend class="mud-typography mud-typography-subtitle2">@L["Calculated value"]</legend>
+            <label class="mn-check">
+              <input type="checkbox" checked="@rules.Calculated" @onchange="e => SetCalculated(r, e.Value is true)" />
+              @L["Calculate it from the other values. Authors see the result and don't type it."]
+            </label>
+            @if (rules.Calculated)
+            {
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="@($"{id}-formula")">@L["Formula"]</label>
+                <div class="mud-input-wrapper">
+                  <textarea id="@($"{id}-formula")" class="mud-input-slot mn-code" rows="2" dir="ltr" spellcheck="false" maxlength="2000"
+                            placeholder="price * quantity" @bind="rules.Formula" @bind:event="oninput"></textarea>
+                </div>
+                <div class="mud-input-helper-text">@L["Use the other values with + - * / and the functions below. Text goes in quotes."]</div>
+              </div>
+              @if (others.Count > 0)
+              {
+                <div class="df-rule-insert" role="group" aria-label="@L["Insert a value"]">
+                  <span class="mud-input-helper-text">@L["Insert a value:"]</span>
+                  @foreach (var other in others)
+                  {
+                    var o = other;
+                    <button type="button" class="mn-chip" title="@o.Key" @onclick="() => Insert(rules, o.Key)">@RuleWords.Name(o, o.Key, L)</button>
+                  }
+                </div>
+              }
+              <details class="df-rule-functions">
+                <summary>@L["Functions"]</summary>
+                <ul>
+                  @foreach (var function in Engine.ValueFormula.Functions)
+                  {
+                    var f = function;
+                    <li>
+                      <button type="button" class="mn-chip" @onclick="() => Insert(rules, f.Name + '(')"><code dir="ltr">@f.Signature</code></button>
+                      <span class="mn-muted">@L[f.Description]</span>
+                    </li>
+                  }
+                </ul>
+              </details>
+            }
+          </fieldset>
+        }
+
+        <fieldset class="df-rule" data-rule="visible">
+          <legend class="mud-typography mud-typography-subtitle2">@L["When it shows"]</legend>
+          <div class="df-rule-choices">
+            <label class="mn-check"><input type="radio" name="@($"{id}-visible")" value="always" checked="@(!rules.Visible.On)" @onchange="() => rules.Visible.Set(false)" /> @L["Always"]</label>
+            <label class="mn-check"><input type="radio" name="@($"{id}-visible")" value="when" checked="@rules.Visible.On" @onchange="() => rules.Visible.Set(true)" /> @L["Only when…"]</label>
+          </div>
+          @if (rules.Visible.On)
+          {
+            <ConditionEditor Condition="rules.Visible" Others="others" Id="@($"{id}-visible")" Changed="() => { }" />
+            <p class="mud-input-helper-text">@L["While it is hidden, it isn't asked for, checked or published."]</p>
+          }
+        </fieldset>
+
+        @if (!rules.Calculated)
+        {
+          <fieldset class="df-rule" data-rule="enabled">
+            <legend class="mud-typography mud-typography-subtitle2">@L["When it can be changed"]</legend>
+            <div class="df-rule-choices">
+              <label class="mn-check"><input type="radio" name="@($"{id}-enabled")" value="always" checked="@(!rules.Enabled.On)" @onchange="() => rules.Enabled.Set(false)" /> @L["Always"]</label>
+              <label class="mn-check"><input type="radio" name="@($"{id}-enabled")" value="when" checked="@rules.Enabled.On" @onchange="() => rules.Enabled.Set(true)" /> @L["Only when…"]</label>
+            </div>
+            @if (rules.Enabled.On)
+            {
+              <ConditionEditor Condition="rules.Enabled" Others="others" Id="@($"{id}-enabled")" Changed="() => { }" />
+              <p class="mud-input-helper-text">@L["Otherwise authors see it locked, and it isn't required or checked."]</p>
+            }
+          </fieldset>
+
+          <fieldset class="df-rule" data-rule="required">
+            <legend class="mud-typography mud-typography-subtitle2">@L["When it is required"]</legend>
+            <div class="df-rule-choices">
+              <label class="mn-check"><input type="radio" name="@($"{id}-required")" value="never" checked="@(!r.Required && !rules.Required.On)" @onchange="() => SetRequired(r, always: false, when: false)" /> @L["It is optional"]</label>
+              <label class="mn-check"><input type="radio" name="@($"{id}-required")" value="always" checked="@r.Required" @onchange="() => SetRequired(r, always: true, when: false)" /> @L["Always"]</label>
+              <label class="mn-check"><input type="radio" name="@($"{id}-required")" value="when" checked="@(!r.Required && rules.Required.On)" @onchange="() => SetRequired(r, always: false, when: true)" /> @L["Only when…"]</label>
+            </div>
+            @if (!r.Required && rules.Required.On)
+            {
+              <ConditionEditor Condition="rules.Required" Others="others" Id="@($"{id}-required")" Changed="() => { }" />
+            }
+          </fieldset>
+
+          <fieldset class="df-rule" data-rule="validation">
+            <legend class="mud-typography mud-typography-subtitle2">@L["Validation"]</legend>
+            @if (r.IsText)
+            {
+              <div class="df-grid">
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-minlen")">@L["Minimum length"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-minlen")" type="number" min="0" step="1" class="mud-input-slot" @bind="r.MinLength" /></div>
+                </div>
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-maxlen")">@L["Maximum length"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-maxlen")" type="number" min="1" step="1" class="mud-input-slot" @bind="r.MaxLength" /></div>
+                </div>
+              </div>
+            }
+            @if (r.IsNumber)
+            {
+              <div class="df-grid">
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-min")">@L["Minimum"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-min")" type="number" step="any" class="mud-input-slot" @bind="r.Minimum" /></div>
+                </div>
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-max")">@L["Maximum"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-max")" type="number" step="any" class="mud-input-slot" @bind="r.Maximum" /></div>
+                </div>
+              </div>
+            }
+            @if (r.Kind is PropertyKind.Text or PropertyKind.Url)
+            {
+              <div class="df-grid">
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-format")">@L["Format"]</label>
+                  <div class="mud-input-wrapper mud-input-wrapper--select">
+                    <select id="@($"{id}-format")" class="mud-input-slot" value="@FormatOf(rules)" @onchange="e => UseFormat(rules, e.Value?.ToString() ?? string.Empty)">
+                      <option value="">@L["Any text"]</option>
+                      @foreach (var format in Formats)
+                      {
+                        <option value="@format.Key">@L[format.Label]</option>
+                      }
+                      <option value="@Own">@L["A pattern of your own"]</option>
+                    </select>
+                  </div>
+                </div>
+                @if (FormatOf(rules) == Own)
+                {
+                  <div class="mud-input-control">
+                    <label class="mud-input-label" for="@($"{id}-pattern")">@L["Pattern (a regular expression)"]</label>
+                    <div class="mud-input-wrapper">
+                      <input id="@($"{id}-pattern")" class="mud-input-slot mn-code" dir="ltr" spellcheck="false" maxlength="@Engine.RuleValidation.MaxPatternLength"
+                             placeholder="[A-Z]{2}-[0-9]+" @bind="rules.Pattern" @bind:event="oninput" />
+                    </div>
+                    <div class="mud-input-helper-text">@L["The whole value must match it."]</div>
+                  </div>
+                }
+              </div>
+            }
+            @if (r.Multiple)
+            {
+              <div class="df-grid">
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-minitems")">@L["Fewest values"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-minitems")" type="number" min="1" step="1" class="mud-input-slot" @bind="rules.MinItems" /></div>
+                  <div class="mud-input-helper-text">@L["Counted once the list has something in it; make it required to ask for the first one."]</div>
+                </div>
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-maxitems")">@L["Most values"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-maxitems")" type="number" min="1" step="1" class="mud-input-slot" @bind="rules.MaxItems" /></div>
+                </div>
+              </div>
+            }
+            @if (r.Kind is PropertyKind.Date or PropertyKind.DateTime)
+            {
+              <div class="df-grid">
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-earliest")">@L["Earliest day"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-earliest")" type="date" class="mud-input-slot" value="@rules.Earliest" @onchange="e => rules.Earliest = e.Value?.ToString() ?? string.Empty" /></div>
+                </div>
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-latest")">@L["Latest day"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-latest")" type="date" class="mud-input-slot" value="@rules.Latest" @onchange="e => rules.Latest = e.Value?.ToString() ?? string.Empty" /></div>
+                </div>
+              </div>
+            }
+            @{ var messages = MessageRules(r); }
+            @if (messages.Count > 0)
+            {
+              <details class="df-rule-messages">
+                <summary>@L["Your own error messages"]</summary>
+                <p class="mud-input-helper-text">@L["Leave one empty to use the standard message. {0} is replaced with the value's name, {1} and {2} with the limit.", "{label}", "{min}", "{max}"]</p>
+                @foreach (var rule in messages)
+                {
+                  var message = rules.Message(rule);
+                  <fieldset class="df-rule-message" data-message="@rule">
+                    <legend class="mud-input-label">@L[MessageLabel(rule)]</legend>
+                    <div class="df-grid">
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-msg-{rule}-en")">@L["In English"]</label>
+                        <div class="mud-input-wrapper"><input id="@($"{id}-msg-{rule}-en")" class="mud-input-slot" dir="ltr" lang="en" maxlength="@Engine.RuleValidation.MaxMessageLength" @bind="message.En" @bind:event="oninput" /></div>
+                      </div>
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-msg-{rule}-ar")">@L["In Arabic"]</label>
+                        <div class="mud-input-wrapper"><input id="@($"{id}-msg-{rule}-ar")" class="mud-input-slot" dir="rtl" lang="ar" maxlength="@Engine.RuleValidation.MaxMessageLength" @bind="message.Ar" @bind:event="oninput" /></div>
+                      </div>
+                    </div>
+                  </fieldset>
+                }
+              </details>
+            }
+          </fieldset>
+        }
+
+        @if ((Engine.RuleValidation.ComparisonsFor(kind).Count > 0 && !r.Multiple) || rules.Comparisons.Count > 0)
+        {
+          var comparable = others.Where(o => Engine.RuleValidation.Comparable(me, o)).ToList();
+          <fieldset class="df-rule" data-rule="compare">
+            <legend class="mud-typography mud-typography-subtitle2">@L["Compared with another value"]</legend>
+            @foreach (var comparison in rules.Comparisons)
+            {
+              var c = comparison;
+              <div class="df-comparison" @key="c">
+                <div class="df-condition-test">
+                  <span class="df-comparison-subject">@(r.Label.Trim().Length > 0 ? L[r.Label.Trim()] : me.Key)</span>
+                  <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+                    <select class="mud-input-slot" data-part="comparison" aria-label="@L["How it compares"]" value="@c.Op"
+                            @onchange="e => c.Op = Enum.Parse<Engine.ComparisonOperator>(e.Value!.ToString()!)">
+                      @foreach (var op in ComparisonsOf(kind, c))
+                      {
+                        <option value="@op">@L[RuleWords.Comparison(op, kind)]</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+                    <select class="mud-input-slot" data-part="other" aria-label="@L["The other value"]" value="@c.Other"
+                            @onchange="e => c.Other = e.Value?.ToString() ?? string.Empty">
+                      <option value="">@L["Choose a value…"]</option>
+                      @foreach (var other in comparable)
+                      {
+                        <option value="@other.Key">@RuleWords.Name(other, other.Key, L)</option>
+                      }
+                      @if (c.Other.Length > 0 && comparable.All(o => o.Key != c.Other))
+                      {
+                        <option value="@c.Other">@c.Other</option>
+                      }
+                    </select>
+                  </div>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove this comparison"]" title="@L["Remove this comparison"]"
+                          @onclick="() => rules.Comparisons.Remove(c)">✕</button>
+                </div>
+                <details class="df-rule-messages">
+                  <summary>@L["Your own error message"]</summary>
+                  <div class="df-grid">
+                    <label class="mud-input-control">
+                      <span class="mud-input-label">@L["In English"]</span>
+                      <span class="mud-input-wrapper"><input class="mud-input-slot" dir="ltr" lang="en" maxlength="@Engine.RuleValidation.MaxMessageLength" @bind="c.Message.En" @bind:event="oninput" /></span>
+                    </label>
+                    <label class="mud-input-control">
+                      <span class="mud-input-label">@L["In Arabic"]</span>
+                      <span class="mud-input-wrapper"><input class="mud-input-slot" dir="rtl" lang="ar" maxlength="@Engine.RuleValidation.MaxMessageLength" @bind="c.Message.Ar" @bind:event="oninput" /></span>
+                    </label>
+                  </div>
+                </details>
+              </div>
+            }
+            @if (comparable.Count > 0)
+            {
+              @if (rules.Comparisons.Count < Engine.RuleValidation.MaxComparisons)
+              {
+                <div>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small df-comparison-add"
+                          @onclick="() => rules.Comparisons.Add(new ComparisonRow { Op = Engine.RuleValidation.ComparisonsFor(kind)[0], Other = comparable[0].Key })">@L["Add a comparison"]</button>
+                </div>
+              }
+            }
+            else
+            {
+              <p class="mud-input-helper-text">@L["To compare it, add another value of the same kind: an end date is compared with a start date."]</p>
+            }
+          </fieldset>
+        }
+      </div>
+    }
+  </div>
+}
+
+@code {
+  /// <summary>The draft being built.</summary>
+  [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  /// <summary>Whether the preview window is open.</summary>
+  [Parameter] public bool PreviewOpen { get; set; }
+
+  /// <summary>Opens or closes the preview window.</summary>
+  [Parameter] public EventCallback OnTry { get; set; }
+
+  /// <summary>After any edit: the builder redraws its step bar and sends the draft to the preview window.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
+  {
+    await callback.InvokeAsync(arg);
+    StateHasChanged();
+    await Changed.InvokeAsync();
+  }
+
+  private const string Own = "own";
+
+  /// <summary>The formats offered by name, so nobody has to write a regular expression for the usual ones.</summary>
+  private static readonly (string Key, string Label, string Pattern)[] Formats =
+  [
+    ("email", "An email address", @"[^@\s]+@[^@\s]+\.[^@\s]+"),
+    ("phone", "A phone number", @"\+?[0-9٠-٩][0-9٠-٩ ()\-]{5,19}"),
+    ("digits", "Digits only", @"[0-9٠-٩]+"),
+    ("arabic", "Arabic letters", @"[ء-ْ\s]+"),
+    ("latin", "English letters", @"[A-Za-z\s]+")
+  ];
+
+  private static string FormatOf(RulesRow rules)
+  {
+    if (rules.OwnPattern) return Own;
+    if (rules.Pattern.Length == 0) return "";
+    foreach (var format in Formats)
+      if (format.Pattern == rules.Pattern) return format.Key;
+    return Own;
+  }
+
+  private static void UseFormat(RulesRow rules, string key)
+  {
+    rules.OwnPattern = key == Own;
+    if (key == Own) return;
+    rules.Pattern = Formats.FirstOrDefault(f => f.Key == key).Pattern ?? "";
+  }
+
+  private static void SetCalculated(FieldBuilderState.PropertyRow row, bool on)
+  {
+    row.Rules.Calculated = on;
+    if (on) row.Required = false; // a calculated value is filled in by its formula
+  }
+
+  private static void SetRequired(FieldBuilderState.PropertyRow row, bool always, bool when)
+  {
+    row.Required = always;
+    row.Rules.Required.Set(when);
+  }
+
+  private static void Insert(RulesRow rules, string text) =>
+    rules.Formula = rules.Formula.Length == 0 || rules.Formula[^1] is ' ' or '(' ? rules.Formula + text : rules.Formula + " " + text;
+
+  private static IEnumerable<Engine.ComparisonOperator> ComparisonsOf(string kind, ComparisonRow comparison)
+  {
+    var fitting = Engine.RuleValidation.ComparisonsFor(kind);
+    return fitting.Contains(comparison.Op) ? fitting : [.. fitting, comparison.Op];
+  }
+
+  /// <summary>The rules of this value that can say something of their own when they are broken.</summary>
+  private static IReadOnlyList<string> MessageRules(FieldBuilderState.PropertyRow r)
+  {
+    var rules = r.Rules;
+    var text = r.Kind is PropertyKind.Text or PropertyKind.Url;
+    var date = r.Kind is PropertyKind.Date or PropertyKind.DateTime;
+    var on = new List<string>();
+    if (r.Required || rules.Required.On) on.Add(Engine.RuleMessages.Required);
+    if (r.IsText && r.MinLength is not null) on.Add(Engine.RuleMessages.MinLength);
+    if (r.IsText && r.MaxLength is not null) on.Add(Engine.RuleMessages.MaxLength);
+    if (r.IsNumber && r.Minimum is not null) on.Add(Engine.RuleMessages.Minimum);
+    if (r.IsNumber && r.Maximum is not null) on.Add(Engine.RuleMessages.Maximum);
+    if (text && rules.Pattern.Length > 0) on.Add(Engine.RuleMessages.Pattern);
+    if (r.Multiple && rules.MinItems is not null) on.Add(Engine.RuleMessages.MinItems);
+    if (r.Multiple && rules.MaxItems is not null) on.Add(Engine.RuleMessages.MaxItems);
+    if (date && rules.Earliest.Length > 0) on.Add(Engine.RuleMessages.Earliest);
+    if (date && rules.Latest.Length > 0) on.Add(Engine.RuleMessages.Latest);
+    return on;
+  }
+
+  private static string MessageLabel(string rule) => rule switch
+  {
+    Engine.RuleMessages.Required => "When it is empty",
+    Engine.RuleMessages.MinLength => "When it is too short",
+    Engine.RuleMessages.MaxLength => "When it is too long",
+    Engine.RuleMessages.Minimum => "When the number is too small",
+    Engine.RuleMessages.Maximum => "When the number is too big",
+    Engine.RuleMessages.Pattern => "When it isn't in the right format",
+    Engine.RuleMessages.MinItems => "When there are too few values",
+    Engine.RuleMessages.MaxItems => "When there are too many values",
+    Engine.RuleMessages.Earliest => "When the day is too early",
+    _ => "When the day is too late"
+  };
+}

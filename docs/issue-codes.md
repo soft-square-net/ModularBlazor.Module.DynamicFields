@@ -61,6 +61,21 @@ with `DF_UPDATE_DOCS=1` to rewrite it):
 | `not-option` | {label} is one of: {options}. | «{label}» واحد من: {options}. |
 | `not-id` | {label} is an id of 1 to {max} characters. | «{label}» معرّف من 1 إلى {max} حرفاً. |
 | `not-user-id` | {label} is a user id of 1 to {max} characters. | «{label}» معرّف مستخدم من 1 إلى {max} حرفاً. |
+| `pattern` | {label} is not in the expected format. | «{label}» ليس بالصيغة المتوقعة. |
+| `min-items` | {label} needs at least {min} values. | يحتاج «{label}» إلى {min} قيم على الأقل. |
+| `max-items` | {label} takes at most {max} values. | يقبل «{label}» {max} قيم على الأكثر. |
+| `earliest` | {label} is on or after {min}. | «{label}» في {min} أو بعده. |
+| `latest` | {label} is on or before {max}. | «{label}» في {max} أو قبله. |
+| `after` | {label} must be after {other}. | يجب أن يكون «{label}» بعد «{other}». |
+| `on-or-after` | {label} must be on or after {other}. | يجب أن يكون «{label}» في يوم «{other}» أو بعده. |
+| `before` | {label} must be before {other}. | يجب أن يكون «{label}» قبل «{other}». |
+| `on-or-before` | {label} must be on or before {other}. | يجب أن يكون «{label}» في يوم «{other}» أو قبله. |
+| `greater-than` | {label} must be more than {other}. | يجب أن يكون «{label}» أكبر من «{other}». |
+| `at-least` | {label} must be at least {other}. | يجب ألا يقل «{label}» عن «{other}». |
+| `less-than` | {label} must be less than {other}. | يجب أن يكون «{label}» أصغر من «{other}». |
+| `at-most` | {label} must be at most {other}. | يجب ألا يزيد «{label}» عن «{other}». |
+| `same-as` | {label} must be the same as {other}. | يجب أن يطابق «{label}» قيمة «{other}». |
+| `different-from` | {label} must be different from {other}. | يجب أن يختلف «{label}» عن «{other}». |
 | `lookup-not-item` | {label} is an item of a list: { "key": …, "text": … }. | «{label}» عنصر من قائمة: { "key": …, "text": … }. |
 | `lookup-unknown-member` | {label} has no '{name}'. | ليس لـ«{label}» «{name}». |
 | `lookup-path-too-long` | {label}'s path is a list of at most {max} items above it. | مسار «{label}» قائمة من {max} عناصر على الأكثر فوقه. |

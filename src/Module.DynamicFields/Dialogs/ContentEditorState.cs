@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using soft.square.net.DynamicFields.Rendering;
+using soft.square.net.DynamicFields.Rendering.Logic;
 using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.WebApi.Modules.DynamicFields.Client;
 
@@ -20,6 +21,14 @@ public sealed class ContentEditorState
         Field = field;
         Values = field.Properties.Select(p => new ValueState(p, Read(content, p.Key))).ToList();
         Styles = field.Style.Select(s => new StyleState(s, Read(style, s.Key))).ToList();
+        RuleValues = ValueRulesOf.Values(field.Properties);
+        HasRules = ValueLogic.HasRules(RuleValues);
+        if (HasRules)
+            foreach (var value in Values)
+            {
+                var key = value.Property.Key;
+                value.RequiredNow = () => Logic().IsRequired(key);
+            }
         AssetSlots = AssetTexts.Slots(field.SchemaType ?? "", [.. field.Properties.Select(p => new AssetTextProperty(p.Key,
             p.Kind == PropertyKind.Asset, p.Multiple == true, p.Kind is PropertyKind.Text or PropertyKind.RichText, p.SchemaProperty))]);
         foreach (var (asset, slots) in AssetSlots)
@@ -100,13 +109,56 @@ public sealed class ContentEditorState
     /// </summary>
     public IReadOnlyList<ContentCheck> Checks(string? group = null) => ContentChecks.Run(this, group);
 
-    /// <summary>The content object: every value that has something in it, in the field's order.</summary>
+    /// <summary>
+    /// The content object, as it is saved: every value that has something in it, in the field's order, without the values
+    /// the field's rules hide and with its calculated values computed.
+    /// </summary>
     public JsonObject Content()
+    {
+        if (!HasRules) return Typed();
+        var logic = Logic();
+        var content = new JsonObject();
+        foreach (var value in Values)
+        {
+            var key = value.Property.Key;
+            if (!logic.IsVisible(key)) continue;
+            var json = logic.IsCalculated(key)
+                ? logic.Get(key) is { } calculated ? JsonNode.Parse(calculated.GetRawText()) : null
+                : value.ToJson();
+            if (json is not null) content[key] = json;
+        }
+        return content;
+    }
+
+    /// <summary>The values as the controls hold them, hidden ones too: what the rules read, and what a rebuilt form keeps.</summary>
+    public JsonObject Typed()
     {
         var content = new JsonObject();
         foreach (var value in Values)
             if (value.ToJson() is { } json) content[value.Property.Key] = json;
         return content;
+    }
+
+    /// <summary>The field's values as their rules read them.</summary>
+    public IReadOnlyList<LogicValue> RuleValues { get; }
+
+    /// <summary>Whether any value of the field has a rule (calculated, shown only sometimes, ...).</summary>
+    public bool HasRules { get; }
+
+    private string? _logicFor;
+    private LogicState? _logic;
+
+    /// <summary>What the field's rules make of the values as they are now: which show, can be edited, are required, and the calculated ones.</summary>
+    public LogicState Logic()
+    {
+        var typed = Typed().ToJsonString();
+        if (_logic is null || typed != _logicFor)
+        {
+            _logicFor = typed;
+            using var document = JsonDocument.Parse(typed);
+            _logic = ValueLogic.Evaluate(RuleValues, document.RootElement.Clone());
+        }
+        return _logic;
     }
 
     /// <summary>
@@ -218,7 +270,9 @@ public sealed class ContentEditorState
 
         public FieldProperty Property { get; }
         public bool Multiple => Property.Multiple == true;
-        public bool Required => Property.Required == true;
+        /// <summary>Whether the value must be filled in: now, when the field has rules (required only while something holds, or not while hidden).</summary>
+        public bool Required => RequiredNow?.Invoke() ?? Property.Required == true;
+        internal Func<bool>? RequiredNow { get; set; }
         public bool IsChoice => Property.Kind == PropertyKind.Choice;
         private readonly LookupBinding? _lookup;
 

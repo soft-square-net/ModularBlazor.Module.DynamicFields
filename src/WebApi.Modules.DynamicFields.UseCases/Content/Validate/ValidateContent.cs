@@ -26,12 +26,14 @@ public sealed class ValidateContentHandler(IReadRepository<FieldDefinition> fiel
         if (query.Root is null) return Result<ContentReport>.Invalid(new ValidationError("root", Texts.T("Send the content tree's root node.")));
 
         var resolve = await PublishedFields.ForTreeAsync(fields, query.Root, ct);
-        var issues = validator.Validate(query.Root, resolve, tenant.TenantId).ToList();
-        var nodes = LookupReferences.Nodes(query.Root, resolve).ToList();
+        var issues = ContentRules.Validate(validator, query.Root, resolve, tenant.TenantId).ToList();
+        // The owners and the withdrawn files are asked about what the values' rules leave: not about hidden values.
+        var shown = ContentRules.Apply(query.Root, resolve);
+        var nodes = LookupReferences.Nodes(shown, resolve).ToList();
         await LookupReferences.CheckAsync(nodes, lookups, issues, ct);
         await UserReferences.CheckAsync(nodes, users, issues, ct);
         EmbedReferences.Check(nodes, embeds?.Current ?? EmbedRules.Defaults, issues);
-        var withdrawn = WithdrawnAssets.Find(query.Root, resolve);
+        var withdrawn = WithdrawnAssets.Find(shown, resolve);
         if (query.Publish) issues.AddRange(withdrawn);
         return ContentReport.Of(issues, query.Publish ? null : withdrawn);
     }

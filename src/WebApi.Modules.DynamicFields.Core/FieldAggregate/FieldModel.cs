@@ -142,6 +142,8 @@ public sealed record ReferenceTarget(IReadOnlyList<string>? PostKinds = null, Re
 /// line or a text area, a select, radio buttons or buttons for a choice, ...; null: the kind's default).
 /// <see cref="Picker"/>: the dialog an Asset, Keyword or Term value is chosen with, before the kind's own list of pickers
 /// (e.g. <c>Module.Media/pick-asset</c>); when it is not installed, the editor falls back to that list (null: the list).
+/// <see cref="Rules"/>: how the value is calculated, when it shows, can be edited or is required, what it must look like
+/// and how it compares with the field's other values (<see cref="ValueRules"/>; null: none).
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -165,7 +167,8 @@ public sealed record FieldProperty(
     string? Widget = null,
     string? Picker = null,
     ReferenceTarget? Reference = null,
-    EmbedTarget? Embed = null);
+    EmbedTarget? Embed = null,
+    ValueRules? Rules = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 
@@ -63,6 +64,26 @@ public static class IssueCodes
     public static readonly IssueCode NotOption = new("not-option", "{label} is one of: {options}.");
     public static readonly IssueCode NotId = new("not-id", "{label} is an id of 1 to {max} characters.");
     public static readonly IssueCode NotUserId = new("not-user-id", "{label} is a user id of 1 to {max} characters.");
+
+    // A value's rules (ValueRules): its pattern, its number of items, its days, and how it compares with another value
+    public static readonly IssueCode Pattern = Rule(RuleCodes.Pattern);
+    public static readonly IssueCode MinItems = Rule(RuleCodes.MinItems);
+    public static readonly IssueCode MaxItems = Rule(RuleCodes.MaxItems);
+    public static readonly IssueCode Earliest = Rule(RuleCodes.Earliest);
+    public static readonly IssueCode Latest = Rule(RuleCodes.Latest);
+    public static readonly IssueCode After = Rule(RuleCodes.After);
+    public static readonly IssueCode OnOrAfter = Rule(RuleCodes.OnOrAfter);
+    public static readonly IssueCode Before = Rule(RuleCodes.Before);
+    public static readonly IssueCode OnOrBefore = Rule(RuleCodes.OnOrBefore);
+    public static readonly IssueCode GreaterThan = Rule(RuleCodes.GreaterThan);
+    public static readonly IssueCode AtLeast = Rule(RuleCodes.AtLeast);
+    public static readonly IssueCode LessThan = Rule(RuleCodes.LessThan);
+    public static readonly IssueCode AtMost = Rule(RuleCodes.AtMost);
+    public static readonly IssueCode SameAs = Rule(RuleCodes.SameAs);
+    public static readonly IssueCode DifferentFrom = Rule(RuleCodes.DifferentFrom);
+
+    /// <summary>A rule's issue code, with the text the editor in the browser shows for it (<see cref="RuleCodes"/>).</summary>
+    private static IssueCode Rule(string code) => new(code, RuleCodes.Texts[code]);
 
     // Lookup values: the shape, then the owner's answer
     public static readonly IssueCode LookupNotItem = new("lookup-not-item", "{label} is an item of a list: { \"key\": …, \"text\": … }.");

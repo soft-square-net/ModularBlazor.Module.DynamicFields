@@ -73,16 +73,17 @@ public sealed class ValidatePartialHandler(
         {
             var entry = store.Keep(tenantId, hash, node);
             if (!reached.Contains(at) || resolve(node.Field ?? "", node.FieldVersion) is not { } field) continue;
-            var values = entry.Values.GetOrAdd(key, _ => validator.ValidateValues(field, node.Content, node.Style, tenantId));
+            var values = entry.Values.GetOrAdd(key, _ => ContentRules.ValidateValues(validator, field, node.Content, node.Style, tenantId));
             issues.AddRange(values.Select(i => i with { Path = at + i.Path }));
         }
 
-        // As a full check does: the owners are asked about the whole tree.
-        var references = LookupReferences.Nodes(root, resolve).ToList();
+        // As a full check does: the owners are asked about the whole tree, as the values' rules leave it.
+        var shown = ContentRules.Apply(root, resolve);
+        var references = LookupReferences.Nodes(shown, resolve).ToList();
         await LookupReferences.CheckAsync(references, lookups, issues, ct);
         await UserReferences.CheckAsync(references, users, issues, ct);
         EmbedReferences.Check(references, embeds?.Current ?? EmbedRules.Defaults, issues);
-        var withdrawn = WithdrawnAssets.Find(root, resolve);
+        var withdrawn = WithdrawnAssets.Find(shown, resolve);
         if (query.Publish) issues.AddRange(withdrawn);
         return new PartialContentReport(issues.Count == 0, issues, query.Publish ? [] : withdrawn, [], rootHash);
     }

@@ -356,7 +356,7 @@ public sealed class SchemaContentValidator : IContentValidator
                     var content = node.Content;
                     // MD2: an empty caption, alt or credit of a set file inherits Media's text (checked at publish).
                     var inheriting = ContentAssetTexts.Inheriting(field, content);
-                    foreach (var p in field.Properties.Where(p => p.Required && !content.TryGetProperty(p.Key, out _) && !inheriting.Contains(p.Key)))
+                    foreach (var p in field.Properties.Where(p => FieldLogic.IsAlwaysRequired(p) && !content.TryGetProperty(p.Key, out _) && !inheriting.Contains(p.Key)))
                         Add($"{path}/content/{Escape(p.Key)}", IssueCodes.Required, ("label", p.Label));
                     return;
                 case ["content", ContentAssetTexts.PinsKey, ..]:
@@ -414,7 +414,7 @@ public sealed class SchemaContentValidator : IContentValidator
             var label = p.Label;
             if (rest.Length == 0 && value is { ValueKind: JsonValueKind.Null })
             {
-                if (p.Required) Add(here, IssueCodes.Required, ("label", label));
+                if (FieldLogic.IsAlwaysRequired(p)) Add(here, IssueCodes.Required, ("label", label));
                 return;
             }
             if (p.Multiple)

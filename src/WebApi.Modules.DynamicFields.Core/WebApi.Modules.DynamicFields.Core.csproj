@@ -21,10 +21,15 @@
     <EmbeddedResource Include="i18n/*.json" LogicalName="i18n/%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- The kinds' search and sharing defaults: one file shared with DynamicFields.Rendering (see the file's header). -->
+  <!-- Shared with DynamicFields.Rendering (see each file's header): the kinds' search and sharing defaults, the embed
+       providers, and the values' rules (calculated values, conditions, patterns, comparisons with another value). -->
   <ItemGroup>
     <Compile Include="..\Shared\SeoDefaults.cs" Link="FieldAggregate\SeoDefaults.cs" />
     <Compile Include="..\Shared\EmbedProviders.cs" Link="FieldAggregate\EmbedProviders.cs" />
+    <Compile Include="..\Shared\ValueRules.cs" Link="FieldAggregate\ValueRules.cs" />
+    <Compile Include="..\Shared\ValueFormula.cs" Link="FieldAggregate\ValueFormula.cs" />
+    <Compile Include="..\Shared\ValueLogic.cs" Link="FieldAggregate\ValueLogic.cs" />
+    <Compile Include="..\Shared\ValueRuleValidation.cs" Link="FieldAggregate\ValueRuleValidation.cs" />
   </ItemGroup>
 
   <!-- The API's wire types (validate, JSON-LD, displays), shared with other modules as a package. -->

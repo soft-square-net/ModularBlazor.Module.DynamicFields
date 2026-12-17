@@ -1717,6 +1717,25 @@
           }
         }
       },
+      "ComparisonOperator": {
+        "enum": [
+          "GreaterThan",
+          "AtLeast",
+          "LessThan",
+          "AtMost",
+          "Same",
+          "Different"
+        ],
+        "type": "string"
+      },
+      "ConditionMatch": {
+        "enum": [
+          "All",
+          "Any"
+        ],
+        "type": "string",
+        "default": "All"
+      },
       "ContentIssue": {
         "required": [
           "path",
@@ -3339,6 +3358,16 @@
               },
               {
                 "$ref": "#/components/schemas/EmbedTarget"
+              }
+            ]
+          },
+          "rules": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueRules"
               }
             ]
           }
@@ -5477,6 +5506,20 @@
           }
         }
       },
+      "TestOperator": {
+        "enum": [
+          "IsSet",
+          "IsEmpty",
+          "Is",
+          "IsNot",
+          "GreaterThan",
+          "AtLeast",
+          "LessThan",
+          "AtMost",
+          "Contains"
+        ],
+        "type": "string"
+      },
       "TranslatedValue": {
         "required": [
           "value",
@@ -5676,6 +5719,47 @@
           }
         }
       },
+      "ValueComparison": {
+        "required": [
+          "op",
+          "other"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "$ref": "#/components/schemas/ComparisonOperator"
+          },
+          "other": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ValueCondition": {
+        "required": [
+          "tests"
+        ],
+        "type": "object",
+        "properties": {
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValueTest"
+            }
+          },
+          "match": {
+            "$ref": "#/components/schemas/ConditionMatch"
+          }
+        }
+      },
       "ValueIndex": {
         "required": [
           "as"
@@ -5698,6 +5782,124 @@
           "sort": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "ValueRules": {
+        "type": "object",
+        "properties": {
+          "formula": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibleWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueCondition"
+              }
+            ]
+          },
+          "enabledWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueCondition"
+              }
+            ]
+          },
+          "requiredWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueCondition"
+              }
+            ]
+          },
+          "pattern": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minItems": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxItems": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "earliest": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latest": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "compare": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ValueComparison"
+            }
+          },
+          "messages": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ValueTest": {
+        "required": [
+          "key",
+          "op"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "op": {
+            "$ref": "#/components/schemas/TestOperator"
+          },
+          "to": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

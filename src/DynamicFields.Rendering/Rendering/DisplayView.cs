@@ -149,7 +149,7 @@ public sealed class DisplayView : ComponentBase
         {
             _report.Amp = _amp;
             if (view.Device == Device.Amp && !_amp) _report.Notes.Add("AMP is off for the tenant: the Mobile tree is rendered as a normal page.");
-            var content = view.Content;
+            var content = Logic.RenderLogic.Apply(view.Content, view.Catalog);
             if (view.Catalog.Field(content.Field, content.FieldVersion) is not { } field)
             {
                 _report.Notes.Add($"Field '{content.Field}' version {content.FieldVersion} is not in the catalog.");
