@@ -12,7 +12,7 @@ renderer.
 | Rule | In the builder | In the editor | On the server and on pages |
 |---|---|---|---|
 | Calculated value | *Calculate it from the other values*, then a formula: `price * seats` | The result, updated while the author types; not an input | Calculated again from the other values; what a client sent for it is ignored |
-| When it shows | *When it shows → Only when…* | Hidden until the condition holds; what was typed is kept while the dialog is open | A hidden value is not required, not checked, and left out of pages and JSON-LD |
+| When it shows | *When it shows → Only when…* | Hidden until the condition holds; what was typed is kept while the dialog is open, and saving keeps what the content held for it | A hidden value is not required, not checked, and left out of pages and JSON-LD, whatever is stored for it |
 | When it can be changed | *When it can be changed → Only when…* | Locked, with "You can change this when …" | A locked value is not required or checked |
 | Required | *When it is required*: optional, always, or *Only when…* | Marked required while the condition holds | Refused with `required` while the condition holds |
 | Format | *Validation → Format*: email, phone, digits, Arabic or English letters, or a regular expression | Checked on save | `pattern` |
@@ -38,6 +38,18 @@ with. The questions offered depend on the kind of the value looked at:
 | File, term, keyword, person, lookup item, … | is filled in, is empty, is, is not (by id) |
 
 A hidden value reads as empty to the other rules, so a total does not count a discount that is not shown.
+
+### What saving keeps of a hidden value
+
+Hiding is for readers and for checks; it does not delete anything. Ticking *Free* hides the price, and saving the content
+keeps the price it already had, so unticking *Free* later shows it again.
+
+- The editor saves a hidden value **as the content had it when the form opened**. What was typed into it since is not
+  saved (the form keeps it until it closes), and a value the content never had is not made up.
+- A hidden **calculated** value is not kept: it is worked out again when it shows, and a stored one would only go out of
+  date.
+- Nothing that reads a content for readers (pages, JSON-LD, SEO, the Studio's canvas) takes a hidden value: they apply the
+  rules to what is stored, as they always did.
 
 ## Formulas
 
@@ -82,7 +94,7 @@ circle. The builder shows the same problems while the rules are written.
 ## Where they are applied
 
 - **The editor** (`edit-content`, the Studio's `node-editor`, the builder's preview): `ContentEditorState` evaluates the
-  rules on every render and saves the values with the rules applied.
+  rules on every render; it saves the calculated values worked out and the hidden ones as the content had them.
 - **The server**: `validate`, `validate-node` and `validate-partial` apply the rules before they check a content
   (`UseCases/Content/Engine/ContentRules.cs`), so Content's saves and publishes are checked with no change on its side.
 - **Pages, SEO and JSON-LD**: the server's JSON-LD and SEO defaults, and `DynamicFields.Rendering` (displays, page head,

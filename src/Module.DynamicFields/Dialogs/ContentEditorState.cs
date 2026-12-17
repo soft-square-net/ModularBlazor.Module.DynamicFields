@@ -29,6 +29,11 @@ public sealed class ContentEditorState
                 var key = value.Property.Key;
                 value.RequiredNow = () => Logic().IsRequired(key);
             }
+        // What the content holds for a value a rule can hide, as it came: copied now, so it outlives the element it was read from.
+        if (content is { ValueKind: JsonValueKind.Object } stored)
+            foreach (var value in RuleValues.Where(v => v.Rules?.VisibleWhen is not null))
+                if (stored.TryGetProperty(value.Key, out var held) && held.ValueKind != JsonValueKind.Null)
+                    _held[value.Key] = JsonNode.Parse(held.GetRawText())!;
         AssetSlots = AssetTexts.Slots(field.SchemaType ?? "", [.. field.Properties.Select(p => new AssetTextProperty(p.Key,
             p.Kind == PropertyKind.Asset, p.Multiple == true, p.Kind is PropertyKind.Text or PropertyKind.RichText, p.SchemaProperty))]);
         foreach (var (asset, slots) in AssetSlots)
@@ -37,6 +42,12 @@ public sealed class ContentEditorState
     }
 
     private readonly Dictionary<string, (string Asset, AssetText Text)> _slotOf = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The values a rule can hide, as the content had them when the form opened (see <see cref="Content"/>): a value that
+    /// is hidden when it is saved goes back as it was, not as typed since.
+    /// </summary>
+    private readonly Dictionary<string, JsonNode> _held = new(StringComparer.Ordinal);
 
     /// <summary>
     /// MD2: every single file value with its caption, alt and credit values ("slots"): file key → (text → slot key). An
@@ -110,8 +121,15 @@ public sealed class ContentEditorState
     public IReadOnlyList<ContentCheck> Checks(string? group = null) => ContentChecks.Run(this, group);
 
     /// <summary>
-    /// The content object, as it is saved: every value that has something in it, in the field's order, without the values
-    /// the field's rules hide and with its calculated values computed.
+    /// The content object, as it is saved: every value that has something in it, in the field's order, with its calculated
+    /// values computed.
+    /// <para>
+    /// A value the field's rules hide now is not shown or checked, and readers never get it, but ticking "free" does not
+    /// throw its price away: it is saved as the content had it when the form opened, so it is there when the value shows
+    /// again. What was typed into it since is not saved (the Studio refuses a save that changes a hidden value), though the
+    /// form keeps it until it closes. Nothing is kept for a hidden calculated value: it is worked out again when it shows.
+    /// A value the content did not have is left out.
+    /// </para>
     /// </summary>
     public JsonObject Content()
     {
@@ -121,10 +139,12 @@ public sealed class ContentEditorState
         foreach (var value in Values)
         {
             var key = value.Property.Key;
-            if (!logic.IsVisible(key)) continue;
-            var json = logic.IsCalculated(key)
-                ? logic.Get(key) is { } calculated ? JsonNode.Parse(calculated.GetRawText()) : null
-                : value.ToJson();
+            JsonNode? json;
+            if (!logic.IsVisible(key))
+                json = !logic.IsCalculated(key) && _held.TryGetValue(key, out var held) ? held.DeepClone() : null;
+            else if (logic.IsCalculated(key))
+                json = logic.Get(key) is { } calculated ? JsonNode.Parse(calculated.GetRawText()) : null;
+            else json = value.ToJson();
             if (json is not null) content[key] = json;
         }
         return content;
