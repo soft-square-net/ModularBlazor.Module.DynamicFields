@@ -54,7 +54,9 @@ public static class MigrationEditor
         ops.AddRange(old.Properties.Where(p => !newKeys.Contains(p.Key)).Select(p => new MigrationOp { Op = "drop", From = p.Key }));
         var newStyle = NewKeys(state, "style").Select(k => k.Key).ToHashSet(StringComparer.Ordinal);
         ops.AddRange(old.Style.Where(s => !newStyle.Contains(s.Key)).Select(s => new MigrationOp { Op = "drop", From = s.Key, Scope = "style" }));
-        ops.AddRange(state.Properties.Where(p => p.Required && p.Key.Trim().Length > 0 && !oldKeys.Contains(p.Key.Trim()))
+        // A calculated value, and one that is required only while it shows or can be edited, needs no default.
+        ops.AddRange(state.Properties.Where(p => p.Required && !p.Rules.Calculated && !p.Rules.Visible.On && !p.Rules.Enabled.On
+                && p.Key.Trim().Length > 0 && !oldKeys.Contains(p.Key.Trim()))
             .Select(p => new MigrationOp { Op = "setDefault", To = p.Key.Trim() }));
         return new FieldMigrationSpec { FromVersion = old.Version, Ops = ops };
     }

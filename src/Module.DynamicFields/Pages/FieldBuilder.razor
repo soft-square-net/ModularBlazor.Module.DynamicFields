@@ -13,7 +13,7 @@
 
 @*
   The field builder (DynamicFields v2 P3): a field's draft as a stepper, like Drupal's "Add field" flow. A new field goes
-  step by step (Basics, Schema.org type, Values, Style, Structure, Form modes, Find and filter, Review and publish), with
+  step by step (Basics, Schema.org type, Values, Rules, Style, Structure, Form modes, Find and filter, Review and publish), with
   Back and Next; an existing field shows the same steps as tabs. Each value has its own flow: kind, settings, widget and
   picker, help. The preview is on demand: the Preview button in the step bar opens a non-modal MudTail window
   (Module.DynamicFields/field-preview) that follows the draft as it changes. The draft's JSON stays available as the
@@ -336,7 +336,8 @@
                       </div>
                       <div class="mud-input-control">
                         <label class="mud-input-label" for="@($"{id}-key")">@L["Key *"]</label>
-                        <div class="mud-input-wrapper"><input id="@($"{id}-key")" class="mud-input-slot" @bind="r.Key" @bind:event="oninput" maxlength="64" /></div>
+                        <div class="mud-input-wrapper"><input id="@($"{id}-key")" class="mud-input-slot" @bind="r.Key" @bind:event="oninput" maxlength="64"
+                               @onfocus="() => _keyBefore = r.Key" @onblur="() => KeyEdited(r)" /></div>
                         <div class="mud-input-helper-text">@L["camelCase; content stores the value under it. Keep it once published."]</div>
                       </div>
                       <div class="mud-input-control">
@@ -399,7 +400,7 @@
                       </div>
                     }
                     <div class="df-checks">
-                      <label class="mn-check"><input type="checkbox" @bind="r.Required" /> @L["Required"]</label>
+                      <label class="mn-check"><input type="checkbox" @bind="r.Required" disabled="@r.Rules.Calculated" /> @L["Required"]</label>
                       <label class="mn-check"><input type="checkbox" @bind="r.Multiple" /> @L["A list (several values)"]</label>
                       @if (r.IsText)
                       {
@@ -590,6 +591,10 @@
               </ul>
             </div>            break;
 
+          case StepId.Rules:
+            <RulesStep State="_s" PreviewOpen="PreviewOpen" OnTry="TogglePreviewAsync" Changed="() => { }" />
+            break;
+
           case StepId.Style:
             <p class="mud-typography mud-typography-body2 mn-muted">@L["Choices from the theme's tokens, never free CSS. A responsive one can differ per screen size."]</p>
             @foreach (var row in _s.Style)
@@ -751,6 +756,7 @@
               <dt>@L["schema.org type"]</dt><dd>@_s.SchemaType</dd>
               @if (_s.CanBeRoot) { <dt>@L["URL prefix"]</dt><dd dir="ltr">/@(_s.UrlPrefix)/…</dd> }
               <dt>@L["Values"]</dt><dd>@L["{0}, {1} required", _s.Properties.Count, _s.Properties.Count(p => p.Required)]</dd>
+              <dt>@L["Rules"]</dt><dd>@(ValuesWithRules is var ruled && ruled > 0 ? L["{0} of {1} values have rules", ruled, _s.Properties.Count] : L["none"])</dd>
               <dt>@L["Style"]</dt><dd>@_s.Style.Count</dd>
               <dt>@L["What it can contain"]</dt><dd>@_s.Children.Count</dd>
               <dt>@L["Form modes"]</dt><dd>@L["the whole form, and {0} more; editors open with {1}", _s.FormModes.Count, DefaultModeLabel]</dd>
@@ -831,7 +837,7 @@
   // ───────────── the steps ─────────────
 
   /// <summary>The builder's steps, in order (the design's stepper: Basics … Review and publish).</summary>
-  private enum StepId { Basics, Type, Values, Style, Structure, Modes, Find, Review }
+  private enum StepId { Basics, Type, Values, Rules, Style, Structure, Modes, Find, Review }
 
   private static readonly int StepCount = Enum.GetValues<StepId>().Length;
 
@@ -888,6 +894,7 @@
     StepId.Basics => L["Basics"],
     StepId.Type => L["Schema.org type"],
     StepId.Values => L["Values"],
+    StepId.Rules => L["Rules"],
     StepId.Style => L["Style"],
     StepId.Structure => L["What it can contain"],
     StepId.Modes => L["Form modes"],
@@ -929,6 +936,19 @@
 
   private bool ChildrenWarn => _s!.Children.Any(c => _fields.FirstOrDefault(f => f.Key == c.FieldKey) is not { LatestVersion: > 0 });
 
+  private int ValuesWithRules => _s!.LogicValues().Count(v => v.Rules is { } rules && !rules.IsEmpty());
+
+  /// <summary>A value's key as it was when its input took the focus, so the rules that name it can follow a rename.</summary>
+  private string? _keyBefore;
+
+  private void KeyEdited(FieldBuilderState.PropertyRow row)
+  {
+    _s!.RenameValue(_keyBefore, row.Key);
+    _keyBefore = null;
+  }
+
+  private string Say(FieldBuilderState.ValueProblem problem) => FieldBuilderState.Say(L, problem.Text, problem.Args);
+
   /// <summary>Form modes the builder would not send as they are: no key, a wrong or repeated key, no label, no value.</summary>
   private int ModeProblems => _s!.FormModes.Count(m =>
     m.Key.Trim().Length == 0 || m.Key.Trim() == FormModeView.Full || m.Label.Trim().Length == 0
@@ -941,7 +961,9 @@
     if (_s is null) yield break;
     yield return new(StepId.Basics, StepLabel(StepId.Basics), null, BasicsDone, false);
     yield return new(StepId.Type, StepLabel(StepId.Type), null, TypeOf(_s.SchemaType) is not null, false);
-    yield return new(StepId.Values, StepLabel(StepId.Values), _s.Properties.Count, _s.Properties.Count > 0, _s.Properties.Any(NeedsAttention) || _s.ValueProblems().Count > 0);
+    yield return new(StepId.Values, StepLabel(StepId.Values), _s.Properties.Count, _s.Properties.Count > 0, _s.Properties.Any(NeedsAttention) || _s.ValueProblems().Any(p => !p.OfRules));
+    var ruled = ValuesWithRules;
+    yield return new(StepId.Rules, StepLabel(StepId.Rules), ruled, ruled > 0, _s.RuleProblems().Count > 0);
     yield return new(StepId.Style, StepLabel(StepId.Style), _s.Style.Count, _s.Style.Count > 0, false);
     yield return new(StepId.Structure, StepLabel(StepId.Structure), _s.Children.Count, _s.Children.Count > 0, ChildrenWarn);
     yield return new(StepId.Modes, StepLabel(StepId.Modes), _s.FormModes.Count, _s.FormModes.Count > 0, ModeProblems > 0);
@@ -964,7 +986,7 @@
     if (ModeProblems > 0) yield return (StepId.Modes, L["{0} form mode(s) need a key, a label or a value.", ModeProblems]);
     foreach (var (_, problem) in _s.IndexProblems()) yield return (StepId.Find, problem);
     foreach (var problem in _s.ValueProblems().Where(p => p.Text != "A value ({0}) has no label."))
-      yield return (StepId.Values, L[problem.Text, problem.Args]);
+      yield return (problem.OfRules ? StepId.Rules : StepId.Values, Say(problem));
   }
 
   private string DefaultModeLabel =>
@@ -1349,13 +1371,23 @@
   private bool CheckValues()
   {
     var problems = _s!.ValueProblems();
-    _valueProblems = problems.ToDictionary(p => p.Row, p => L[p.Text, p.Args].Value);
+    // A problem with a value's rules shows on the Rules step, beside the value there.
+    _valueProblems = problems.Where(p => !p.OfRules).ToDictionary(p => p.Row, Say);
     if (problems.Count == 0) return true;
     var first = problems[0];
-    Error = L["{0} value(s) need a fix before saving. First: {1}", problems.Count, _valueProblems[first.Row]];
-    _step = StepId.Values;
-    first.Row.Open = true;
-    _focusRow = first.Row;
+    Error = L["{0} value(s) need a fix before saving. First: {1}", problems.Count, Say(first)];
+    if (first.OfRules)
+    {
+      _step = StepId.Rules;
+      first.Row.RulesOpen = true;
+      _focusHeading = true;
+    }
+    else
+    {
+      _step = StepId.Values;
+      first.Row.Open = true;
+      _focusRow = first.Row;
+    }
     return false;
   }
 

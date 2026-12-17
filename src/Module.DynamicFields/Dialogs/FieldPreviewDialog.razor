@@ -89,7 +89,8 @@
       var signature = JsonSerializer.Serialize(snapshot, Json);
       if (_state is null || signature != _signature)
       {
-        JsonElement? content = _state is null ? null : JsonSerializer.SerializeToElement(_state.Content());
+        // What was typed, values the rules hide now too: a rule changed in the builder may show them again.
+        JsonElement? content = _state is null ? null : JsonSerializer.SerializeToElement(_state.Typed());
         JsonElement? style = _state is null ? null : JsonSerializer.SerializeToElement(_state.Style());
         _state = new ContentEditorState(snapshot, content, style);
         _signature = signature;

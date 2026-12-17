@@ -1,0 +1,164 @@
+@using soft.square.net.Module.DynamicFields.Dialogs
+@using Engine = soft.square.net.DynamicFields.Rendering.Logic
+@implements IHandleEvent
+@inject IStringLocalizer<ConditionEditor> L
+
+@*
+  One condition of a value's rules (when it shows, when it can be changed, when it is required): its tests, each as
+  "value, question, what", and whether all of them or any of them must hold. The questions offered fit the kind of the
+  value looked at, and the last box is that value's own input: a choice's options, yes or no, a number, a day.
+*@
+
+<div class="df-condition">
+  @if (Condition.Tests.Count > 1)
+  {
+    <div class="df-condition-match">
+      <label class="mud-input-label" for="@($"{Id}-match")">@L["It applies when"]</label>
+      <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+        <select id="@($"{Id}-match")" class="mud-input-slot" value="@Condition.Match"
+                @onchange="e => Condition.Match = Enum.Parse<Engine.ConditionMatch>(e.Value?.ToString() ?? nameof(Engine.ConditionMatch.All))">
+          <option value="@Engine.ConditionMatch.All">@L["all of these are true"]</option>
+          <option value="@Engine.ConditionMatch.Any">@L["any of these is true"]</option>
+        </select>
+      </div>
+    </div>
+  }
+  @foreach (var row in Condition.Tests)
+  {
+    var t = row;
+    var n = Condition.Tests.IndexOf(t) + 1;
+    var subject = Others.FirstOrDefault(o => o.Key == t.Key);
+    <div class="df-condition-test" role="group" aria-label="@L["Condition {0}", n]" @key="t">
+      <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+        <select class="mud-input-slot" data-part="subject" aria-label="@L["Value to look at"]" value="@t.Key"
+                @onchange="e => LookAt(t, e.Value?.ToString() ?? string.Empty)">
+          <option value="">@L["Choose a value…"]</option>
+          @foreach (var other in Others)
+          {
+            <option value="@other.Key">@RuleWords.Name(other, other.Key, L)</option>
+          }
+          @if (t.Key.Length > 0 && subject is null)
+          {
+            <option value="@t.Key">@t.Key</option>
+          }
+        </select>
+      </div>
+      @if (subject is not null)
+      {
+        <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+          <select class="mud-input-slot" data-part="question" aria-label="@L["Question"]" value="@t.Op"
+                  @onchange="e => t.Ask(Enum.Parse<Engine.TestOperator>(e.Value!.ToString()!))">
+            @foreach (var op in Questions(subject, t))
+            {
+              <option value="@op">@L[RuleWords.Question(op, subject.Kind)]</option>
+            }
+          </select>
+        </div>
+        @if (t.TakesOperand)
+        {
+          @switch (subject.Kind)
+          {
+            case "Boolean":
+              <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+                <select class="mud-input-slot" data-part="operand" aria-label="@L["Yes or no"]" value="@t.Operand"
+                        @onchange="e => t.Operand = e.Value?.ToString() ?? string.Empty">
+                  <option value="true">@L["Yes"]</option>
+                  <option value="false">@L["No"]</option>
+                </select>
+              </div>
+              break;
+            case "Choice" when subject.Options is { Count: > 0 } options:
+              @if (t.Op == Engine.TestOperator.Contains)
+              {
+                <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+                  <select class="mud-input-slot" data-part="operand" aria-label="@L["Option"]" value="@t.Operand"
+                          @onchange="e => t.Operand = e.Value?.ToString() ?? string.Empty">
+                    <option value="">@L["Choose…"]</option>
+                    @foreach (var option in options) { <option value="@option">@option</option> }
+                  </select>
+                </div>
+              }
+              else
+              {
+                <div class="df-condition-options" role="group" aria-label="@L["Options"]" data-part="operand">
+                  @foreach (var option in options)
+                  {
+                    var o = option;
+                    <label class="mn-check">
+                      <input type="checkbox" checked="@t.To.Contains(o)" @onchange="e => t.Toggle(o, e.Value is true)" />
+                      <span dir="auto">@o</span>
+                    </label>
+                  }
+                </div>
+              }
+              break;
+            case "Integer" or "Decimal":
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input type="number" step="any" class="mud-input-slot" data-part="operand" aria-label="@L["Number"]" value="@t.Operand"
+                       @oninput="e => t.Operand = e.Value?.ToString() ?? string.Empty" />
+              </div>
+              break;
+            case "Date" or "DateTime":
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input type="date" class="mud-input-slot" data-part="operand" aria-label="@L["Day"]" value="@t.Operand"
+                       @onchange="e => t.Operand = e.Value?.ToString() ?? string.Empty" />
+              </div>
+              break;
+            default:
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input type="text" dir="auto" class="mud-input-slot" data-part="operand" aria-label="@L["Text to compare with"]" value="@t.Operand"
+                       placeholder="@(IsWritten(subject.Kind) ? L["Text"] : L["The item's id"])"
+                       @oninput="e => t.Operand = e.Value?.ToString() ?? string.Empty" />
+              </div>
+              break;
+          }
+        }
+      }
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove this condition"]" title="@L["Remove this condition"]"
+              @onclick="() => Condition.Tests.Remove(t)">✕</button>
+    </div>
+  }
+  @if (Condition.Tests.Count < Engine.RuleValidation.MaxTests)
+  {
+    <div>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small df-condition-add"
+              @onclick="() => Condition.Tests.Add(new TestRow())">@L["Add another condition"]</button>
+    </div>
+  }
+</div>
+
+@code {
+  /// <summary>The condition being written.</summary>
+  [Parameter, EditorRequired] public ConditionRow Condition { get; set; } = default!;
+
+  /// <summary>The field's other values: what a test can look at.</summary>
+  [Parameter, EditorRequired] public IReadOnlyList<Engine.LogicValue> Others { get; set; } = [];
+
+  /// <summary>Unique on the page: the ids of the condition's inputs start with it.</summary>
+  [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+  /// <summary>After any edit: what is shown around the condition (its summary, its problems) follows it.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
+  {
+    await callback.InvokeAsync(arg);
+    StateHasChanged();
+    await Changed.InvokeAsync();
+  }
+
+  private void LookAt(TestRow test, string key)
+  {
+    if (Others.FirstOrDefault(o => o.Key == key) is { } value) test.LookAt(key, value.Kind, value.Multiple);
+    else { test.Key = key; test.To = []; }
+  }
+
+  /// <summary>The questions that fit the value, and the one the test already asks should the value's kind have changed since.</summary>
+  private static IEnumerable<Engine.TestOperator> Questions(Engine.LogicValue subject, TestRow test)
+  {
+    var fitting = Engine.RuleValidation.OperatorsFor(subject.Kind, subject.Multiple);
+    return fitting.Contains(test.Op) ? fitting : [.. fitting, test.Op];
+  }
+
+  private static bool IsWritten(string kind) => kind is "Text" or "RichText" or "Url";
+}

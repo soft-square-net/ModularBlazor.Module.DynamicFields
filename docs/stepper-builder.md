@@ -13,16 +13,17 @@ each value.
 | 1 | Basics | Key (new fields only), title, description, whether a post can be made of it and its URL prefix; under *Advanced*, another module's editor dialog, picked from those that declare `editor:content` |
 | 2 | Schema.org type | The type of content (NewsArticle, ImageObject, …); its suggested values can be added in one click |
 | 3 | Values | What an author fills in; each value has its own flow (below) |
-| 4 | Style | Theme choices (typed style, P2) |
-| 5 | What it can contain | Child fields and how many |
-| 6 | Form modes | Named editor layouts besides the whole form |
-| 7 | Find and filter | Which values Search indexes, and how |
-| 8 | Review and publish | A summary, what still needs attention (each item links to its step), Create / Save / Publish |
+| 4 | Rules | Optional: calculated values, when a value shows, can be changed or is required, validation and comparisons ([value rules](field-rules.md)) |
+| 5 | Style | Theme choices (typed style, P2) |
+| 6 | What it can contain | Child fields and how many |
+| 7 | Form modes | Named editor layouts besides the whole form |
+| 8 | Find and filter | Which values Search indexes, and how |
+| 9 | Review and publish | A summary, what still needs attention (each item links to its step), Create / Save / Publish |
 
 A **new field** is a stepper: Back and Next under each step, the current step marked for screen readers
 (`aria-current="step"`), Create on the last step. An **existing field** shows the same steps as **tabs** (arrow keys,
 Home and End; mirrored in Arabic), with Save draft and Publish in the page header. Each step shows a count, ✓ when it is
-done and ! when something needs attention. Moving to a step puts the focus on its heading ("Step 3 of 8: Values").
+done and ! when something needs attention. Moving to a step puts the focus on its heading ("Step 3 of 9: Values").
 
 ### A value's own flow
 

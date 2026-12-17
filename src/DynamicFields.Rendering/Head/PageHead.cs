@@ -77,6 +77,7 @@ public static class PageHead
         sources ??= RenderSources.Empty;
         var tags = new List<HeadTag>();
         if (catalog.Field(root.Field, root.FieldVersion) is not { } field) return new(tags, null);
+        root = Logic.RenderLogic.Apply(root, catalog);
 
         string? Text(string key) => field.Property(key) is { } p ? Values.Text(Values.Get(root.Content, p.Key), p.Kind) is { Length: > 0 } t ? t : null : null;
         string? Schema(string name) => field.BySchema(name) is { } p ? Values.Text(Values.Get(root.Content, p.Key), p.Kind) is { Length: > 0 } t ? t : null : null;

@@ -1,5 +1,6 @@
 @using Microsoft.JSInterop
 @using soft.square.net.DynamicFields.Rendering
+@using Logic = soft.square.net.DynamicFields.Rendering.Logic
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @using soft.square.net.ModularBlazor.Abstractions.Users
@@ -31,6 +32,9 @@
   Focus names a value to open on (a canvas double-click in the Content Designer): its row is outlined and takes the
   focus once it shows, so the keyboard and screen readers start there. ReadOnly shows the values without letting them
   change (one disabled fieldset around the values and the style: inputs, pickers and lookups alike).
+  The values' rules (ContentEditorState.Logic) are applied on every render, so while the author types: a value its
+  condition hides is not shown, one that can't be edited now is locked and says when it can, a calculated value shows
+  its result, and a value that doesn't fit another one (an end date before the start date) says so under itself.
   Lookup values use the platform's lookup controls (the module that owns the lookup answers): an autocomplete (chips
   when multiple, filtered by its parent property's value when dependent), a picker with filter chips, or a cascade of
   autocompletes for a recursive lookup. The posts picker never lists the post being edited (PostId), so it can't
@@ -66,8 +70,14 @@
 
 <fieldset class="df-form-set" disabled="@ReadOnly">
 <legend class="mn-sr-only">@L[State.Field.Title]</legend>
+@{
+  var logic = State.Logic();
+  IReadOnlyList<Logic.RuleFinding> findings = State.HasRules ? Logic.RuleChecks.Check(logic) : [];
+}
 @foreach (var section in Sections)
 {
+  var shownValues = section.Values.Where(v => logic.IsVisible(v.Value.Property.Key)).ToList();
+  if (shownValues.Count == 0) { continue; }
   @if (section.Group is { } group)
   {
     <h3 class="mud-typography mud-typography-subtitle2 df-group">@L[group.Label]</h3>
@@ -76,14 +86,23 @@
       <p class="mud-typography mud-typography-body2 mn-muted df-group-help">@L[groupHelp]</p>
     }
   }
-@foreach (var (value, widget) in section.Values)
+@foreach (var (value, widget) in shownValues)
 {
   var p = value.Property;
   var id = $"df-{_uid}-{p.Key}";
   var focused = p.Key == Focus;
+  var locked = logic.IsDisabled(p.Key);
   <div class="mud-input-control df-value @(IssueFor($"/content/{p.Key}") is not null ? "mud-input-error" : "") @(focused ? "df-value--focus" : "")" @key="value"
        tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]" id="@($"{id}-row")">
-    @if (value.IsLookup && value.Lookup is { } lookup)
+    <ValueLock Lockable="@(p.Rules?.EnabledWhen is not null)" Locked="@locked">
+    @if (logic.IsCalculated(p.Key))
+    {
+      <label class="mud-input-label" for="@id">@L[p.Label]</label>
+      <div class="mud-input-wrapper df-calculated">
+        <output id="@id" class="mud-input-slot df-calculated-value" dir="auto" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">@CalculatedText(logic, p)</output>
+      </div>
+    }
+    else if (value.IsLookup && value.Lookup is { } lookup)
     {
       <label class="mud-input-label" for="@id">@L[p.Label]@(value.Required ? " *" : "")</label>
       <div id="@id" aria-invalid="@Invalid(p.Key)" aria-describedby="@Described(p, id)">
@@ -150,7 +169,7 @@
         <SuggestedConceptChips Items="chips" Busy="_chipsBusy" CanCreate="CanCreateConcept" Note="@(_chipNoteKey == p.Key ? _chipNote : null)"
                                Add="s => AddSuggested(value, s)" Dismiss="s => DismissSuggestedAsync(value, s)" Create="s => CreateSuggestedAsync(value, s)" />
       }
-      @if (p.Kind == PropertyKind.RichText && RichTextReadOnly)
+      @if (p.Kind == PropertyKind.RichText && (RichTextReadOnly || locked))
       {
         @* The caller may not change rich text: read, select and copy it, no more. *@
         @if (value.Multiple)
@@ -164,7 +183,10 @@
         {
           <MudTailRichText id="@id" Value="@value.Text" Level="none" AriaLabel="@p.Label" MinHeight="3em" aria-describedby="@($"{id}-locked")" />
         }
-        <div id="@($"{id}-locked")" class="mud-input-helper-text df-readonly-rich">@(RichTextReason ?? L["You can read these values, not change them."])</div>
+        @if (RichTextReadOnly)
+        {
+          <div id="@($"{id}-locked")" class="mud-input-helper-text df-readonly-rich">@(RichTextReason ?? L["You can read these values, not change them."])</div>
+        }
       }
       else if (value.IsChoice && widget == "buttons")
       {
@@ -322,7 +344,7 @@
         }
       }
     }
-    @if (State.FileOfSlot(value) is not null)
+    @if (State.FileOfSlot(value) is not null && !logic.IsCalculated(p.Key))
     {
       @* MD2: an empty caption, alt or credit shows (greyed) and publishes Media's text for the file; a filled one overrides it. *@
       var inherited = State.Inherited(value);
@@ -352,9 +374,18 @@
         </div>
       }
     }
+    </ValueLock>
+    @if (locked && p.Rules?.EnabledWhen is { } opens)
+    {
+      <div class="mud-input-helper-text df-value-note">@L["You can change this when {0}.", RuleWords.Condition(ValueRulesOf.Read(p.Rules)!.EnabledWhen!, State.RuleValues, L)]</div>
+    }
     @if (IssueFor($"/content/{p.Key}") is { } issue)
     {
       <div class="mud-input-helper-text mn-error" id="@($"{id}-msg")">@issue</div>
+    }
+    else if (LiveProblem(findings, p) is { } problem)
+    {
+      <div class="mud-input-helper-text mn-error df-rule-problem" id="@($"{id}-msg")" role="status">@problem</div>
     }
     else if (Help(p) is { Length: > 0 } help)
     {
@@ -615,7 +646,30 @@
 
   /// <summary>Required values this mode leaves out that have nothing in them.</summary>
   private IReadOnlyList<FieldProperty> MissingHidden =>
-    [.. Layout.Hidden.Where(p => p.Required == true && State.Values.FirstOrDefault(v => v.Property.Key == p.Key) is { HasValue: false })];
+    [.. Layout.Hidden.Where(p => State.Values.FirstOrDefault(v => v.Property.Key == p.Key) is { Required: true, HasValue: false })];
+
+  // ───────────── The values' rules ─────────────
+
+  /// <summary>A calculated value's result as it is shown: yes or no, the text, the number or the date; a dash while there is none.</summary>
+  private string CalculatedText(Logic.LogicState logic, FieldProperty p) => logic.Get(p.Key) is not { } value ? "—" : value.ValueKind switch
+  {
+    System.Text.Json.JsonValueKind.True => L["Yes"],
+    System.Text.Json.JsonValueKind.False => L["No"],
+    System.Text.Json.JsonValueKind.String => value.GetString() ?? "",
+    _ => value.GetRawText()
+  };
+
+  /// <summary>
+  /// What a rule says about a value as it is now, before anyone saves: how it compares with another value, its days and
+  /// its number of values. A pattern waits for the check on save, as a half-typed text never matches its pattern.
+  /// </summary>
+  private string? LiveProblem(IReadOnlyList<Logic.RuleFinding> findings, FieldProperty p)
+  {
+    var finding = findings.FirstOrDefault(f => f.Key == p.Key && f.Code is not (Logic.RuleCodes.Required or Logic.RuleCodes.Pattern));
+    if (finding is null) return null;
+    var check = ContentChecks.Of(finding, State.RuleValues.First(v => v.Key == p.Key));
+    return L[check.Text, check.Args];
+  }
 
   /// <summary>The values to show, by section (a root field's groups), each with its widget in the mode.</summary>
   private IEnumerable<(PropertyGroup? Group, IReadOnlyList<(ContentEditorState.ValueState Value, string? Widget)> Values)> Sections =>
@@ -900,6 +954,11 @@
   {
     var parts = new List<string>();
     if (p.HelpText is { Length: > 0 } help) parts.Add(L[help]);
+    if (p.Rules?.Formula is { Length: > 0 })
+    {
+      parts.Add(L["Calculated from the other values."]);
+      return string.Join(" ", parts);
+    }
     if (p.MaxLength is { } max) parts.Add(L["Up to {0} characters.", max]);
     if (p.Minimum is { } min && p.Maximum is { } top) parts.Add($"{min} to {top}.");
     if (p.SchemaProperty is { Length: > 0 } schema) parts.Add($"schema.org: {schema}");

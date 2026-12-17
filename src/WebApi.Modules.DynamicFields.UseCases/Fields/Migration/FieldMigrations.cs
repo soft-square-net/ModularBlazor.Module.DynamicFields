@@ -90,7 +90,7 @@ public sealed class DryRunFieldMigrationHandler(IReadRepository<FieldDefinition>
             if (sample is null) continue;
             var migrated = FieldMigration.ApplyNode(spec, t.ToSnapshot.Version, sample);
             // A draft's provisional snapshot is not kept in the tenant's schema cache.
-            var issues = validator.ValidateValues(t.ToSnapshot, migrated.Node.Content, migrated.Node.Style, t.IsDraft ? null : tenant.TenantId);
+            var issues = Content.Engine.ContentRules.ValidateValues(validator, t.ToSnapshot, migrated.Node.Content, migrated.Node.Style, t.IsDraft ? null : tenant.TenantId);
             results.Add(new MigratedSample(migrated.Node, Localized(migrated.Report), issues, WithdrawnAssets.Find(t.ToSnapshot, migrated.Node.Content)));
         }
         return new MigrationDryRunReport(check, results);

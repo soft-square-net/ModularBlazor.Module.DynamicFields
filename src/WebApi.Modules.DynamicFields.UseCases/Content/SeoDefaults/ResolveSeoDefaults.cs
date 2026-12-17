@@ -25,7 +25,7 @@ public sealed class ResolveSeoDefaultsHandler(IReadRepository<FieldDefinition> f
         var resolve = await PublishedFields.ForTreeAsync(fields, query.Root, ct);
         if (resolve(query.Root.Field ?? "", query.Root.FieldVersion) is not { } root)
             return Result<ResolvedSeo>.NotFound($"Field '{query.Root.Field}' version {query.Root.FieldVersion} is not published.");
-        return Resolve(root, query.Root, resolve, query.Culture, query.SiteName, query.Names);
+        return Resolve(root, Engine.ContentRules.Apply(query.Root, resolve), resolve, query.Culture, query.SiteName, query.Names);
     }
 
     /// <summary>The same resolution as the renderer's <c>SeoHead.Resolve</c>, on the server's model.</summary>

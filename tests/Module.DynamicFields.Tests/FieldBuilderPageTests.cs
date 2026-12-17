@@ -74,16 +74,16 @@ public sealed class FieldBuilderPageTests : BunitContext
     public void ANewFieldIsAStepper()
     {
         var cut = Render<FieldBuilder>();
-        cut.WaitForAssertion(() => cut.FindAll(".df-rail-step").Count.ShouldBe(8));
+        cut.WaitForAssertion(() => cut.FindAll(".df-rail-step").Count.ShouldBe(9));
 
         cut.Find(".df-rail").HasAttribute("role").ShouldBeFalse(); // a list of steps, not tabs
         cut.Find(".df-rail-step[aria-current=step]").TextContent.ShouldContain("Basics");
-        cut.Find("#df-step-panel h2").TextContent.ShouldContain("Step 1 of 8");
+        cut.Find("#df-step-panel h2").TextContent.ShouldContain("Step 1 of 9");
         cut.Markup.ShouldNotContain("df-builder-preview"); // no preview beside the builder any more
         cut.Find(".df-preview-toggle").GetAttribute("aria-pressed").ShouldBe("false");
 
         cut.FindAll(".df-step-nav button").Single().Click(); // Next
-        cut.Find("#df-step-panel h2").TextContent.ShouldContain("Step 2 of 8: Schema.org type");
+        cut.Find("#df-step-panel h2").TextContent.ShouldContain("Step 2 of 9: Schema.org type");
         cut.Find(".df-rail-step[aria-current=step]").TextContent.ShouldContain("Schema.org type");
         cut.FindAll(".df-step-nav button").Count.ShouldBe(2); // Back and Next
 
@@ -97,7 +97,7 @@ public sealed class FieldBuilderPageTests : BunitContext
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("dynamicfields/build?key=post.review");
         var cut = Render<FieldBuilder>();
-        cut.WaitForAssertion(() => cut.FindAll("[role=tab].df-rail-step").Count.ShouldBe(8));
+        cut.WaitForAssertion(() => cut.FindAll("[role=tab].df-rail-step").Count.ShouldBe(9));
 
         cut.Find(".df-rail").GetAttribute("role").ShouldBe("tablist");
         var tabs = cut.FindAll(".df-rail-step");
@@ -115,8 +115,13 @@ public sealed class FieldBuilderPageTests : BunitContext
         cut.Find(".df-rail").KeyDown(new KeyboardEventArgs { Key = "Home" });
         cut.FindAll(".df-rail-step")[0].GetAttribute("aria-selected").ShouldBe("true");
 
+        // The values' rules have their own step, right after the values.
+        cut.FindAll(".df-rail-step")[3].Click();
+        cut.Find("#df-step-panel h2").TextContent.ShouldContain("Step 4 of 9: Rules");
+        cut.Find(".df-rule-row[data-value=headline]").TextContent.ShouldContain("no rules");
+
         // The form modes came back from the draft, with the default.
-        cut.FindAll(".df-rail-step")[5].Click();
+        cut.FindAll(".df-rail-step")[6].Click();
         cut.Find("input[name=df-default-mode]:checked").ParentElement!.TextContent.ShouldContain("Quick");
     }
 }

@@ -126,7 +126,8 @@ public static class ContentTreeValidator
         var inheriting = ContentAssetTexts.Inheriting(field, content);
         foreach (var declared in field.Properties)
         {
-            var property = declared.Required && inheriting.Contains(declared.Key) ? declared with { Required = false } : declared;
+            // A value that shows or can be edited only sometimes is required only then: its rules check that.
+            var property = declared.Required && (inheriting.Contains(declared.Key) || FieldLogic.IsConditional(declared)) ? declared with { Required = false } : declared;
             var at = $"{path}/{Escape(property.Key)}";
             if (!content.TryGetProperty(property.Key, out var value) || value.ValueKind == JsonValueKind.Null)
             {

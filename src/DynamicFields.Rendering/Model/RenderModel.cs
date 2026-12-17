@@ -26,6 +26,9 @@ public sealed record RenderProperty(
 {
     /// <summary>A Reference value's targets and relation (that kind only; null: any post, mentioned).</summary>
     public RenderReference? Reference { get; init; }
+
+    /// <summary>The value's rules (calculated, shown only sometimes, ...; null: none). The renderer applies them first.</summary>
+    public Logic.ValueRules? Rules { get; init; }
 }
 
 /// <summary>

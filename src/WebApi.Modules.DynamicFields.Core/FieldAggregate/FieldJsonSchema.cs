@@ -20,7 +20,7 @@ public static class FieldJsonSchema
         {
             var value = Value(p);
             var schema = p.Multiple ? new JsonObject { ["type"] = "array", ["items"] = value } : value;
-            if (p.Multiple && p.Required) schema["minItems"] = 1;
+            if (p.Multiple && FieldLogic.IsAlwaysRequired(p)) schema["minItems"] = 1;
             schema["title"] = p.Label;
             if (p.HelpText is not null) schema["description"] = p.HelpText;
             if (p.SchemaProperty is not null) schema["x-schemaOrg"] = p.SchemaProperty;
@@ -47,7 +47,7 @@ public static class FieldJsonSchema
                 if (g.Description is not null) group["description"] = g.Description;
                 return (JsonNode)group;
             })]);
-        var required = field.Properties.Where(p => p.Required).Select(p => (JsonNode)p.Key).ToArray();
+        var required = field.Properties.Where(FieldLogic.IsAlwaysRequired).Select(p => (JsonNode)p.Key).ToArray();
         if (required.Length > 0) root["required"] = new JsonArray(required);
         return root;
     }
