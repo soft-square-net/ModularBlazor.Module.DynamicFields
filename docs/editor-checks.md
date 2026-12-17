@@ -30,7 +30,8 @@ DynamicFields keeps no SEO warnings. SEO warnings are Module.Seo's. DynamicField
 
 - `GET /catalog/rich-results`: per schema.org type, the Google feature, the required and the recommended properties.
   A type without its own entry takes its nearest ancestor's.
-- `POST /content/rich-result` `{ root }`: builds the post's JSON-LD and answers
+- `POST /content/rich-result` `{ root }`: builds the post's JSON-LD, with the values' [rules](field-rules.md) applied
+  (a hidden value is not there, a calculated one is what its formula gives), and answers
   `{ requirement, missing: [{ property, required, valueKey, valueLabel }], complete }`. A file or a keyword the content
   names counts as present. Nothing is stored.
 
