@@ -1,6 +1,7 @@
 using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.JsonLd;
+using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 
 namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.JsonLd;
 
@@ -32,7 +33,8 @@ public sealed class CheckRichResultHandler(IReadRepository<FieldDefinition> fiel
         var resolve = await PublishedFields.ForTreeAsync(fields, query.Root, ct);
         if (resolve(query.Root.Field ?? "", query.Root.FieldVersion) is not { } root)
             return Result<RichResultReport>.NotFound($"Field '{query.Root.Field}' version {query.Root.FieldVersion} is not published.");
-        var document = JsonLdBuilder.Build(root, query.Root, resolve, new JsonLdOptions(Presence: true));
+        // Checked as it is published: hidden values out, calculated ones computed.
+        var document = JsonLdBuilder.Build(root, ContentRules.Apply(query.Root, resolve), resolve, new JsonLdOptions(Presence: true));
         return RichResults.Check(root, document.JsonLd);
     }
 }

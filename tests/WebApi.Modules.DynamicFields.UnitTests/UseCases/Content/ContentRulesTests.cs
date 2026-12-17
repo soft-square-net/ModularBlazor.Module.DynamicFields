@@ -6,6 +6,7 @@ using soft.square.net.WebApi.Contracts.Lookups;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.ContentValidation;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 using soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate.Specifications;
+using soft.square.net.WebApi.Modules.DynamicFields.Core.JsonLd;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Engine;
 using soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.JsonLd;
@@ -18,7 +19,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UnitTests.UseCases.Conten
 
 /// <summary>
 /// A field's value rules where content is checked and published: validate, validate-node and validate-partial with each
-/// engine, and the JSON-LD a post is published with.
+/// engine, the JSON-LD a post is published with and what that JSON-LD lacks for a rich result.
 /// </summary>
 public class ContentRulesTests
 {
@@ -303,5 +304,86 @@ public class ContentRulesTests
         var ld = result.Value.JsonLd;
         ld.GetProperty("alternativeHeadline").GetString().ShouldBe("Giza: Book fair");
         ld.GetProperty("description").GetString().ShouldBe("Shown");
+    }
+
+    // ---- the rich-result check: a Recipe needs a name and an image -----------------------------------------------------
+
+    private static FieldDraft Dish() => new(
+        "Recipe", "Recipe", CanBeRoot: true,
+        [
+            new FieldProperty("dish", "Dish", PropertyKind.Text),
+            new FieldProperty("name", "Name", PropertyKind.Text, SchemaProperty: "name", Rules: new(Formula: "dish")),
+            new FieldProperty("photographed", "Photographed", PropertyKind.Boolean),
+            new FieldProperty("photo", "Photo", PropertyKind.Asset, SchemaProperty: "image", Rules: new(VisibleWhen: When("photographed", TestOperator.Is, "true")))
+        ],
+        [], [new ChildRule("block.photo"), new ChildRule("block.steps")], UrlPrefix: "recipes");
+
+    private static FieldDraft Photo() => new(
+        "Photo", "ImageObject", CanBeRoot: false,
+        [
+            new FieldProperty("published", "Published", PropertyKind.Boolean),
+            new FieldProperty("file", "File", PropertyKind.Asset, SchemaProperty: "contentUrl", Rules: new(VisibleWhen: When("published", TestOperator.Is, "true")))
+        ],
+        [], []);
+
+    private static FieldDraft Steps() => new("Steps", "WebPageElement", CanBeRoot: false, [], [], [new ChildRule("block.photo")]);
+
+    private static async Task<IReadOnlyList<RichResultGap>> RequiredGapsAsync(string content, params ContentNode[] children)
+    {
+        IReadOnlyList<FieldDefinition> definitions = [Define("block.photo", Photo()), Define("block.steps", Steps()), Define("post.recipe", Dish())];
+        var read = Substitute.For<IReadRepository<FieldDefinition>>();
+        read.ListAsync(Arg.Any<FieldsByKeysSpec>(), Arg.Any<CancellationToken>()).Returns(_ => [.. definitions]);
+
+        var handler = new CheckRichResultHandler(read);
+        var post = Node("post.recipe", content, "{}", children);
+
+        var result = await handler.Handle(new CheckRichResultQuery(post), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Requirement.Required.ShouldBe(["name", "image"]);
+        // Module.Seo sends the post with its rules already applied, and gets the same answer.
+        var applied = ContentRules.Apply(post, (key, version) => definitions.First(d => d.Key == key).GetVersion(version)?.Snapshot);
+        (await handler.Handle(new CheckRichResultQuery(applied), Ct)).Value.Missing.ShouldBe(result.Value.Missing);
+        return [.. result.Value.Missing.Where(m => m.Required)];
+    }
+
+    [Fact]
+    public async Task ARichResultMissesARequiredValueThatIsHidden()
+    {
+        (await RequiredGapsAsync("""{ "dish": "Koshari", "name": "Koshari", "photographed": true, "photo": "asset_1" }""")).ShouldBeEmpty();
+
+        // The photo is still stored, but the page's JSON-LD has no image.
+        (await RequiredGapsAsync("""{ "dish": "Koshari", "name": "Koshari", "photographed": false, "photo": "asset_1" }"""))
+            .ShouldBe([new RichResultGap("image", true, "photo", "Photo")]);
+    }
+
+    [Fact]
+    public async Task ARichResultCountsARequiredValueThatOnlyItsFormulaFills()
+    {
+        (await RequiredGapsAsync("""{ "dish": "Koshari", "photographed": true, "photo": "asset_1" }""")).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ARichResultIgnoresWhatWasSentForACalculatedValue()
+    {
+        // Nothing to calculate the name from, so it is empty, whatever was stored for it.
+        (await RequiredGapsAsync("""{ "name": "Sent by hand", "photographed": true, "photo": "asset_1" }"""))
+            .ShouldBe([new RichResultGap("name", true, "name", "Name")]);
+    }
+
+    [Fact]
+    public async Task ARichResultAppliesTheRulesOfThePostsContents()
+    {
+        const string content = """{ "dish": "Koshari", "name": "Koshari" }""";
+        var shown = Node("block.photo", """{ "published": true, "file": "asset_2" }""");
+        var hidden = Node("block.photo", """{ "published": false, "file": "asset_2" }""");
+        RichResultGap[] noImage = [new("image", true, "photo", "Photo")];
+
+        (await RequiredGapsAsync(content, shown)).ShouldBeEmpty();
+        (await RequiredGapsAsync(content, hidden)).ShouldBe(noImage);
+
+        // And of the contents inside a content.
+        (await RequiredGapsAsync(content, Node("block.steps", "{}", "{}", shown))).ShouldBeEmpty();
+        (await RequiredGapsAsync(content, Node("block.steps", "{}", "{}", hidden))).ShouldBe(noImage);
     }
 }

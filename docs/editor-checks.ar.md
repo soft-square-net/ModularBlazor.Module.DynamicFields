@@ -30,7 +30,8 @@
 
 - `GET /catalog/rich-results`: لكل نوع في schema.org، ميزة Google والخصائص المطلوبة والمستحسنة. النوع الذي ليس له
   مدخل خاص يأخذ مدخل أقرب أصل له.
-- `POST /content/rich-result` `{ root }`: يبني JSON-LD للمنشور ويجيب بـ
+- `POST /content/rich-result` `{ root }`: يبني JSON-LD للمنشور بعد تطبيق [قواعد القيم](field-rules.ar.md) (القيمة
+  المخفية غير موجودة، والقيمة المحسوبة هي ما تعطيه معادلتها)، ويجيب بـ
   `{ requirement, missing: [{ property, required, valueKey, valueLabel }], complete }`. الملف أو الكلمة المفتاحية التي
   يسميها المحتوى تُعد موجودة. لا يُخزَّن شيء.
 
