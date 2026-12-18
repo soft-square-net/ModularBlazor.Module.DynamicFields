@@ -130,7 +130,7 @@ public static class StarterDisplays
         if (video)
         {
             main.Add(V("lead", "image", "image", new { aspect = "16:9" }, new { width = "wide" }));
-            main.Add(V("video", "video", "video", tokens: new { width = "wide" }, ifHas: "video"));
+            main.Add(V("video", "video", "video-player", tokens: new { width = "wide" }, ifHas: "video"));
             main.Add(V("player", "embedUrl", "embed", ifHas: "embedUrl"));
         }
         else main.Add(V("lead", "image", "image", new { aspect = "16:9" }, new { width = "wide" }));
@@ -249,7 +249,7 @@ public static class StarterDisplays
             V("credit", "credit", "badge", tokens: new { tone = "muted" }, ifHas: "credit"))));
         yield return new("block.video", "default", d, new(L(Rendering.NodeKinds.Stack, "video-block", new { spacing = "sm" },
             V("title", "title", "heading"),
-            V("video", "video", "video"),
+            V("video", "video", "video-player"),
             V("description", "description", "text", tokens: new { tone = "muted" }))));
         yield return new("block.audio", "default", d, new(L(Rendering.NodeKinds.Stack, "audio-block", new { spacing = "sm" },
             V("title", "title", "heading"),

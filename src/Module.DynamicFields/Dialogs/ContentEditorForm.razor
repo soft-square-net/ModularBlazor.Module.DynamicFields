@@ -338,6 +338,12 @@
         {
           <FileChip File="file" />
         }
+        @if (widget == FormModeView.Player && Guid.TryParse(value.Text.Trim(), out _))
+        {
+          var plan = AdPlanValue();
+          <VideoValue @key="value.Text.Trim()" FileId="@value.Text.Trim()" KnownUrl="@FileOf(value.Text)?.PublicUrl" Label="@p.Label"
+                      Plan="@plan?.Text" CanEditPlan="@(plan is not null && !ReadOnly && !locked)" PlanChanged="json => SetAdPlan(plan, json)" />
+        }
         @if (p.Kind == PropertyKind.Embed)
         {
           <EmbedPreviewCard Url="@value.Text" Culture="@System.Globalization.CultureInfo.CurrentUICulture.Name" Preview="EmbedPreviewSource" />
@@ -787,6 +793,15 @@
   }
 
   private IReadOnlyList<string>? _focusedOther;
+
+  /// <summary>The value that keeps the video's ad breaks, when the field has one.</summary>
+  private ContentEditorState.ValueState? AdPlanValue() =>
+    State.Values.FirstOrDefault(v => v.Property.Key == VideoAdPlan.Key && v.Property.Kind == PropertyKind.Text && !v.Multiple);
+
+  private static void SetAdPlan(ContentEditorState.ValueState? value, string json)
+  {
+    if (value is not null) value.Text = json;
+  }
 
   /// <summary>
   /// Focuses the first control of a row (an input, select, text area or button that is not disabled), else the row or

@@ -93,11 +93,20 @@ and may carry an `if` condition.
 | Integer, Decimal | `number` (format), `rating` |
 | Date, DateTime | `date` (`short`, `long`, `relative`: "2 hours ago") |
 | Boolean | `badge` shown only when yes (its label set on the node) |
-| Asset | `image` (aspect, size), `video`, `audio`, `download` |
+| Asset | `image` (aspect, size), `video`, `audio`, `download`, `video-player` |
 | Keyword, Term | `tags`, `chips` (linked) |
 | Url | `link`, `embed` |
 | Choice, Lookup | `text`, `badge` |
 | User | `byline` (names resolved by the host) |
+
+`video-player` is MudTail's video player. The web page gets `<div data-mud="video" data-src=…>` around a plain
+`<video>`, titled from the content's `name`/`headline` value, with its `thumbnailUrl` as the poster and its `adPlan`
+text value (the ad breaks) inline; the host turns it into the player with `mudtail.video.site.js` (Module.Site adds it
+to post pages). AMP pages show `video`. Without the script, readers get the browser's player.
+
+In the form, a single video value takes the `player` widget by default when its `accept` lists videos only: the player
+on the chosen file, **Choose…**, and **Ad breaks…** (the video editor) when the field has a text value keyed `adPlan`.
+The starter video fields have one. The editor places ad breaks; it does not cut or re-encode the video.
 
 An empty value renders nothing. A node may set `placeholder: true` to show `‹label›` in previews and the studio
 instead.

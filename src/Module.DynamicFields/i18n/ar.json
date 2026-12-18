@@ -60,6 +60,7 @@
   "Images": "صور",
   "Video": "فيديو",
   "Audio": "صوت",
+  "Video player": "مشغّل الفيديو",
   "Documents": "مستندات",
   "Authors pick it with the Keywords module's picker when it is installed, or type its id.": "يختاره المؤلفون بأداة اختيار وحدة الكلمات المفتاحية عند تثبيتها، أو يكتبون معرّفه.",
   "Authors pick it with the Taxonomies module's picker when it is installed, or type its id.": "يختاره المؤلفون بأداة اختيار وحدة التصنيفات عند تثبيتها، أو يكتبون معرّفه.",
@@ -1286,5 +1287,14 @@
   "{0} must be less than {1}.": "يجب أن تكون «{0}» أقل من «{1}».",
   "{0} must be at most {1}.": "يجب ألا تزيد «{0}» على «{1}».",
   "{0} must be the same as {1}.": "يجب أن تطابق «{0}» «{1}».",
-  "{0} must be different from {1}.": "يجب أن تختلف «{0}» عن «{1}»."
+  "{0} must be different from {1}.": "يجب أن تختلف «{0}» عن «{1}».",
+  "Ad breaks…": "فواصل الإعلانات…",
+  "{0} ad breaks": "فواصل الإعلانات: {0}",
+  "Video ad breaks": "فواصل الإعلانات في الفيديو",
+  "The video cannot be shown here: you may not be able to read this file.": "لا يمكن عرض الفيديو هنا: قد لا تملك صلاحية قراءة هذا الملف.",
+  "No video to edit: choose a video first.": "لا يوجد فيديو للتحرير: اختر فيديو أولًا.",
+  "The saved ad breaks could not be read; saving replaces them.": "تعذرت قراءة فواصل الإعلانات المحفوظة؛ الحفظ يستبدلها.",
+  "The video editor is not available on this host.": "محرّر الفيديو غير متاح في هذا الخادم.",
+  "Ad breaks": "فواصل الإعلانات",
+  "Where ads play in the video; edited with the video editor.": "مواضع تشغيل الإعلانات في الفيديو؛ تُحرَّر بمحرّر الفيديو."
 }

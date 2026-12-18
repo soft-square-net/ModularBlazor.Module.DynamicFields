@@ -12,6 +12,9 @@ public static class FormModeView
     /// <summary>The whole form, which every field has: every value in the field's order, with its own widget, and the style.</summary>
     public const string Full = "full";
 
+    /// <summary>A single video file in the video player; the default for a value that takes videos only.</summary>
+    public const string Player = "player";
+
     public const int MaxFormModes = 10;
     public const int KeyMaxLength = 32;
 
@@ -22,7 +25,8 @@ public static class FormModeView
         PropertyKind.Integer or PropertyKind.Decimal => multiple ? [] : ["input", "slider"],
         PropertyKind.Boolean => multiple ? [] : ["checkbox", "switch", "radios"],
         PropertyKind.Choice => multiple ? ["checkboxes", "buttons"] : ["select", "radios", "buttons"],
-        PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term => ["picker", "id"],
+        PropertyKind.Asset => multiple ? ["picker", "id"] : ["picker", "id", Player],
+        PropertyKind.Keyword or PropertyKind.Term => ["picker", "id"],
         _ => []
     };
 
@@ -36,8 +40,14 @@ public static class FormModeView
         var multiple = property.Multiple == true;
         if (Fits(modeWidget, property.Kind, multiple, property.Minimum, property.Maximum)) return modeWidget;
         if (Fits(property.Widget, property.Kind, multiple, property.Minimum, property.Maximum)) return property.Widget;
-        return WidgetsFor(property.Kind, multiple) is { Count: > 0 } widgets ? widgets[0] : null;
+        var widgets = WidgetsFor(property.Kind, multiple);
+        if (widgets.Contains(Player) && TakesVideosOnly(property.Accept)) return Player;
+        return widgets.Count > 0 ? widgets[0] : null;
     }
+
+    private static bool TakesVideosOnly(IEnumerable<string>? accept) =>
+        accept?.ToList() is { Count: > 0 } list && list.All(a => a.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
+            || a.Trim().ToLowerInvariant() is ".mp4" or ".webm" or ".ogv" or ".m3u8" or ".mpd" or ".mov");
 
     /// <summary>The English name of a widget (a key of the module's texts).</summary>
     public static string WidgetLabel(string widget) => widget switch
@@ -52,6 +62,7 @@ public static class FormModeView
         "buttons" => "Buttons",
         "checkboxes" => "Checkboxes",
         "picker" => "Picker dialog",
+        "player" => "Video player",
         "id" => "Typed id",
         _ => widget
     };

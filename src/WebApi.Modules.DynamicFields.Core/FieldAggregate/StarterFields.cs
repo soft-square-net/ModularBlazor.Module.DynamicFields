@@ -177,6 +177,10 @@ public static class StarterFields
         })
     ];
 
+    /// <summary>The ad breaks the video editor saves beside a video (MudTail's <c>mudtail-ad-plan</c> JSON).</summary>
+    private static FieldProperty AdPlan() => new("adPlan", "Ad breaks", PropertyKind.Text,
+        HelpText: "Where ads play in the video; edited with the video editor.");
+
     /// <summary>
     /// A video post's values. They keep the keys every post has, published as what a VideoObject calls them: the headline
     /// is its name, the main image its thumbnail, the publishing date its upload date (Google requires all three) and the
@@ -197,6 +201,7 @@ public static class StarterFields
         P("video", "contentUrl", "Video", help: "The video file.") with { Accept = AcceptFor("VideoObject", "contentUrl") },
         P("embedUrl"),
         P("duration"),
+        AdPlan(),
         P("transcript")
     ];
 
@@ -240,7 +245,8 @@ public static class StarterFields
              P("thumbnail", "thumbnailUrl", "Thumbnail", required: true, help: "Search engines show it; Google requires it."),
              P("uploadDate", required: true),
              P("duration"),
-             P("transcript")],
+             P("transcript"),
+             AdPlan()],
             [StylePresets.Width, StylePresets.Aspect], [],
             "A video with what search engines need to show it.")),
 
