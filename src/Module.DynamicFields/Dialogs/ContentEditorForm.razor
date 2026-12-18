@@ -39,20 +39,27 @@
   when multiple, filtered by its parent property's value when dependent), a picker with filter chips, or a cascade of
   autocompletes for a recursive lookup. The posts picker never lists the post being edited (PostId), so it can't
   reference itself.
+  An image value with the "image" widget shows as a card (ImageValue) with its alternative text, description and
+  keywords, which are edited with it in the image dialog rather than on rows of their own; an issue of one of them shows
+  on the card. Only and Exclude narrow the values shown (the image dialog's two sides); Chips names keyword values shown
+  as chips.
 *@
 
-<p class="mud-typography mud-typography-body2 mn-muted df-editor-type">
-  @L[State.Field.Title] · schema.org <strong>@State.Field.SchemaType</strong> · @State.Field.Key@(State.Field.Version > 0 ? $" v{State.Field.Version}" : "")
-</p>
-@if (State.Field.Description is { Length: > 0 } description)
+@if (ShowHeader)
 {
-  <p class="mud-typography mud-typography-body2">@L[description]</p>
+  <p class="mud-typography mud-typography-body2 mn-muted df-editor-type">
+    @L[State.Field.Title] · schema.org <strong>@State.Field.SchemaType</strong> · @State.Field.Key@(State.Field.Version > 0 ? $" v{State.Field.Version}" : "")
+  </p>
+  @if (State.Field.Description is { Length: > 0 } description)
+  {
+    <p class="mud-typography mud-typography-body2">@L[description]</p>
+  }
+  @if (State.Values.Count == 0 && State.Styles.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This field has no values or style yet."]</p>
+  }
 }
-@if (State.Values.Count == 0 && State.Styles.Count == 0)
-{
-  <p class="mud-typography mud-typography-body2 mn-muted">@L["This field has no values or style yet."]</p>
-}
-@if (MissingHidden is { Count: > 0 } missing)
+@if (Only is null && MissingHidden is { Count: > 0 } missing)
 {
   <div class="df-hidden-required" role="status">
     <span>@L["Required but not in this form: {0}.", string.Join(", ", missing.Select(p => p.Label))]</span>
@@ -90,9 +97,9 @@
 {
   var p = value.Property;
   var id = $"df-{_uid}-{p.Key}";
-  var focused = p.Key == Focus;
+  var focused = p.Key == FocusKey;
   var locked = logic.IsDisabled(p.Key);
-  <div class="mud-input-control df-value @(IssueFor($"/content/{p.Key}") is not null ? "mud-input-error" : "") @(focused ? "df-value--focus" : "")" @key="value"
+  <div class="mud-input-control df-value @(HasIssue(p.Key) ? "mud-input-error" : "") @(focused ? "df-value--focus" : "")" @key="value"
        tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]" id="@($"{id}-row")">
     <ValueLock Lockable="@(p.Rules?.EnabledWhen is not null)" Locked="@locked">
     @if (logic.IsCalculated(p.Key))
@@ -156,6 +163,22 @@
         @if (widget == "switch") { <span class="df-switch-track" aria-hidden="true"></span> }
         @L[p.Label]
       </label>
+    }
+    else if (widget == FormModeView.Image && p.Kind == PropertyKind.Asset && !value.Multiple)
+    {
+      var texts = FormModeView.ImageTextsOf(State.Field.SchemaType, State.Field.Properties, p.Key);
+      <span class="mud-input-label" id="@($"{id}-label")">@L[p.Label]@(value.Required ? " *" : "")</span>
+      <div role="group" aria-labelledby="@($"{id}-label")">
+        <ImageValue State="State" Image="value" Keys="texts" Id="@id" DescribedBy="@Described(p, id)" Disabled="@(ReadOnly || locked)"
+                    PostId="@PostId" Suggestions="Suggestions" Changed="@(() => { })" />
+      </div>
+      @foreach (var key in new[] { texts.Alt, texts.Description, texts.Keywords }.OfType<string>())
+      {
+        @if ((IssueFor($"/content/{key}") ?? (State.Value(key)?.Property is { } text ? LiveProblem(findings, text) : null)) is { } wrong)
+        {
+          <div class="mud-input-helper-text mn-error df-image-issue" role="status">@wrong</div>
+        }
+      }
     }
     else
     {
@@ -222,6 +245,12 @@
             </label>
           }
         </div>
+      }
+      else if (value.Multiple && Chips?.Contains(p.Key) == true)
+      {
+        <KeywordChips State="State" Value="value" Id="@id" Label="@L[p.Label]" DescribedBy="@Described(p, id)"
+                      Picker="@(widget == "id" || p.Kind != PropertyKind.Keyword ? null : PickerFor(p))"
+                      Suggestions="@(Suggestions?.GetValueOrDefault(p.Key))" Changed="@(() => { })" />
       }
       else if (value.Multiple)
       {
@@ -477,6 +506,18 @@
   /// </summary>
   [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<string>>? Suggestions { get; set; }
 
+  /// <summary>Only these values, in this order, without groups or style (the image dialog's texts); null: the form mode's.</summary>
+  [Parameter] public IReadOnlyList<string>? Only { get; set; }
+
+  /// <summary>Values left out (those the image dialog shows on its own side).</summary>
+  [Parameter] public IReadOnlyList<string>? Exclude { get; set; }
+
+  /// <summary>Lists of keywords shown as chips (<see cref="KeywordChips"/>).</summary>
+  [Parameter] public IReadOnlyList<string>? Chips { get; set; }
+
+  /// <summary>The field's name, type and description above the values.</summary>
+  [Parameter] public bool ShowHeader { get; set; } = true;
+
   /// <summary>What a picker takes from one value's suggestions: at most 20 names, trimmed, each once.</summary>
   public const int MaxSuggestions = 20;
 
@@ -645,7 +686,14 @@
 
   private FormModeView.Layout Layout => FormModeView.For(State.Field, Mode ?? FormModeView.Full, Group);
 
-  private bool ShowStyle => Layout.Style;
+  private bool ShowStyle => Only is null && Layout.Style;
+
+  /// <summary>The value a focus asks for: an image's text is focused on the image's card.</summary>
+  private string? FocusKey => Focus is { } focus && Only is null ? Layout.WithImage.GetValueOrDefault(focus) ?? focus : Focus;
+
+  /// <summary>Whether a value's row shows an issue: its own, or one of the texts shown with an image.</summary>
+  private bool HasIssue(string key) => IssueFor($"/content/{key}") is not null
+    || (Only is null && Layout.WithImage.Any(w => w.Value == key && IssueFor($"/content/{w.Key}") is not null));
 
   /// <summary>A style's default as the select names it: "Medium (md)" for a preset token, else the token.</summary>
   private string DefaultName(string token) => StyleChoice.ValueName(token) is { } name ? $"{L[name]} ({token})" : token;
@@ -679,9 +727,12 @@
 
   /// <summary>The values to show, by section (a root field's groups), each with its widget in the mode.</summary>
   private IEnumerable<(PropertyGroup? Group, IReadOnlyList<(ContentEditorState.ValueState Value, string? Widget)> Values)> Sections =>
-    Layout.Sections.Select(section => (section.Group, (IReadOnlyList<(ContentEditorState.ValueState, string?)>)
-      [.. section.Items.Select(i => (State.Values.FirstOrDefault(v => v.Property.Key == i.Property.Key), i.Widget))
-          .Where(x => x.Item1 is not null).Select(x => (x.Item1!, x.Widget))]));
+    Only is { } only
+      ? [(null, [.. only.Select(State.Value).OfType<ContentEditorState.ValueState>().Select(v => (v, FormModeView.WidgetOf(v.Property)))])]
+      : Layout.Sections.Select(section => (section.Group, (IReadOnlyList<(ContentEditorState.ValueState, string?)>)
+          [.. section.Items.Where(i => Exclude?.Contains(i.Property.Key) != true)
+              .Select(i => (State.Value(i.Property.Key), i.Widget))
+              .Where(x => x.Item1 is not null).Select(x => (x.Item1!, x.Widget))]));
 
   /// <summary>A choice's button: one value toggles (a list) or is chosen, a second press on it clears it unless required.</summary>
   private static void PressOption(ContentEditorState.ValueState value, string option)
@@ -722,7 +773,7 @@
   private async Task FocusAskedAsync()
   {
     // Once per value asked for: a later render (typing) must not pull the focus back.
-    if (Focus is not { } focus || focus == _focused || !_rows.TryGetValue(focus, out var row) || row.Context is null) return;
+    if (FocusKey is not { } focus || focus == _focused || !_rows.TryGetValue(focus, out var row) || row.Context is null) return;
     _focused = focus;
     try { await row.FocusAsync(); }
     catch (Microsoft.JSInterop.JSException) { } // gone meanwhile: nothing to focus
@@ -773,7 +824,7 @@
     var targets = new List<string>();
     foreach (var (_, values) in Sections)
       foreach (var (value, _) in values)
-        if (IssueFor($"/content/{value.Property.Key}") is not null) targets.Add($"df-{_uid}-{value.Property.Key}-row");
+        if (HasIssue(value.Property.Key)) targets.Add($"df-{_uid}-{value.Property.Key}-row");
     if (ShowStyle)
       foreach (var style in State.Styles)
         if (IssueFor($"/style/{style.Property.Key}") is not null) targets.Add($"df-{_uid}-style-{style.Property.Key}-row");

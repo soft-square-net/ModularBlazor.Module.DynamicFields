@@ -1,0 +1,105 @@
+@using System.Globalization
+@using Microsoft.Extensions.DependencyInjection
+@inject IModuleDialogs ModuleDialogs
+@inject IServiceProvider Services
+@inject IStringLocalizer<KeywordChips> L
+
+@*
+  An image's keywords as chips. With a keyword picker installed, "Choose keywords…" and the concepts' names; without
+  one, words the author types (Enter or a comma, Latin or Arabic, adds them).
+*@
+
+<div class="df-chips-input" id="@Id" role="group" aria-label="@Label" aria-describedby="@DescribedBy">
+  @foreach (var item in Chosen)
+  {
+    var chosen = item;
+    <span class="mn-chip df-chip">
+      <bdi>@NameOf(chosen)</bdi>
+      <button type="button" class="df-chip-remove" aria-label="@L["Remove {0}", NameOf(chosen)]" @onclick="() => RemoveAsync(chosen)">✕</button>
+    </span>
+  }
+  @if (Picker is not null)
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small df-chips-choose" @onclick="ChooseAsync">@L["Choose keywords…"]</button>
+  }
+  else
+  {
+    <span class="mud-input-wrapper mud-input-wrapper--dense df-chips-typed">
+      <input class="mud-input-slot" type="text" dir="auto" maxlength="128" placeholder="@L["Add a keyword"]" aria-label="@L["Add a keyword to {0}", Label]"
+             @bind="_typed" @bind:event="oninput" @onkeydown="KeyAsync" @onblur="CommitAsync" />
+    </span>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public ContentEditorState State { get; set; } = default!;
+  /// <summary>A list of keyword ids or words.</summary>
+  [Parameter, EditorRequired] public ContentEditorState.ValueState Value { get; set; } = default!;
+  [Parameter] public string Id { get; set; } = "";
+  [Parameter] public string Label { get; set; } = "";
+  [Parameter] public string? DescribedBy { get; set; }
+  /// <summary>The keyword picker, or null: words are typed.</summary>
+  [Parameter] public Pickers.Picker? Picker { get; set; }
+  [Parameter] public IReadOnlyList<string>? Suggestions { get; set; }
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private string _typed = "";
+
+  private IReadOnlyList<string> Chosen => [.. Value.Items.Where(i => i.Trim().Length > 0)];
+
+  private string NameOf(string item) => State.ConceptNames.GetValueOrDefault(item.Trim()) ?? item.Trim();
+
+  private string Language => State.Language is { Length: > 0 } language ? language : CultureInfo.CurrentUICulture.Name;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var source = Services.GetService<IConceptNames>()
+      ?? (Services.GetService<IHttpClientFactory>() is { } factory ? new KeywordsApiConceptNames(factory.CreateClient(HttpClientNames.WebApi)) : null);
+    if (await State.LoadConceptNamesAsync(source, Chosen, Language)) StateHasChanged();
+  }
+
+  private async Task KeyAsync(KeyboardEventArgs e)
+  {
+    if (e.Key == "Enter") await CommitAsync();
+    else if (_typed.Contains(',') || _typed.Contains('،')) await CommitAsync();
+  }
+
+  private async Task CommitAsync()
+  {
+    var words = _typed.Split([',', '،'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    _typed = "";
+    var added = false;
+    foreach (var word in words)
+    {
+      if (Value.Items.Any(i => string.Equals(i.Trim(), word, StringComparison.CurrentCultureIgnoreCase))) continue;
+      Value.Items.RemoveAll(i => i.Trim().Length == 0);
+      Value.Items.Add(word);
+      added = true;
+    }
+    if (added) await Changed.InvokeAsync();
+  }
+
+  private async Task RemoveAsync(string item)
+  {
+    Value.Items.Remove(item);
+    await Changed.InvokeAsync();
+  }
+
+  private sealed record Picked(IReadOnlyList<string>? Ids, IReadOnlyList<PickedItem>? Items);
+
+  private async Task ChooseAsync()
+  {
+    if (Picker is not { } picker) return;
+    var selected = Chosen.Select(i => i.Trim()).ToArray();
+    var result = await ModuleDialogs.ShowAsync(picker.Id, new { multiple = Value.Multiple, selected, suggestions = Suggestions, language = Language });
+    if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
+    foreach (var item in picked.Items ?? [])
+      if (item.Id is { Length: > 0 } && item.Text is { Length: > 0 }) State.ConceptNames[item.Id] = item.Text;
+    // Words typed before a picker was there stay: the picker never showed them as chosen.
+    var words = selected.Where(s => !long.TryParse(s, out _)).ToList();
+    Value.Items.Clear();
+    Value.Items.AddRange(words);
+    Value.Items.AddRange(Value.Multiple ? ids : ids.Take(1));
+    await Changed.InvokeAsync();
+  }
+}

@@ -10,6 +10,9 @@ file (an image block, a post's main image) can use them or say something else:
   migrated, those posts keep showing exactly what they showed.
 - **A required alt is satisfied by either side**: the content's own, or Media's.
 
+An image's alternative text, description and keywords can be edited together, in one dialog:
+[image-field.md](image-field.md).
+
 ## Which values are a file's texts ("slots")
 
 For a single (not list) Asset value `image` of a field, the first match of:

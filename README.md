@@ -9,7 +9,9 @@ A field is one kind of content (a news post, a paragraph, an image, an album) as
 
 - its **values** (`properties`): key, label, kind (Text, RichText, Integer, Decimal, Boolean, Date, DateTime, Url, Choice,
   Asset, Keyword, Term, Lookup, User), required, list or single, limits, and the schema.org property it is published as; an
-  Asset (a file) may say which files it takes (`accept`: `image/*`, `video/mp4`, `.pdf`, ...); a User (a member of the
+  Asset (a file) may say which files it takes (`accept`: `image/*`, `video/mp4`, `.pdf`, ...), and an image is edited with
+  its alternative text, description and keywords in one dialog ([docs/image-field.md](docs/image-field.md),
+  [العربية](docs/image-field.ar.md)); a User (a member of the
   tenant, see [User values](#user-values)) may say which organization unit its picker starts in (`unitId`);
 - for a field a post can be made of, optional **value groups** (`groups`: `main`, `seo`, ...): each value is in one
   (`group`; none: the first), so one group can be edited, reviewed and routed apart (the SEO section gets `seo`). Content
@@ -373,7 +375,8 @@ the shapes they were written for (`accept` as a list, result `{ ids, files? }`):
 - **Asset:** `Module.Media/pick-asset` when a media module is installed, else the Storage module's file browser,
   `Module.Storage/pick-files`, limited to the property's `accept` list. The chosen file shows by name, type and size
   (an image in a public folder as a thumbnail). The builder sets `accept` per Asset value, typed or with one click
-  (Any file, Images, Video, Audio, Documents);
+  (Any file, Images, Video, Audio, Documents). An image with a description or keywords of its own shows as one card,
+  edited in `Module.DynamicFields/edit-image` ([docs/image-field.md](docs/image-field.md));
 - **Keyword:** `Module.Keywords/pick-concepts`; **Term:** `Module.Taxonomies/pick-terms`.
 
 Values that pick from another module's **lookup** (a Lookup property) use the platform's lookup controls over the

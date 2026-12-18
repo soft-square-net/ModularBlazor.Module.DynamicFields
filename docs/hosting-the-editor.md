@@ -49,7 +49,8 @@ A dialog is offered as a content editor when it declares the capability `editor:
 | `editor:content` | The dialog edits one content node and accepts the parameters below. Only dialogs that declare it are listed in the builder (`IModuleDialogs.FindProviders`, read from the catalog, no module loaded). |
 | `editor:read-only` | The dialog honours `readOnly`: it shows the values, changes nothing, and has no Save. **A dialog that doesn't declare it gets a disabled button in the Studio** wherever the values may not be changed, with the reason as its description. |
 
-DynamicFields' own `Module.DynamicFields/edit-content` declares both.
+DynamicFields' own `Module.DynamicFields/edit-content` declares both, as does `Module.DynamicFields/edit-image`, the
+image dialog ([image-field.md](image-field.md)).
 
 Declare a `Title` too: the builder's picker and the Content Designer's "Open the editor" button show it (read from
 `FindProviders("editor:content")`).

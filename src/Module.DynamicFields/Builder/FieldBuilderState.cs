@@ -436,6 +436,128 @@ public sealed partial class FieldBuilderState
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>Whether a value can use the image widget: a single file that takes images only, or nothing yet.</summary>
+    public static bool CanBeImage(PropertyRow row) => row.Kind == PropertyKind.Asset && !row.Multiple
+        && (row.AcceptList.Count == 0 || FormModeView.TakesImagesOnly(row.AcceptList));
+
+    /// <summary>Whether a widget can be chosen for a value: it fits the kind and limits, and an image widget takes images.</summary>
+    public static bool Fits(PropertyRow row, string? widget) =>
+        FormModeView.Fits(widget, row.Kind, row.Multiple, row.IsNumber ? row.Minimum : null, row.IsNumber ? row.Maximum : null)
+        && (widget != FormModeView.Image || CanBeImage(row));
+
+    /// <summary>The widget a value has when none is chosen, as the editor decides it (<see cref="FormModeView.WidgetOf"/>).</summary>
+    public string? DefaultWidget(PropertyRow row) => FormModeView.WidgetOf(
+        new FieldProperty { Key = row.Key.Trim(), Kind = row.Kind, Multiple = row.Multiple, Accept = row.AcceptList },
+        schemaType: SchemaType, values: Shapes);
+
+    /// <summary>The widget a value shows with in the whole form.</summary>
+    public string? EffectiveWidget(PropertyRow row) => Fits(row, row.Widget) ? row.Widget : DefaultWidget(row);
+
+    /// <summary>The image value a text is shown and edited with (its alt, description or keywords), or null.</summary>
+    public PropertyRow? ImageOf(PropertyRow text)
+    {
+        var key = text.Key.Trim();
+        if (text.Kind is not (PropertyKind.Text or PropertyKind.RichText or PropertyKind.Keyword)) return null;
+        return Properties.FirstOrDefault(image => image.Kind == PropertyKind.Asset && !image.Multiple && EffectiveWidget(image) == FormModeView.Image
+            && FormModeView.ImageTextsOf(SchemaType, Shapes, image.Key.Trim()) is var texts
+            && (texts.Alt == key || texts.Description == key || texts.Keywords == key));
+    }
+
+    /// <summary>
+    /// Chooses a value's widget (null when it is the default anyway). Choosing the image widget makes the value take
+    /// images and adds the texts it lacks.
+    /// </summary>
+    public void ChooseWidget(PropertyRow row, string widget, ImageLabels labels)
+    {
+        if (widget == FormModeView.Image)
+        {
+            if (row.AcceptList.Count == 0) row.AcceptText = "image/*";
+            AddImageTexts(row, labels);
+        }
+        row.Widget = widget == DefaultWidget(row) ? null : widget;
+    }
+
+    /// <summary>The names of a new image value and its texts, in the builder's language.</summary>
+    public sealed record ImageLabels(string Image, string Alt, string Description, string Keywords);
+
+    /// <summary>
+    /// The image value "Add an image" gives its texts to instead of adding a second one: the one published as the image
+    /// (or named image), a single images file, that has no description or keywords of its own yet. A new post has one.
+    /// </summary>
+    public PropertyRow? PlainImage => Properties.FirstOrDefault(r => CanBeImage(r)
+        && (r.SchemaProperty is "image" or "contentUrl" || r.Key.Trim() == "image")
+        && !FormModeView.ImageTextsOf(SchemaType, Shapes, r.Key.Trim()).HasOwn);
+
+    /// <summary>
+    /// An image with its alternative text, description and keywords ("Add an image"): <see cref="PlainImage"/> gets the
+    /// texts it lacks, else a new value is added, published as the type's image (an ImageObject's file) when no other
+    /// value is already.
+    /// </summary>
+    public PropertyRow AddImage(ImageLabels labels, IReadOnlyCollection<string> typeProperties)
+    {
+        if (PlainImage is { } plain)
+        {
+            ChooseWidget(plain, FormModeView.Image, labels);
+            plain.Open = true;
+            return plain;
+        }
+        var used = Properties.Select(r => r.Key.Trim()).ToHashSet(StringComparer.Ordinal);
+        var key = "image";
+        for (var i = 2; new[] { key, key + "Alt", key + "Description", key + "Keywords" }.Any(used.Contains); i++) key = $"image{i}";
+        bool Free(string name) => Properties.All(r => r.SchemaProperty != name);
+        var row = new PropertyRow
+        {
+            Key = key,
+            Label = labels.Image,
+            Kind = PropertyKind.Asset,
+            AcceptText = "image/*",
+            SchemaProperty = SchemaType.EndsWith("ImageObject", StringComparison.Ordinal) && Free("contentUrl") ? "contentUrl"
+                : typeProperties.Contains("image") && Free("image") ? "image" : null,
+            Open = true
+        };
+        Properties.Add(row);
+        AddImageTexts(row, labels);
+        return row;
+    }
+
+    /// <summary>
+    /// Adds, after an image value, the texts it does not have yet: alternative text, description, keywords. The
+    /// alternative text is required when the image is; else only while the image is set.
+    /// </summary>
+    public void AddImageTexts(PropertyRow image, ImageLabels labels)
+    {
+        var key = image.Key.Trim();
+        var has = FormModeView.ImageTextsOf(SchemaType, Shapes, key);
+        var at = Properties.IndexOf(image) + 1;
+        void Add(string? present, string suffix, Action<PropertyRow> shape)
+        {
+            // A value already under the key that is not one of the image's texts (another kind) is left as it is.
+            if (present is not null || Properties.Any(r => r.Key.Trim() == key + suffix)) return;
+            var text = new PropertyRow { Key = key + suffix, Group = image.Group };
+            shape(text);
+            Properties.Insert(at++, text);
+        }
+        Add(has.Alt, "Alt", r =>
+        {
+            r.Label = labels.Alt;
+            r.MaxLength = 250;
+            if (image.Required) r.Required = true;
+            else
+            {
+                r.Rules.Required.Set(true);
+                r.Rules.Required.Tests[0].Key = key; // "is set", the first test's question
+            }
+        });
+        Add(has.Description, "Description", r => { r.Label = labels.Description; r.MaxLength = 1000; r.Widget = "textarea"; });
+        Add(has.Keywords, "Keywords", r => { r.Label = labels.Keywords; r.Kind = PropertyKind.Keyword; r.Multiple = true; });
+    }
+
+    /// <summary>The values as far as the image rules read them.</summary>
+    private IEnumerable<FieldProperty> Shapes => Properties.Select(r => new FieldProperty
+    {
+        Key = r.Key.Trim(), Kind = r.Kind, Multiple = r.Multiple, SchemaProperty = r.SchemaProperty
+    });
+
     /// <summary>One value of the field.</summary>
     public sealed class PropertyRow
     {
@@ -606,7 +728,7 @@ public sealed partial class FieldBuilderState
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,
             Index = Kind == IndexKind ? Index : null,
-            Widget = FormModeView.Fits(Widget, Kind, Multiple, IsNumber ? Minimum : null, IsNumber ? Maximum : null) ? Widget : null,
+            Widget = Fits(this, Widget) ? Widget : null,
             Picker = Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term ? Blank(Picker) : null,
             Reference = Kind == PropertyKind.Reference
                 ? new ReferenceTarget { PostKinds = ReferenceKinds.Count > 0 ? [.. ReferenceKinds.Select(k => k.Key).Distinct()] : null, Relation = Relation }

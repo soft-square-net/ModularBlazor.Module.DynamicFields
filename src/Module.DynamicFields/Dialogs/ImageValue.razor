@@ -1,0 +1,146 @@
+@using System.Globalization
+@using System.Text.Json
+@using soft.square.net.DynamicFields.Rendering
+@using Microsoft.Extensions.DependencyInjection
+@inject IModuleDialogs ModuleDialogs
+@inject IServiceProvider Services
+@inject IStringLocalizer<ImageValue> L
+
+@*
+  An image value with the "image" widget: the picture, its alternative text, description and keywords at a glance, and
+  "Edit image…", which opens the image dialog (Module.DynamicFields/edit-image) on them: choose or upload the picture and
+  write its texts beside it. The dialog works on a copy of the values; "OK" brings the four back here.
+*@
+
+<div class="df-image-card">
+  @if (WithdrawnAsset.FromText(Image.Text) is { } withdrawn)
+  {
+    <div class="df-withdrawn-box">
+      <strong>@WithdrawnAsset.Label(CultureInfo.CurrentUICulture.Name)</strong>
+      <span>@(withdrawn.Reason switch { "legal" => L["Withdrawn for a legal reason."], "rights" => L["Withdrawn: the rights to use it ended."], _ => L["Withdrawn by an editorial decision."] })</span>
+      <span>@L["Replace it before publishing again."]</span>
+    </div>
+  }
+  else if (FileId is { } id)
+  {
+    <ImagePreview FileId="@id" KnownUrl="@State.Files.GetValueOrDefault(id)?.PublicUrl" Alt="" Class="df-image-thumb" />
+  }
+  <dl class="df-image-summary">
+    @* bdi: a text keeps its own direction, and its line stays beside its label whatever the page's direction. *@
+    @if (FileId is { } file)
+    {
+      <dt>@L["File"]</dt>
+      <dd><bdi>@(State.Files.GetValueOrDefault(file)?.Name ?? file)</bdi></dd>
+    }
+    @foreach (var (label, text, missing) in Texts())
+    {
+      <dt>@label</dt>
+      <dd class="@(missing ? "mn-muted" : "")"><bdi>@text</bdi></dd>
+    }
+  </dl>
+  <div class="df-item-actions">
+    <button id="@Id" type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" aria-describedby="@DescribedBy"
+            disabled="@Disabled" @onclick="EditAsync">@(HasFile ? L["Edit image…"] : L["Choose image…"])</button>
+    @if (HasFile && !Disabled)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="RemoveAsync">@L["Remove"]</button>
+    }
+  </div>
+</div>
+
+@code {
+  /// <summary>The dialog that edits the image and its texts.</summary>
+  public const string EditorDialog = "Module.DynamicFields/edit-image";
+
+  [Parameter, EditorRequired] public ContentEditorState State { get; set; } = default!;
+  /// <summary>The image's file value.</summary>
+  [Parameter, EditorRequired] public ContentEditorState.ValueState Image { get; set; } = default!;
+  /// <summary>The image's texts: the values shown and edited with it.</summary>
+  [Parameter, EditorRequired] public soft.square.net.DynamicFields.Rendering.ImageTexts.Keys Keys { get; set; } = default!;
+  [Parameter] public string Id { get; set; } = "";
+  [Parameter] public string? DescribedBy { get; set; }
+  [Parameter] public bool Disabled { get; set; }
+  [Parameter] public string? PostId { get; set; }
+  [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<string>>? Suggestions { get; set; }
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private string? FileId => Image.Text.Trim() is { Length: > 0 } id && WithdrawnAsset.FromText(id) is null ? id : null;
+  private bool HasFile => Image.Text.Trim().Length > 0;
+  private string? _described;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    // A saved value holds only the file's id: ask Storage for its name once.
+    if (FileId is { } id && id != _described && !State.Files.ContainsKey(id))
+    {
+      _described = id;
+      if (await FileLinks.DescribeAsync(Services, id) is { } file && State.Files.TryAdd(id, file)) StateHasChanged();
+    }
+    if (State.Value(Keys.Keywords) is not { } keywords) return;
+    var source = Services.GetService<IConceptNames>()
+      ?? (Services.GetService<IHttpClientFactory>() is { } factory ? new KeywordsApiConceptNames(factory.CreateClient(HttpClientNames.WebApi)) : null);
+    if (await State.LoadConceptNamesAsync(source, keywords.Multiple ? keywords.Items : [keywords.Text], State.Language ?? CultureInfo.CurrentUICulture.Name))
+      StateHasChanged();
+  }
+
+  /// <summary>Each of the image's texts the field has: its label, what it says (or what will be published), and whether it is empty.</summary>
+  private IEnumerable<(string Label, string Text, bool Missing)> Texts()
+  {
+    var logic = State.HasRules ? State.Logic() : null;
+    foreach (var key in new[] { Keys.Alt, Keys.Description, Keys.Keywords }.OfType<string>())
+    {
+      if (State.Value(key) is not { } value || logic?.IsVisible(key) == false) continue;
+      var label = L[value.Property.Label].Value;
+      var words = value.Multiple ? value.Items.Where(i => i.Trim().Length > 0).ToList() : value.Text.Trim() is { Length: > 0 } one ? [one] : [];
+      if (value.Property.Kind == PropertyKind.Keyword)
+        words = [.. words.Select(w => State.ConceptNames.GetValueOrDefault(w.Trim()) ?? w.Trim())];
+      if (value.Property.Kind == PropertyKind.RichText) words = [.. words.Select(Rich.PlainText)];
+      var text = string.Join(" · ", words);
+      if (text.Length > 0) yield return (label, Short(text), false);
+      else if (State.Inherited(value) is { } inherited) yield return (label, $"{L["From Media:"]} {Short(inherited)}", false);
+      else yield return (label, L["Empty"], true);
+    }
+  }
+
+  private static string Short(string text) => text.Length <= 160 ? text : text[..160] + "…";
+
+  private sealed record Result(JsonElement Content, IReadOnlyList<PickedFile>? Files, Dictionary<string, string>? Concepts);
+
+  private async Task EditAsync()
+  {
+    var image = Image.Property.Key;
+    var result = await ModuleDialogs.ShowAsync(EditorDialog, new
+    {
+      field = State.Field.Key,
+      version = State.Field.Version,
+      definition = State.Field, // a draft in the builder's preview has no published version to load
+      content = State.Typed(),
+      style = State.Style(),
+      value = image,
+      culture = State.Language,
+      postId = PostId,
+      suggestions = Suggestions,
+      files = State.Files.Values,
+      concepts = State.ConceptNames
+    });
+    if (result.Canceled || result.As<Result>() is not { } changed || changed.Content.ValueKind != JsonValueKind.Object) return;
+    State.Take(changed.Content, new[] { image, Keys.Alt, Keys.Description, Keys.Keywords }.OfType<string>());
+    foreach (var file in changed.Files ?? []) State.Files[file.Id] = file;
+    foreach (var (id, name) in changed.Concepts ?? []) State.ConceptNames[id] = name;
+    await Changed.InvokeAsync();
+  }
+
+  /// <summary>Takes the picture out with its texts, which describe it.</summary>
+  private async Task RemoveAsync()
+  {
+    Image.Text = string.Empty;
+    foreach (var key in new[] { Keys.Alt, Keys.Description, Keys.Keywords })
+      if (State.Value(key) is { } value)
+      {
+        value.Text = string.Empty;
+        value.Items.Clear();
+        if (value.Multiple && !value.IsChoice) value.Items.Add("");
+      }
+    await Changed.InvokeAsync();
+  }
+}
