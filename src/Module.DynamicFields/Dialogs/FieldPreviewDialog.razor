@@ -138,7 +138,10 @@
   {
     if (!_jsonLdOpen || _session?.Draft is not { } draft || State is not { } state) return;
     var content = state.Content();
-    var signature = JsonSerializer.Serialize(draft, Json) + "|" + content.ToJsonString();
+    // The terms and concepts the form can name, so the data carries their names rather than placeholders.
+    var names = new Dictionary<string, string>(state.ConceptNames, StringComparer.Ordinal);
+    foreach (var (id, term) in state.TermNames) names.TryAdd(id, term.Name);
+    var signature = JsonSerializer.Serialize(draft, Json) + "|" + content.ToJsonString() + "|" + names.Count;
     if (signature == _jsonLdSignature) return;
     _jsonLdSignature = signature;
     _jsonLdWait?.Cancel();
@@ -156,6 +159,7 @@
           Style = JsonSerializer.SerializeToElement(state.Style())
         },
         Draft = draft,
+        Names = names,
         Placeholders = true
       }, wait.Token);
       if (wait.IsCancellationRequested) return;

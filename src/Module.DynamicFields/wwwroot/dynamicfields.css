@@ -444,6 +444,8 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-condition-test { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .df-condition-test > .mud-input-wrapper { flex: 1 1 10rem; max-width: 20rem; }
 .df-condition-options { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 9rem; overflow-y: auto; }
+.df-term-operand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.df-term-operand > .mud-input-wrapper { flex: 0 1 8rem; }
 .df-comparison { display: grid; gap: 4px; }
 .df-comparison-subject { font-weight: 500; }
 .df-rule-insert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

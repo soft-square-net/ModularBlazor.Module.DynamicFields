@@ -417,7 +417,7 @@ public sealed class DisplayView : ComponentBase
                         }
                     break;
                 case "tags" or "chips":
-                    Concepts(node, value, attributes, shownAs);
+                    Concepts(node, value, attributes, shownAs, p.Kind);
                     break;
                 case "link" or "embed":
                     foreach (var item in Values.Items(value))
@@ -723,9 +723,9 @@ public sealed class DisplayView : ComponentBase
             return id is { Length: > 0 } ? _sources.File(id)?.Url ?? _sources.Image(id)?.Url : null;
         }
 
-        private void Concepts(DisplayNode node, JsonElement value, Dictionary<string, object> attributes, string shownAs)
+        private void Concepts(DisplayNode node, JsonElement value, Dictionary<string, object> attributes, string shownAs, PropertyKind kind)
         {
-            var items = Values.Items(value).Select(v => _sources.Concept(Values.Id(v))).OfType<RenderConcept>().ToList();
+            var items = Values.Items(value).Select(v => _sources.Named(kind, Values.Id(v))).OfType<RenderConcept>().ToList();
             if (items.Count == 0) return;
             attributes[$"data-df-{shownAs}"] = "";
             b.OpenElement(_seq++, "ul");

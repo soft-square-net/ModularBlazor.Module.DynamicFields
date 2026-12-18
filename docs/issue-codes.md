@@ -91,6 +91,8 @@ with `DF_UPDATE_DOCS=1` to rewrite it):
 | `lookup-not-under-root` | {label}: '{text}' is not under the field's starting item. | «{label}»: «{text}» ليس تحت عنصر البداية في الحقل. |
 | `lookup-not-under-parent` | {label}: '{text}' is not under the item above it. | «{label}»: «{text}» ليس تحت العنصر الذي فوقه. |
 | `lookup-not-leaf` | {label}: choose a more specific item than '{text}'. | «{label}»: اختر عنصراً أدق من «{text}». |
+| `terms-unavailable` | {label}: the terms could not be checked. {reason} | «{label}»: تعذّر التحقق من المصطلحات. {reason} |
+| `term-not-in-vocabulary` | {label}: '{term}' is not a term of the vocabulary '{vocabulary}'. | «{label}»: «{term}» ليس من مصطلحات المخطط «{vocabulary}». |
 | `users-unavailable` | {label}: the people could not be checked. {reason} | «{label}»: تعذّر التحقق من الأشخاص. {reason} |
 | `user-not-member` | {label}: '{user}' is not a member of this tenant. | «{label}»: «{user}» ليس عضواً في هذا المستأجر. |
 | `reference-unavailable` | {label}: the posts could not be checked. {reason} | «{label}»: تعذّر التحقق من المنشورات. {reason} |

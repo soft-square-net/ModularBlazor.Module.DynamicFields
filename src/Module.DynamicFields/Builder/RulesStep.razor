@@ -118,7 +118,7 @@ else
           </div>
           @if (rules.Visible.On)
           {
-            <ConditionEditor Condition="rules.Visible" Others="others" Id="@($"{id}-visible")" Changed="() => { }" />
+            <ConditionEditor Condition="rules.Visible" Others="others" VocabularyOf="VocabularyOf" Id="@($"{id}-visible")" Changed="() => { }" />
             <p class="mud-input-helper-text">@L["While it is hidden, it isn't asked for, checked or published."]</p>
           }
         </fieldset>
@@ -133,7 +133,7 @@ else
             </div>
             @if (rules.Enabled.On)
             {
-              <ConditionEditor Condition="rules.Enabled" Others="others" Id="@($"{id}-enabled")" Changed="() => { }" />
+              <ConditionEditor Condition="rules.Enabled" Others="others" VocabularyOf="VocabularyOf" Id="@($"{id}-enabled")" Changed="() => { }" />
               <p class="mud-input-helper-text">@L["Otherwise authors see it locked, and it isn't required or checked."]</p>
             }
           </fieldset>
@@ -147,7 +147,7 @@ else
             </div>
             @if (!r.Required && rules.Required.On)
             {
-              <ConditionEditor Condition="rules.Required" Others="others" Id="@($"{id}-required")" Changed="() => { }" />
+              <ConditionEditor Condition="rules.Required" Others="others" VocabularyOf="VocabularyOf" Id="@($"{id}-required")" Changed="() => { }" />
             }
           </fieldset>
 
@@ -383,6 +383,9 @@ else
     if (key == Own) return;
     rules.Pattern = Formats.FirstOrDefault(f => f.Key == key).Pattern ?? "";
   }
+
+  /// <summary>A Term value's vocabulary, for the term a condition compares it with.</summary>
+  private string? VocabularyOf(string key) => State.Properties.FirstOrDefault(p => p.Key.Trim() == key && p.Kind == PropertyKind.Term)?.TermScheme;
 
   private static void SetCalculated(FieldBuilderState.PropertyRow row, bool on)
   {

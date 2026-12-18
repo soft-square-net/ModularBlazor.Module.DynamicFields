@@ -77,6 +77,8 @@
   "{label}: the key is text of 1 to {max} characters.": "«{label}»: المفتاح نص من 1 إلى {max} حرفاً.",
   "{label}: the text is at most {max} characters.": "«{label}»: النص من {max} حرفاً على الأكثر.",
   "{label}: the list could not be checked. {reason}": "«{label}»: تعذّر التحقق من القائمة. {reason}",
+  "{label}: the terms could not be checked. {reason}": "«{label}»: تعذّر التحقق من المصطلحات. {reason}",
+  "{label}: '{term}' is not a term of the vocabulary '{vocabulary}'.": "«{label}»: «{term}» ليس من مصطلحات المخطط «{vocabulary}».",
   "{label}: '{key}' is not in the list.": "«{label}»: «{key}» ليس في القائمة.",
   "{label}: '{key}' is not in the list for this field.": "«{label}»: «{key}» ليس في قائمة هذا الحقل.",
   "{label}: choose the value of '{parent}' first.": "«{label}»: اختر قيمة «{parent}» أولاً.",

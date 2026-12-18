@@ -29,6 +29,9 @@ public static partial class FieldRules
     public const int UrlPrefixMaxLength = 200;
     public const int UnitIdMaxLength = 128;
 
+    /// <summary>A Taxonomies scheme key: the longest one that module takes.</summary>
+    public const int TermSchemeMaxLength = 64;
+
     /// <summary>The most post kinds a Reference value may be limited to.</summary>
     public const int MaxReferenceKinds = 20;
 
@@ -54,6 +57,10 @@ public static partial class FieldRules
     /// <summary>A style token: <c>wide</c>, <c>md</c>, <c>50%</c>, <c>accent-2</c>.</summary>
     [GeneratedRegex("^[A-Za-z0-9%][A-Za-z0-9%._-]*$")]
     private static partial Regex Token();
+
+    /// <summary>A Taxonomies scheme key: lowercase letters and digits, parts joined by dots or hyphens.</summary>
+    [GeneratedRegex("^[a-z0-9]+(?:[.-][a-z0-9]+)*$")]
+    private static partial Regex SchemeKey();
 
     /// <summary>A client module dialog id, <c>"{module id}/{name}"</c>.</summary>
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$")]
@@ -365,6 +372,12 @@ public static partial class FieldRules
         if (unitId is { Length: > UnitIdMaxLength })
             throw new DomainException($"User '{key}': an organization unit id is at most {UnitIdMaxLength} characters.");
 
+        var termScheme = string.IsNullOrWhiteSpace(p.TermScheme) ? null : p.TermScheme.Trim();
+        if (termScheme is not null && p.Kind != PropertyKind.Term)
+            throw new DomainException($"Property '{key}': only a Term property has a vocabulary.");
+        if (termScheme is not null && (termScheme.Length > TermSchemeMaxLength || !SchemeKey().IsMatch(termScheme)))
+            throw new DomainException($"Term '{key}': a vocabulary is a taxonomy scheme's key (lowercase letters, digits, dots and hyphens, at most {TermSchemeMaxLength} characters): '{termScheme}'.");
+
         ReferenceTarget? reference = null;
         if (p.Kind == PropertyKind.Reference)
         {
@@ -397,7 +410,7 @@ public static partial class FieldRules
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
-            UnitId = unitId, Widget = widget, Picker = picker, Reference = reference, Embed = embed };
+            UnitId = unitId, Widget = widget, Picker = picker, Reference = reference, Embed = embed, TermScheme = termScheme };
     }
 
     /// <summary>

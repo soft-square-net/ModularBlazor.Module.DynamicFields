@@ -21,6 +21,12 @@
         "embed"
       ]
     },
+    "termScheme": {
+      "description": "The Taxonomies scheme (vocabulary) a term value's terms come from; its owner module checks that they are in it. Absent: a term of any scheme.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$",
+      "maxLength": 64
+    },
     "providers": {
       "description": "The providers an embed may come from (x, youtube, instagram, facebook, iframe); absent: any the tenant allows.",
       "type": "array",

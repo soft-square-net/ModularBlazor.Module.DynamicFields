@@ -335,6 +335,9 @@ Wikipedia). JSON-LD uses them:
 - A taxonomy term used as the section: `articleSection` (its name), with the term's page as `url` where the type has one.
 - The caller's `names` becomes `concepts`: by id, `{ name, type?, description?, sameAs?, url? }`. Content fills it from
   Keywords and Taxonomies. An id given only a name still works as today.
+- Concepts and terms are both numbered from 1. A host that renders gives terms in `RenderSources.Terms`, apart from
+  `Concepts`, so that a term is never shown under the name of the concept with its id. Terms left among the concepts
+  are still named from there.
 
 ## SEO
 

@@ -3370,6 +3370,12 @@
                 "$ref": "#/components/schemas/ValueRules"
               }
             ]
+          },
+          "termScheme": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -94,8 +94,14 @@ public sealed record RenderSources
     public IReadOnlyDictionary<string, RenderImage>? Images { get; init; }
     public IReadOnlyDictionary<string, RenderFile>? Files { get; init; }
 
-    /// <summary>Keywords concepts and taxonomy terms, by id.</summary>
+    /// <summary>Keywords concepts, by id (and taxonomy terms, from a host that gives no <see cref="Terms"/>).</summary>
     public IReadOnlyDictionary<string, RenderConcept>? Concepts { get; init; }
+
+    /// <summary>
+    /// Taxonomy terms, by id, apart from concepts: both are numbered from 1, so one id can name one of each, and in one
+    /// map a term would be shown under the concept's name.
+    /// </summary>
+    public IReadOnlyDictionary<string, RenderConcept>? Terms { get; init; }
 
     /// <summary>Members named by User values, by user id.</summary>
     public IReadOnlyDictionary<string, RenderPerson>? Users { get; init; }
@@ -134,6 +140,10 @@ public sealed record RenderSources
         url is { Length: > 1 } && url[0] == '/' && url[1] != '/' && AssetOrigin is { Length: > 0 } origin ? origin.TrimEnd('/') + url : url;
     public RenderEmbed? Embed(string? url) => url is null ? null : Embeds?.GetValueOrDefault(url);
     public RenderConcept? Concept(string? id) => id is null ? null : Concepts?.GetValueOrDefault(id);
+    /// <summary>What a Term value's id names: from <see cref="Terms"/>, else from <see cref="Concepts"/>.</summary>
+    public RenderConcept? Term(string? id) => id is null ? null : Terms?.GetValueOrDefault(id) ?? Concept(id);
+    /// <summary>What an id of a Keyword or Term value names.</summary>
+    internal RenderConcept? Named(Model.PropertyKind kind, string? id) => kind == Model.PropertyKind.Term ? Term(id) : Concept(id);
     public RenderPerson? User(string? id) => id is null ? null : Users?.GetValueOrDefault(id);
 
     /// <summary>A referenced post, its image's addresses made absolute (its own address is the site's, as given); null when the host gave nothing.</summary>

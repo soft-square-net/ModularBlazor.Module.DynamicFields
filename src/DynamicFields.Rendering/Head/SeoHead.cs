@@ -38,7 +38,7 @@ public static class SeoHead
         var tokens = SeoTokenReader.Read(
             [.. field.Properties.Select(p => new SeoTokenProperty(p.Key, p.SchemaProperty, p.Kind.ToString()))],
             root.Content,
-            id => sources.Concept(id)?.Name ?? sources.User(id)?.Name,
+            (p, id) => p.Kind == nameof(PropertyKind.Term) ? sources.Term(id)?.Name : sources.Concept(id)?.Name ?? sources.User(id)?.Name,
             BodyTexts(root, catalog),
             siteName, culture);
         return SeoDefaultsResolver.Resolve(field.SeoDefaults, post, tokens);
