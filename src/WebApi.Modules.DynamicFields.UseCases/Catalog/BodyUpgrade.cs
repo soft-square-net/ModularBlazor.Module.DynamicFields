@@ -80,7 +80,7 @@ public sealed class UpgradeStarterPostsToBodyHandler(IRepository<FieldDefinition
         List<BodyUpgradedKind> upgraded = [];
         List<string> already = [];
         List<BodyUpgradeSkip> skipped = [];
-        foreach (var key in StarterFields.PostKinds)
+        foreach (var key in StarterFields.PostKinds.Where(k => k != StarterFields.Recipe))
         {
             if (!existing.TryGetValue(key, out var kind))
             {

@@ -9,13 +9,13 @@ public sealed record StarterField(string Key, FieldDraft Draft);
 /// The starter library: ready-made blocks (heading, text, paragraph, quote, image, video, audio, gallery, embed, factbox,
 /// correction), the two
 /// containers of a post's body (<c>block.section</c> and <c>block.body</c>, which hold blocks and sections) and posts
-/// (article, news, review, blog post, video, reportage, photo story, other) built on the schema.org catalog, with the
+/// (article, news, review, blog post, video, reportage, photo story, recipe, other) built on the schema.org catalog, with the
 /// values search engines ask for marked required. A post holds exactly one <c>block.body</c> (<see cref="BodyRule"/>:
 /// <c>articleBody</c> in an Article, <c>text</c> in a Review or a VideoObject); its lead (the main image) and related
 /// posts are its own values. Every post also has <c>staffAuthors</c>, the members who wrote it (a
 /// User value, optional, beside the <c>author</c> byline). Each post has its static URL (<see cref="FieldDraft.UrlPrefix"/>):
 /// <c>articles</c>, <c>news</c>, <c>reviews</c>, <c>blog</c>, <c>videos</c>, <c>reportage</c>, <c>photo-stories</c>,
-/// <c>posts</c>. Every post has the SEO values Module.Seo reads (<c>seoTitle</c>, the Open Graph and X sets, <c>noindex</c>,
+/// <c>recipes</c>, <c>posts</c>. Every post has the SEO values Module.Seo reads (<c>seoTitle</c>, the Open Graph and X sets, <c>noindex</c>,
 /// <c>canonical</c>, ...) in its <c>seo</c> group, and <c>imageAlt</c>, the main image's alternative text. A tenant installs them on demand; they then are ordinary fields it can change and publish
 /// again. Listed children first, so installing in this order can publish each field right away.
 /// </summary>
@@ -41,7 +41,7 @@ public static class StarterFields
 
     /// <summary>The post kinds of the starter library (those that can be a post's root).</summary>
     public static IReadOnlyList<string> PostKinds { get; } =
-        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.other"];
+        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", Recipe, "post.other"];
 
     /// <summary>
     /// The block that shows other posts through their list displays (<c>card</c>, <c>teaser</c>, <c>list-item</c>) on a
@@ -76,6 +76,12 @@ public static class StarterFields
 
     /// <summary>What a correction note is, in the order the picker offers them.</summary>
     public static IReadOnlyList<string> CorrectionKinds { get; } = ["correction", "update", "clarification"];
+
+    /// <summary>
+    /// The recipe post kind (schema.org <c>Recipe</c>). It is newer than the one body, so <c>BodyUpgrade</c> leaves a
+    /// field of this key alone: one that holds blocks at its root is the tenant's own.
+    /// </summary>
+    public const string Recipe = "post.recipe";
 
     /// <summary>The body's key.</summary>
     public const string Body = "block.body";
@@ -203,6 +209,29 @@ public static class StarterFields
         P("duration"),
         AdPlan(),
         P("transcript")
+    ];
+
+    /// <summary>
+    /// A recipe's values: every post's, published as what a Recipe calls them (the headline is its name, the section its
+    /// genre), then the times, the servings, the ingredients and the steps. Name and image are what Google requires; the
+    /// ingredients and the steps are required too, as there is no recipe without them.
+    /// </summary>
+    private static IReadOnlyList<FieldProperty> RecipeValues() =>
+    [
+        .. PostValues().Select(p => p.Key switch
+        {
+            "headline" => p with { SchemaProperty = "name" },
+            "section" => p with { SchemaProperty = "genre" },
+            _ => p
+        }),
+        P("prepTime"),
+        P("cookTime"),
+        P("totalTime"),
+        P("recipeYield"),
+        P("recipeCategory"),
+        P("recipeCuisine"),
+        P("recipeIngredient", required: true),
+        P("recipeInstructions", required: true)
     ];
 
     public static IReadOnlyList<StarterField> All { get; } =
@@ -351,6 +380,11 @@ public static class StarterFields
             PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Article"),
             "A story told mainly in pictures, with image galleries in its body.", Groups: PostGroups,
             UrlPrefix: "photo-stories")),
+
+        new(Recipe, new FieldDraft("Recipe", "Recipe", true,
+            RecipeValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Recipe"),
+            "A recipe with its ingredients, steps and times, and a body for the story around it.", Groups: PostGroups,
+            UrlPrefix: "recipes")),
 
         new("post.other", new FieldDraft("Other", "Article", true,
             PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Article"),

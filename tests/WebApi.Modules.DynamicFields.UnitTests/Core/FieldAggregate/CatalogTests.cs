@@ -129,6 +129,20 @@ public class StarterFieldsTests
     }
 
     [Fact]
+    public void TheRecipeStarterIsASchemaOrgRecipe()
+    {
+        var recipe = StarterFields.Find(StarterFields.Recipe)!.Draft;
+
+        recipe.SchemaType.ShouldBe("Recipe");
+        recipe.CanBeRoot.ShouldBeTrue();
+        recipe.UrlPrefix.ShouldBe("recipes");
+        FieldRules.SuggestUrlPrefix(StarterFields.Recipe).ShouldBe("recipes");
+        recipe.Properties.Where(p => p.Required).Select(p => p.SchemaProperty)
+            .ShouldBe(["name", "description", "image", "author", "datePublished", "recipeIngredient", "recipeInstructions"]);
+        recipe.Children.ShouldBe([new ChildRule(StarterFields.Body, 1, 1, "text")]);
+    }
+
+    [Fact]
     public void TheSeoPolicyOwnsTheNewsImageAndHeadlineLimits()
     {
         var news = StarterFields.Find("post.news")!.Draft.Properties;

@@ -127,9 +127,11 @@ required alternative text), `block.video`, `block.audio`, `block.gallery` (of im
 [docs/post-list-block.md](docs/post-list-block.md)), and the posts `post.article`
 (URL prefix `articles`), `post.news` (`news`), `post.review` (`reviews`, a schema.org Review with what it reviews and its
 rating), `post.blog` (`blog`), `post.video` (`videos`), `post.reportage` (`reportage`, a schema.org ReportageNewsArticle
-with a dateline), `post.photo-story` (`photo-stories`, an Article whose pictures are in its gallery and image blocks) and
-`post.other` (`posts`, an Article). Each post holds exactly one `block.body` (min 1, max 1), published as `articleBody`
-in an Article (Article, NewsArticle, BlogPosting, ReportageNewsArticle) and as `text` in a Review or a VideoObject; the
+with a dateline), `post.photo-story` (`photo-stories`, an Article whose pictures are in its gallery and image blocks),
+`post.recipe` (`recipes`, a schema.org Recipe: the headline published as `name`, the section as `genre`, with the times,
+servings, category, cuisine, and the required ingredients and instructions; its `full` displays show all but the times,
+which are ISO 8601 durations for search engines) and `post.other` (`posts`, an Article). Each post holds exactly one `block.body` (min 1, max 1), published as `articleBody`
+in an Article (Article, NewsArticle, BlogPosting, ReportageNewsArticle) and as `text` in a Review, a VideoObject or a Recipe; the
 body holds the blocks and `block.section`s (sections may hold sections). Its lead (the main image) and related posts
 are the post's own values. Every post also has `staffAuthors` ("Staff authors"):
 the members who wrote it, a User value (multiple, optional) beside the `author` byline, which stays text as published.
@@ -163,7 +165,7 @@ from before prefixes) keeps the published prefix. The migration `AddUrlPrefix` g
 its key suggests (`FieldRules.SuggestUrlPrefix`: `post.article` → `articles`, `post.news` → `news`, `post.review` →
 `reviews`, `post.blog` → `blog`, any other key without `post.` and with `.` as `-`), with `-{id}` added where two fields of
 a tenant would share one. The suggestion has since learned `post.video` → `videos`, `post.photo-story` → `photo-stories`
-and `post.other` → `posts` (`post.reportage` → `reportage` follows the general rule); the migration did not use these.
+`post.recipe` → `recipes` and `post.other` → `posts` (`post.reportage` → `reportage` follows the general rule); the migration did not use these.
 
 A posts module resolves a post's kind (the root field key) to its URL with `GET /catalog/root-post-fields`: one entry per
 published root field, with the newest version's title, description and schema type. `GET /fields` also returns

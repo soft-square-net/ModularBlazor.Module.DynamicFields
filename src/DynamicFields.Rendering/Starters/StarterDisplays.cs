@@ -17,7 +17,7 @@ public sealed record StarterDisplay(string Field, string Key, IReadOnlyDictionar
 public static class StarterDisplays
 {
     public static readonly string[] Posts =
-        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.other"];
+        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.recipe", "post.other"];
 
     public static IReadOnlyList<StarterDisplay> All { get; } = Build();
 
@@ -134,6 +134,7 @@ public static class StarterDisplays
             main.Add(V("player", "embedUrl", "embed", ifHas: "embedUrl"));
         }
         else main.Add(V("lead", "image", "image", new { aspect = "16:9" }, new { width = "wide" }));
+        if (post == "post.recipe") main.AddRange(RecipeNodes());
         main.Add(Children("body", @default: "default"));
         if (video) main.Add(V("transcript", "transcript", "rich", ifHas: "transcript"));
         main.Add(V("keywords", "keywords", "tags", ifHas: "keywords"));
@@ -144,6 +145,22 @@ public static class StarterDisplays
         foreach (var format in FormatDisplays(post, head, main)) yield return format;
 
         foreach (var list in ListDisplays(section)) yield return new(post, list.Key, StarterListDisplays.Find(list.Key)!.Title, new DisplayTrees(list.Tree));
+    }
+
+    /// <summary>
+    /// A recipe's own values on its page: the servings and cuisine, the ingredients and the steps. The times are stored
+    /// as ISO 8601 durations, which mean nothing to a reader, so they go to search engines only.
+    /// </summary>
+    private static IEnumerable<DisplayNode> RecipeNodes()
+    {
+        yield return L(Rendering.NodeKinds.Row, "servings", new { spacing = "sm", size = "sm", tone = "muted" },
+            Words("servings-label", "Servings:", "الحصص:"),
+            V("yield", "recipeYield", "text")) with { If = new DisplayCondition { HasValue = "recipeYield" } };
+        yield return V("cuisine", "recipeCuisine", "badge", ifHas: "recipeCuisine");
+        yield return Words("ingredients-label", "Ingredients", "المكوّنات", tokens: new { weight = "bold" });
+        yield return V("ingredients", "recipeIngredient", "list");
+        yield return Words("instructions-label", "Instructions", "طريقة التحضير", tokens: new { weight = "bold" });
+        yield return V("instructions", "recipeInstructions", "rich");
     }
 
     /// <summary>
