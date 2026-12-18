@@ -27,7 +27,7 @@ public static class DisplayNodeKinds
         [PropertyKind.Date] = ["date"],
         [PropertyKind.DateTime] = ["date"],
         [PropertyKind.Boolean] = ["badge"],
-        [PropertyKind.Asset] = ["image", "video", "audio", "download"],
+        [PropertyKind.Asset] = ["image", "video", "audio", "download", "video-player"],
         [PropertyKind.Keyword] = ["tags", "chips"],
         [PropertyKind.Term] = ["tags", "chips"],
         [PropertyKind.Url] = ["link", "embed"],

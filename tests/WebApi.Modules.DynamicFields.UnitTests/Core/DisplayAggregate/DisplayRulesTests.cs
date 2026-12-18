@@ -47,7 +47,7 @@ public class DisplayRulesTests
             """));
 
         Errors(check).ShouldContain("/trees/default/children/0/property: 'photographer' is not a value of field 'block.image'");
-        Errors(check).ShouldContain("/trees/default/children/1/as: 'asset' is Asset: show it as image, video, audio, download; not 'heading'");
+        Errors(check).ShouldContain("/trees/default/children/1/as: 'asset' is Asset: show it as image, video, audio, download, video-player; not 'heading'");
         Errors(check).ShouldContain("/trees/default/children/2/as");
     }
 

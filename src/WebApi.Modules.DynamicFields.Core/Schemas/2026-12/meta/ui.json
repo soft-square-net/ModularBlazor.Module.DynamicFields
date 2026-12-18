@@ -55,7 +55,7 @@
       "type": "string"
     },
     "widget": {
-      "description": "The control a value is edited with in the whole form: input, textarea, slider, checkbox, switch, radios, select, buttons, checkboxes, picker or id (which ones depend on the kind).",
+      "description": "The control a value is edited with in the whole form: input, textarea, slider, checkbox, switch, radios, select, buttons, checkboxes, picker, id or player (which ones depend on the kind).",
       "type": "string",
       "minLength": 1
     },

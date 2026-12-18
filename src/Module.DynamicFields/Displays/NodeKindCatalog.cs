@@ -76,7 +76,7 @@ public static class NodeKindCatalog
         "grid" => ["columns", "spacing"],
         "media" => ["spacing", "align"],
         "value" when shownAs == "heading" => ["size", "level", "align", "tone", "foreground"],
-        "value" when shownAs is "image" or "video" => ["aspect", "width"],
+        "value" when shownAs is "image" or "video" or "video-player" => ["aspect", "width"],
         "value" or "text" => ["size", "tone", "align", "foreground"],
         _ => ["spacing", "tone"]
     };

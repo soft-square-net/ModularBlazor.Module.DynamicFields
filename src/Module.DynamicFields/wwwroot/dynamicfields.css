@@ -568,3 +568,6 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-save-draft-preview { block-size: 160px; }
 .df-display-library { margin-block-start: 8px; }
 .df-display-library > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.df-video { display: grid; gap: .25rem; max-inline-size: 40rem; }
+.df-video-plain { inline-size: 100%; }

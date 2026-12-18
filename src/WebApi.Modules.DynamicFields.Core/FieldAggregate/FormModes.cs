@@ -53,6 +53,9 @@ public static class FormModes
     public const string Picker = "picker";
     public const string Id = "id";
 
+    /// <summary>A single video file in MudTail's player, with its ad breaks; the default for a value that takes videos only.</summary>
+    public const string Player = "player";
+
     /// <summary>The widgets of a kind, the default first; empty when the kind has one fixed control.</summary>
     public static IReadOnlyList<string> WidgetsFor(PropertyKind kind, bool multiple) => kind switch
     {
@@ -60,7 +63,8 @@ public static class FormModes
         PropertyKind.Integer or PropertyKind.Decimal => multiple ? [] : [Input, Slider],
         PropertyKind.Boolean => multiple ? [] : [Checkbox, Switch, Radios],
         PropertyKind.Choice => multiple ? [Checkboxes, Buttons] : [Select, Radios, Buttons],
-        PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term => [Picker, Id],
+        PropertyKind.Asset => multiple ? [Picker, Id] : [Picker, Id, Player],
+        PropertyKind.Keyword or PropertyKind.Term => [Picker, Id],
         _ => []
     };
 
@@ -70,8 +74,13 @@ public static class FormModes
         var widgets = WidgetsFor(property.Kind, property.Multiple);
         if (modeWidget is not null && widgets.Contains(modeWidget)) return modeWidget;
         if (property.Widget is not null && widgets.Contains(property.Widget)) return property.Widget;
+        if (widgets.Contains(Player) && TakesVideosOnly(property.Accept)) return Player;
         return widgets.Count > 0 ? widgets[0] : null;
     }
+
+    private static bool TakesVideosOnly(IReadOnlyList<string>? accept) =>
+        accept is { Count: > 0 } && accept.All(a => a.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
+            || a.Trim().ToLowerInvariant() is ".mp4" or ".webm" or ".ogv" or ".m3u8" or ".mpd" or ".mov");
 
     /// <summary>
     /// The mode an editor opens with: the one asked for (the user's own choice) when the field still has it, else the

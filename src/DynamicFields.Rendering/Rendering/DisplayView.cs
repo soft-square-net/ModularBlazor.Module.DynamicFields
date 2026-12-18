@@ -397,6 +397,12 @@ public sealed class DisplayView : ComponentBase
                         if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, shownAs, gone, attributes);
                         else Media(node, shownAs, item, attributes);
                     break;
+                case "video-player":
+                    foreach (var item in Values.Items(value))
+                        if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, "video", gone, attributes);
+                        else if (_amp) Media(node, "video", item, attributes);
+                        else Player(node, scope, item, attributes);
+                    break;
                 case "download":
                     foreach (var item in Values.Items(value))
                         if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, shownAs, gone, attributes);
@@ -674,6 +680,47 @@ public sealed class DisplayView : ComponentBase
             }
             Common(node, NodeKinds.Value, media);
             b.CloseElement();
+        }
+
+        /// <summary>
+        /// A video in MudTail's player: <c>data-mud="video"</c> around a plain video, which stays where the host adds no
+        /// player script (and without JavaScript). The title and poster are the content's <c>name</c>/<c>headline</c>
+        /// and <c>thumbnailUrl</c> values; its <c>adPlan</c> value (the ad breaks the video editor saved) goes with it.
+        /// </summary>
+        private void Player(DisplayNode node, Scope scope, JsonElement item, Dictionary<string, object> attributes)
+        {
+            if (_sources.File(Values.Id(item)) is not { } file) return;
+            var wrapper = new Dictionary<string, object>(attributes) { ["data-mud"] = "video", ["data-src"] = file.Url };
+            if (PlayerTitle(scope) is { } videoTitle) wrapper["data-title"] = videoTitle;
+            if (PlayerPoster(scope) is { } poster) wrapper["data-poster"] = poster;
+
+            b.OpenElement(_seq++, "div");
+            Common(node, NodeKinds.Value, wrapper);
+            b.OpenElement(_seq++, "video");
+            b.AddAttribute(_seq++, "src", file.Url);
+            b.AddAttribute(_seq++, "controls", "");
+            b.AddAttribute(_seq++, "preload", "metadata");
+            b.AddAttribute(_seq++, "width", (file.Width ?? 640).ToString(CultureInfo.InvariantCulture));
+            b.AddAttribute(_seq++, "height", (file.Height ?? 360).ToString(CultureInfo.InvariantCulture));
+            b.AddAttribute(_seq++, "data-mud-fallback", "");
+            b.CloseElement();
+            if (VideoAdPlan.Read(Values.Get(scope.Content.Content, VideoAdPlan.Key)) is { } options)
+                b.AddMarkupContent(_seq++, $"<script type=\"application/json\">{options}</script>");
+            b.CloseElement();
+        }
+
+        private static string? PlayerTitle(Scope scope)
+        {
+            var p = scope.Field.Properties.FirstOrDefault(p => p.SchemaProperty is "name" or "headline");
+            return p is not null && Values.Text(Values.Get(scope.Content.Content, p.Key), p.Kind) is { Length: > 0 } text ? text : null;
+        }
+
+        private string? PlayerPoster(Scope scope)
+        {
+            var p = scope.Field.Properties.FirstOrDefault(p => p.SchemaProperty == "thumbnailUrl" && p.Kind == PropertyKind.Asset);
+            if (p is null) return null;
+            var id = Values.Id(Values.Items(Values.Get(scope.Content.Content, p.Key)).FirstOrDefault());
+            return id is { Length: > 0 } ? _sources.File(id)?.Url ?? _sources.Image(id)?.Url : null;
         }
 
         private void Concepts(DisplayNode node, JsonElement value, Dictionary<string, object> attributes, string shownAs)

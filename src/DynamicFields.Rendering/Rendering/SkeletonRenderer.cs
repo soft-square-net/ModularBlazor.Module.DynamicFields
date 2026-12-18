@@ -217,8 +217,8 @@ public static class SkeletonRenderer
                 case "list":
                     Lines("list", 3, node, parent, width: "45%");
                     break;
-                case "image" or "video" or "embed":
-                    Box(shownAs, Ratio(node), node, parent);
+                case "image" or "video" or "video-player" or "embed":
+                    Box(shownAs == "video-player" ? "video" : shownAs, Ratio(node), node, parent);
                     break;
                 case "card":
                     html.Append("<div");

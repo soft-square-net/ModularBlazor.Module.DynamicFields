@@ -44,7 +44,7 @@ Open a value in the Values step to go through its parts (tabs, arrow keys):
 | Integer, Decimal (one value) | `input`, `slider` (needs a minimum and a maximum) |
 | Boolean (one value) | `checkbox`, `switch`, `radios` (Yes / No) |
 | Choice | `select`, `radios`, `buttons`; a list: `checkboxes`, `buttons` |
-| Asset, Keyword, Term | `picker` (Choose… beside the id), `id` (typed only) |
+| Asset, Keyword, Term | `picker` (Choose… beside the id), `id` (typed only); one asset also `player` (the video player, the default when it accepts videos only) |
 | Others (rich text, dates, web address, lookup, person; lists of text or numbers) | one fixed control |
 
 A value's `widget` and `picker` are stored on the value (`FieldProperty.Widget`, `FieldProperty.Picker`) and compiled
