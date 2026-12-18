@@ -59,6 +59,8 @@
   "Content types, families or extensions, separated by commas: image/*, video/mp4, .pdf. Empty: any file.": "أنواع محتوى أو عائلات أو امتدادات، مفصولة بفواصل: image/* وvideo/mp4 و.pdf. فارغ: أي ملف.",
   "Images": "صور",
   "Video": "فيديو",
+  "Recipe": "وصفة",
+  "A recipe with its ingredients, steps and times, and a body for the story around it.": "وصفة طعام بمكوّناتها وخطواتها وأوقاتها، ومتن للحكاية حولها.",
   "Audio": "صوت",
   "Video player": "مشغّل الفيديو",
   "Documents": "مستندات",
