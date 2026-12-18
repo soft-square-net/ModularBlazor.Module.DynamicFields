@@ -681,7 +681,11 @@
   private IEnumerable<(PropertyGroup? Group, IReadOnlyList<(ContentEditorState.ValueState Value, string? Widget)> Values)> Sections =>
     Layout.Sections.Select(section => (section.Group, (IReadOnlyList<(ContentEditorState.ValueState, string?)>)
       [.. section.Items.Select(i => (State.Values.FirstOrDefault(v => v.Property.Key == i.Property.Key), i.Widget))
-          .Where(x => x.Item1 is not null).Select(x => (x.Item1!, x.Widget))]));
+          .Where(x => x.Item1 is not null && !KeptByPlayer(x.Item1)).Select(x => (x.Item1!, x.Widget))]));
+
+  /// <summary>The ad plan has no box of its own while the form shows the video's player: "Ad breaks…" edits it.</summary>
+  private bool KeptByPlayer(ContentEditorState.ValueState value) =>
+    ReferenceEquals(value, AdPlanValue()) && Layout.Sections.Any(s => s.Items.Any(i => i.Widget == FormModeView.Player));
 
   /// <summary>A choice's button: one value toggles (a list) or is chosen, a second press on it clears it unless required.</summary>
   private static void PressOption(ContentEditorState.ValueState value, string option)
