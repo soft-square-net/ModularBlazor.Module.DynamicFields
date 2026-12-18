@@ -1,0 +1,50 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
+using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.ModularBlazor.Abstractions;
+
+namespace soft.square.net.Module.DynamicFields.Dialogs;
+
+/// <summary>What Storage says of a file an editor shows: its address (an img or video element sends no access token) and name.</summary>
+public static class FileLinks
+{
+    private sealed record Link(string? Url);
+
+    /// <summary>Storage's <c>GET items/{id}</c>: the item with its path and versions.</summary>
+    private sealed record Details(Item? Item);
+
+    private sealed record Item(string? Name, long? Size, string? ContentType);
+
+    /// <summary>Storage's short-lived address of a file the user may read; null without Storage or the right.</summary>
+    public static async Task<string?> PreviewAsync(IServiceProvider services, string fileId)
+    {
+        var (link, root) = await GetAsync<Link>(services, $"api/storage/items/{Uri.EscapeDataString(fileId)}/link?inline=true");
+        if (link?.Url is not { Length: > 0 } url) return null;
+        return root is not null ? new Uri(root, url).ToString() : url;
+    }
+
+    /// <summary>A saved file's name, size and type, to show it by; null without Storage, the right or such a file.</summary>
+    public static async Task<PickedFile?> DescribeAsync(IServiceProvider services, string fileId)
+    {
+        var (details, _) = await GetAsync<Details>(services, $"api/storage/items/{Uri.EscapeDataString(fileId)}");
+        return details?.Item is { Name.Length: > 0 } item ? new PickedFile(fileId, item.Name, item.Size, item.ContentType) : null;
+    }
+
+    private static async Task<(T? Body, Uri? Root)> GetAsync<T>(IServiceProvider services, string path) where T : class
+    {
+        if (services.GetService<IHttpClientFactory>() is not { } factory) return default;
+        try
+        {
+            var http = factory.CreateClient(HttpClientNames.WebApi);
+            using var response = await http.GetAsync(path);
+            if (!response.IsSuccessStatusCode) return default;
+            return (await response.Content.ReadFromJsonAsync<T>(), http.BaseAddress);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException or TaskCanceledException
+                                  or AccessTokenNotAvailableException or InvalidOperationException)
+        {
+            return default;
+        }
+    }
+}

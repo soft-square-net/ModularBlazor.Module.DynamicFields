@@ -214,6 +214,7 @@ public static class PageJsonLd
                 }
                 if (p.Key == lead && LeadImage(value) is { Count: > 0 } crops)
                 {
+                    foreach (var crop in crops.OfType<JsonObject>()) Texts(crop, field, content, p.Key);
                     target[name] = crops.Count == 1 ? crops[0] : new JsonArray([.. crops]);
                     continue;
                 }
@@ -224,9 +225,50 @@ public static class PageJsonLd
                     if (placeholders) Add(target, name, JsonValue.Create($"‹{p.Label}›"));
                     continue;
                 }
+                // An image value's own description and keywords go with its ImageObject.
+                if (p.Kind == PropertyKind.Asset && !p.Multiple && ImageProperties.Contains(name) && items is [JsonObject picture])
+                    Texts(picture, field, content, p.Key);
                 if (target[name] is not null) foreach (var item in items) Add(target, name, item);
                 else target[name] = p.Multiple ? new JsonArray([.. items]) : items[0];
             }
+            // An image content's object is the image itself.
+            if (contentFile && Role(field.SchemaType) == "image"
+                && field.Properties.FirstOrDefault(p => p.Kind == PropertyKind.Asset && p.SchemaProperty == "contentUrl") is { } file)
+                Texts(target, field, content, file.Key);
+        }
+
+        /// <summary>
+        /// The image's description and keywords, from the values beside it (<see cref="ImageTexts"/>): the description,
+        /// else the alternative text (what the picture shows), and the keywords' names. Nothing changes for an image that
+        /// keeps neither of its own.
+        /// </summary>
+        private void Texts(JsonObject image, RenderField field, JsonElement content, string assetKey)
+        {
+            var keys = ImageTexts.Of(field, assetKey);
+            if (!keys.HasOwn) return;
+            string? Plain(string? key)
+            {
+                if (key is null || field.Property(key) is not { } p || Rendering.Values.Get(content, key) is not { ValueKind: JsonValueKind.String } v)
+                    return null;
+                var text = p.Kind == PropertyKind.RichText ? Rich.PlainText(v.GetString()!) : v.GetString()!.Trim();
+                return text is { Length: > 0 } ? text : null;
+            }
+
+            if (keys.Description is not null && (Plain(keys.Description) ?? Plain(keys.Alt)) is { } description)
+                image["description"] = description;
+
+            if (keys.Keywords is not { } held || field.Property(held) is not { } keywords) return;
+            List<string> words = [];
+            foreach (var item in Rendering.Values.Items(Rendering.Values.Get(content, held)))
+            {
+                if (item.ValueKind != JsonValueKind.String || item.GetString()?.Trim() is not { Length: > 0 } word) continue;
+                // Concept ids are numbers, so another value is a word the author typed and is its own name.
+                if (keywords.Kind == PropertyKind.Keyword)
+                    word = sources.Concept(word)?.Name is { Length: > 0 } concept ? concept : long.TryParse(word, out _) ? "" : word;
+                if (word.Length > 0) words.Add(word);
+            }
+            if (words.Count == 0) image.Remove("keywords");
+            else image["keywords"] = keywords.Multiple ? new JsonArray([.. words.Select(w => (JsonNode)w)]) : words[0];
         }
 
         /// <summary>

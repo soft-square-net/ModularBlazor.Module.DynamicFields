@@ -450,6 +450,8 @@ public static partial class FieldRules
                 : $"{where}: a {(p.Multiple ? "list of " : "")}{p.Kind} value is edited with {string.Join(", ", allowed)}, not '{widget}'.");
         if (widget == FormModes.Slider && (p.Minimum is null || p.Maximum is null))
             throw new DomainException($"{where}: a slider needs the value's minimum and maximum.");
+        if (widget == FormModes.Image && p.Accept is { Count: > 0 } accept && !accept.All(a => ImageValues.IsImageType(a ?? "")))
+            throw new DomainException($"{where}: the image widget takes images only (image/*, image/png, .jpg); change the accepted files or the widget.");
         return widget;
     }
 

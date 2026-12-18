@@ -287,10 +287,65 @@ public static partial class JsonLdBuilder
                     if (options.Placeholders) Add(target, name, Placeholder(p));
                     continue;
                 }
+                // An image value's own description and keywords go with its ImageObject. A preview knows no file's
+                // address: there, an image with texts of its own is an ImageObject around the placeholder.
+                if (p.Kind == PropertyKind.Asset && !p.Multiple && ImageProperties.Contains(name))
+                {
+                    if (items is [JsonObject picture]) ImageTexts(picture, field, content, p.Key);
+                    else if (options.Placeholders && items is [JsonValue unresolved])
+                    {
+                        var preview = new JsonObject { ["@type"] = "ImageObject", ["url"] = unresolved.DeepClone() };
+                        ImageTexts(preview, field, content, p.Key);
+                        if (preview.Count > 2) items = [preview];
+                    }
+                }
                 if (target[name] is not null) foreach (var item in items) Add(target, name, item);
                 else target[name] = p.Multiple ? new JsonArray([.. items]) : items[0];
             }
+            // An image content's object is the image itself.
+            if (contentFile && Is(field.SchemaType, "ImageObject")
+                && field.Properties.FirstOrDefault(p => p.Kind == PropertyKind.Asset && p.SchemaProperty == "contentUrl") is { } file)
+                ImageTexts(target, field, content, file.Key);
         }
+
+        /// <summary>
+        /// The image's description and keywords, from the values beside it (<see cref="ImageValues"/>): the description,
+        /// else the alternative text (what the picture shows), and the keywords' names. Nothing changes for an image that
+        /// keeps neither of its own.
+        /// </summary>
+        private void ImageTexts(JsonObject image, FieldSnapshot field, JsonElement content, string assetKey)
+        {
+            var texts = ImageValues.Of(field.SchemaType, field.Properties, assetKey);
+            if (!texts.HasOwn || content.ValueKind != JsonValueKind.Object) return;
+            FieldProperty? Of(string? key) => key is null ? null : field.Properties.FirstOrDefault(p => p.Key == key);
+            string? Plain(FieldProperty? p) =>
+                p is null || !content.TryGetProperty(p.Key, out var v) || v.ValueKind != JsonValueKind.String ? null
+                : (p.Kind == PropertyKind.RichText ? PlainText(v.GetString()!) : v.GetString()!.Trim()) is { Length: > 0 } text ? text : null;
+
+            if (texts.Description is not null && (Plain(Of(texts.Description)) ?? Plain(Of(texts.Alt))) is { } description)
+                image["description"] = description;
+
+            if (Of(texts.Keywords) is not { } keywords) return;
+            List<string> words = [];
+            if (content.TryGetProperty(keywords.Key, out var held))
+                foreach (var item in held.ValueKind == JsonValueKind.Array ? held.EnumerateArray() : Enumerable.Repeat(held, 1))
+                {
+                    if (item.ValueKind != JsonValueKind.String || item.GetString()?.Trim() is not { Length: > 0 } text) continue;
+                    if (keywords.Kind == PropertyKind.Keyword) text = KeywordWord(keywords, text) ?? "";
+                    if (text.Length > 0) words.Add(text);
+                }
+            if (words.Count == 0) image.Remove("keywords");
+            else image["keywords"] = keywords.Multiple ? new JsonArray([.. words.Select(w => (JsonNode)w)]) : words[0];
+        }
+
+        /// <summary>
+        /// A keyword's name. Concept ids are numbers, so a value that is not one is a word the author typed (the image
+        /// dialog takes words where no keyword picker is installed) and is its own name; an unknown concept says nothing
+        /// (in a preview: its placeholder, as a post's own keywords show there).
+        /// </summary>
+        private string? KeywordWord(FieldProperty keywords, string value) =>
+            options.NameOf(value) ?? (!long.TryParse(value, out _) ? value
+                : options.Placeholders ? Placeholder(keywords, value).GetValue<string>() : null);
 
         /// <summary>
         /// A Reference value's posts, each typed as the caller gave it, else as the post kinds it allows (<see

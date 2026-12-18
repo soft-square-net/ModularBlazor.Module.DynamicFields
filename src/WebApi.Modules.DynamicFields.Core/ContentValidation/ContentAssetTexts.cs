@@ -21,24 +21,30 @@ public static class ContentAssetTexts
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Slots(FieldSnapshot field)
     {
         var result = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-        var files = field.Properties.Where(p => p.Kind == PropertyKind.Asset).ToList();
-        foreach (var asset in files.Where(p => !p.Multiple))
+        foreach (var asset in field.Properties.Where(p => p.Kind == PropertyKind.Asset && !p.Multiple))
         {
-            FieldProperty? Text(string key) => field.Properties.FirstOrDefault(p =>
-                p.Key == key && p.Key != asset.Key && !p.Multiple && p.Kind is PropertyKind.Text or PropertyKind.RichText);
-            FieldProperty? Schema(string name) => field.Properties.FirstOrDefault(p =>
-                p.SchemaProperty == name && p.Key != asset.Key && !p.Multiple && p.Kind is PropertyKind.Text or PropertyKind.RichText);
-            var single = files.Count == 1;
-            var alt = Text(asset.Key + "Alt") ?? Text("alt") ?? (field.SchemaType.EndsWith("ImageObject", StringComparison.Ordinal) ? Schema("description") : null);
-            var caption = Text(asset.Key + "Caption") ?? (single ? Text("caption") ?? Schema("caption") : null);
-            var credit = Text(asset.Key + "Credit") ?? (single ? Text("credit") ?? Schema("creditText") : null);
-            var slots = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (alt is not null) slots["alt"] = alt.Key;
-            if (caption is not null && caption.Key != alt?.Key) slots["caption"] = caption.Key;
-            if (credit is not null && credit.Key != alt?.Key && credit.Key != caption?.Key) slots["credit"] = credit.Key;
+            var slots = SlotsOf(field.SchemaType, field.Properties, asset);
             if (slots.Count > 0) result[asset.Key] = slots;
         }
         return result;
+    }
+
+    /// <summary>The slot keys of one single file value: text name (<c>alt</c>, <c>caption</c>, <c>credit</c>) → value key.</summary>
+    public static IReadOnlyDictionary<string, string> SlotsOf(string schemaType, IReadOnlyList<FieldProperty> properties, FieldProperty asset)
+    {
+        FieldProperty? Text(string key) => properties.FirstOrDefault(p =>
+            p.Key == key && p.Key != asset.Key && !p.Multiple && p.Kind is PropertyKind.Text or PropertyKind.RichText);
+        FieldProperty? Schema(string name) => properties.FirstOrDefault(p =>
+            p.SchemaProperty == name && p.Key != asset.Key && !p.Multiple && p.Kind is PropertyKind.Text or PropertyKind.RichText);
+        var single = properties.Count(p => p.Kind == PropertyKind.Asset) == 1;
+        var alt = Text(asset.Key + "Alt") ?? Text("alt") ?? (schemaType.EndsWith("ImageObject", StringComparison.Ordinal) ? Schema("description") : null);
+        var caption = Text(asset.Key + "Caption") ?? (single ? Text("caption") ?? Schema("caption") : null);
+        var credit = Text(asset.Key + "Credit") ?? (single ? Text("credit") ?? Schema("creditText") : null);
+        var slots = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (alt is not null) slots["alt"] = alt.Key;
+        if (caption is not null && caption.Key != alt?.Key) slots["caption"] = caption.Key;
+        if (credit is not null && credit.Key != alt?.Key && credit.Key != caption?.Key) slots["credit"] = credit.Key;
+        return slots;
     }
 
     /// <summary>The slot keys whose file value is set in this content: they inherit Media's text when empty.</summary>

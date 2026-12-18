@@ -11,7 +11,8 @@
 
 @{
   var widgets = FormModeView.WidgetsFor(Row.Kind, Row.Multiple);
-  var usable = widgets.Where(w => FormModeView.Fits(w, Row.Kind, Row.Multiple, Row.Minimum, Row.Maximum)).ToList();
+  var usable = widgets.Where(w => FieldBuilderState.Fits(Row, w)).ToList();
+  var standard = State.DefaultWidget(Row);
 }
 @if (widgets.Count > 1)
 {
@@ -23,14 +24,20 @@
       var fits = usable.Contains(widget);
       var on = Current == widget;
       <label class="mn-check df-widget-choice @(fits ? "" : "df-disabled")">
-        <input type="radio" name="@($"{Id}-widget")" checked="@on" disabled="@(!fits)" @onchange="() => Row.Widget = widget == widgets[0] ? null : widget"
+        <input type="radio" name="@($"{Id}-widget")" checked="@on" disabled="@(!fits)" @onchange="() => Choose(widget)"
                aria-describedby="@(fits ? null : $"{Id}-widget-note")" />
-        @L[FormModeView.WidgetLabel(widget)]@(widget == widgets[0] ? $" ({L["default"]})" : "")
+        @L[FormModeView.WidgetLabel(widget)]@(widget == standard ? $" ({L["default"]})" : "")
       </label>
     }
     @if (usable.Count < widgets.Count)
     {
-      <p id="@($"{Id}-widget-note")" class="mud-input-helper-text">@L["A slider needs a minimum and a maximum (Settings)."]</p>
+      <p id="@($"{Id}-widget-note")" class="mud-input-helper-text">@(widgets.Contains(FormModeView.Image) && !usable.Contains(FormModeView.Image)
+        ? L["The image widget is for images: set the accepted files to images (Settings)."]
+        : L["A slider needs a minimum and a maximum (Settings)."])</p>
+    }
+    @if (Current == FormModeView.Image)
+    {
+      <p class="mud-input-helper-text">@L["Authors edit the picture with its alternative text, description and keywords in one dialog, and choose or upload it there."]</p>
     }
   </fieldset>
 }
@@ -73,8 +80,19 @@ else
   /// <summary>The id prefix of the row's controls.</summary>
   [Parameter, EditorRequired] public string Id { get; set; } = "";
 
-  private string? Current => FormModeView.Fits(Row.Widget, Row.Kind, Row.Multiple, Row.Minimum, Row.Maximum)
-    ? Row.Widget : FormModeView.WidgetsFor(Row.Kind, Row.Multiple).FirstOrDefault();
+  /// <summary>The field being built: the image widget depends on the values beside it, and adds them.</summary>
+  [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  /// <summary>Values were added or changed beyond this row.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private string? Current => State.EffectiveWidget(Row);
+
+  private async Task Choose(string widget)
+  {
+    State.ChooseWidget(Row, widget, new(L["Image"], L["Alternative text"], L["Description"], L["Keywords"]));
+    await Changed.InvokeAsync();
+  }
 
   private string? Capability => Pickers.Capability(Row.Kind);
 

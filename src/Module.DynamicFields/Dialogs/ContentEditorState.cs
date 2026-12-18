@@ -114,6 +114,31 @@ public sealed class ContentEditorState
     /// </summary>
     public Dictionary<string, PickedFile> Files { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The keyword concept names known in this form, by id: from pickers, Media and Keywords' lookup.</summary>
+    public Dictionary<string, string> ConceptNames { get; } = new(StringComparer.Ordinal);
+
+    private readonly HashSet<string> _namesAsked = new(StringComparer.Ordinal);
+
+    /// <summary>Asks once for the names of the concepts among <paramref name="values"/> not known yet; true when one was found.</summary>
+    public async Task<bool> LoadConceptNamesAsync(IConceptNames? source, IEnumerable<string> values, string? language)
+    {
+        var wanted = values.Select(v => v.Trim()).Where(v => int.TryParse(v, out _) && !ConceptNames.ContainsKey(v) && _namesAsked.Add(v)).ToList();
+        if (wanted.Count == 0 || source is null) return false;
+        var found = await source.GetAsync(wanted, language);
+        foreach (var (id, name) in found) ConceptNames[id] = name;
+        return found.Count > 0;
+    }
+
+    /// <summary>A value by its key, or null.</summary>
+    public ValueState? Value(string? key) => key is null ? null : Values.FirstOrDefault(v => v.Property.Key == key);
+
+    /// <summary>Takes some values back from another editor of the same node (the image dialog), as that node's content holds them.</summary>
+    public void Take(JsonElement content, IEnumerable<string> keys)
+    {
+        foreach (var key in keys)
+            if (Value(key) is { } value) value.CopyFrom(new ValueState(value.Property, Read(content, key)));
+    }
+
     /// <summary>
     /// The browser's checks of the values (<see cref="ContentChecks"/>): required, lengths, ranges, formats and accept.
     /// With a group, only that group's values.
@@ -327,6 +352,18 @@ public sealed class ContentEditorState
         public string Text { get; set; } = "";
         public bool Flag { get; set; }
         public List<string> Items { get; } = [];
+
+        /// <summary>Holds what <paramref name="other"/> (the same value, read elsewhere) holds.</summary>
+        public void CopyFrom(ValueState other)
+        {
+            Text = other.Text;
+            Flag = other.Flag;
+            Picked = other.Picked;
+            Picks = other.Picks;
+            Path = other.Path;
+            Items.Clear();
+            Items.AddRange(other.Items);
+        }
 
         public bool HasValue => IsLookup
             ? Multiple ? Picks.Count > 0 : Lookup!.Recursive == true ? Path.Count > 0 : Picked is not null

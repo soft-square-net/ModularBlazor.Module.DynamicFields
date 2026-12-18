@@ -45,7 +45,8 @@ await ModuleDialogs.ShowAsync("Module.DynamicFields/edit-content",
 | `editor:content` | تحرر النافذة عقدة محتوى واحدة وتقبل المعاملات أدناه. لا يعرض المنشئ إلا النوافذ التي تعلنها (`IModuleDialogs.FindProviders`، تُقرأ من الفهرس من غير تحميل أي وحدة). |
 | `editor:read-only` | تحترم النافذة `readOnly`: تعرض القيم، ولا تغيّر شيئًا، ولا زر حفظ فيها. **النافذة التي لا تعلنها يُعطَّل زرها في الاستوديو** حيث لا يجوز تغيير القيم، ويكون السبب وصفًا له. |
 
-نافذة DynamicFields نفسها `Module.DynamicFields/edit-content` تعلن القدرتين.
+نافذة DynamicFields نفسها `Module.DynamicFields/edit-content` تعلن القدرتين، وكذلك `Module.DynamicFields/edit-image`، نافذة
+الصورة ([image-field.ar.md](image-field.ar.md)).
 
 أعلِن `Title` أيضًا: يعرضه منتقي المنشئ وزر «فتح المحرر» في مصمم المحتوى (يُقرأ من `FindProviders("editor:content")`).
 

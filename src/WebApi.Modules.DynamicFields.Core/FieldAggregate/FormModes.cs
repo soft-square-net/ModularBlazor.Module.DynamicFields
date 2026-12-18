@@ -56,6 +56,12 @@ public static class FormModes
     /// <summary>A single video file in MudTail's player, with its ad breaks; the default for a value that takes videos only.</summary>
     public const string Player = "player";
 
+    /// <summary>
+    /// A single image file edited with its texts (alternative text, description, keywords: <see cref="ImageValues"/>) in
+    /// the image dialog; the default for a value that takes images only and has a description or keywords of its own.
+    /// </summary>
+    public const string Image = "image";
+
     /// <summary>The widgets of a kind, the default first; empty when the kind has one fixed control.</summary>
     public static IReadOnlyList<string> WidgetsFor(PropertyKind kind, bool multiple) => kind switch
     {
@@ -63,18 +69,25 @@ public static class FormModes
         PropertyKind.Integer or PropertyKind.Decimal => multiple ? [] : [Input, Slider],
         PropertyKind.Boolean => multiple ? [] : [Checkbox, Switch, Radios],
         PropertyKind.Choice => multiple ? [Checkboxes, Buttons] : [Select, Radios, Buttons],
-        PropertyKind.Asset => multiple ? [Picker, Id] : [Picker, Id, Player],
+        PropertyKind.Asset => multiple ? [Picker, Id] : [Picker, Id, Player, Image],
         PropertyKind.Keyword or PropertyKind.Term => [Picker, Id],
         _ => []
     };
 
-    /// <summary>The widget a value shows with: the mode's, else its own, else its kind's default (null: the fixed control).</summary>
-    public static string? WidgetOf(FieldProperty property, string? modeWidget = null)
+    /// <summary>
+    /// The widget a value shows with: the mode's, else its own, else its kind's default (null: the fixed control). The
+    /// image widget is the default of an images-only value with a description or keywords of its own, which only the
+    /// field's <paramref name="schemaType"/> and <paramref name="values"/> can tell.
+    /// </summary>
+    public static string? WidgetOf(FieldProperty property, string? modeWidget = null, string? schemaType = null,
+        IReadOnlyList<FieldProperty>? values = null)
     {
         var widgets = WidgetsFor(property.Kind, property.Multiple);
         if (modeWidget is not null && widgets.Contains(modeWidget)) return modeWidget;
         if (property.Widget is not null && widgets.Contains(property.Widget)) return property.Widget;
         if (widgets.Contains(Player) && TakesVideosOnly(property.Accept)) return Player;
+        if (widgets.Contains(Image) && values is not null && ImageValues.TakesImagesOnly(property.Accept)
+            && ImageValues.Of(schemaType ?? "", values, property.Key).HasOwn) return Image;
         return widgets.Count > 0 ? widgets[0] : null;
     }
 

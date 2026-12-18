@@ -300,6 +300,7 @@
                     else if (r.SchemaProperty is { Length: > 0 } sp) { <span class="df-schema">schema.org: @sp</span> }
                     else if (r.Kind == PropertyKind.User) { <span class="df-schema">@L["not published (members)"]</span> }
                     else if (r.Kind == PropertyKind.Embed) { <span class="df-schema">@L["not published (another site's)"]</span> }
+                    else if (_s.ImageOf(r) is { } image) { <span class="df-schema">@L["with the image \"{0}\"", image.Label.Trim().Length > 0 ? image.Label : image.Key]</span> }
                     else { <span class="df-schema df-warn-text">@L["no schema.org property"]</span> }
                   </button>
                   <span class="df-row-tools">
@@ -527,7 +528,7 @@
                       <LookupBindingEditor Row="r" Others="_s.Properties" Id="@id" />
                     }                        break;
                       case FieldBuilderState.ValuePart.Widget:
-                        <ValueWidgetPart Row="r" Id="@id" />
+                        <ValueWidgetPart Row="r" Id="@id" State="_s" Changed="() => { }" />
                         break;
                       case FieldBuilderState.ValuePart.Help:
                         <div class="mud-input-control">
@@ -569,6 +570,10 @@
                     @L["Add the suggested ({0})", MissingSuggested.Count]
                   </button>
                 }
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddImageValue">
+                    @(_s.PlainImage is { } plain ? L["Add alt text, description and keywords to \"{0}\"", plain.Label.Trim().Length > 0 ? plain.Label : plain.Key]
+                      : L["Add an image (with alt text, description and keywords)"])
+                </button>
                 <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddCustomProperty">@L["Add a custom value"]</button>
               </div>
               <ul class="df-suggest-list">
@@ -928,8 +933,9 @@
   /// A value an author or a search engine would miss: no label, or no schema.org property. A User value needs none:
   /// JSON-LD never carries members.
   /// </summary>
-  private static bool NeedsAttention(FieldBuilderState.PropertyRow row) =>
-    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind is not (PropertyKind.User or PropertyKind.Reference or PropertyKind.Embed));
+  private bool NeedsAttention(FieldBuilderState.PropertyRow row) =>
+    row.Label.Trim().Length == 0 || (string.IsNullOrWhiteSpace(row.SchemaProperty) && row.Kind is not (PropertyKind.User or PropertyKind.Reference or PropertyKind.Embed)
+      && _s?.ImageOf(row) is null);
 
   private bool BasicsDone => _s is not null && _s.Title.Trim().Length > 0 && (!IsNew || _s.Key.Trim().Length > 0)
     && (!_s.CanBeRoot || (_s.UrlPrefixIsValid && !string.IsNullOrWhiteSpace(_s.UrlPrefix)));
@@ -1197,6 +1203,9 @@
     row.Open = open;
     _s.Properties.Add(row);
   }
+
+  private void AddImageValue() => _s!.AddImage(new(L["Image"], L["Alternative text"], L["Description"], L["Keywords"]),
+    [.. TypeOf(_s.SchemaType)?.Properties ?? []]);
 
   private void AddCustomProperty() => _s!.Properties.Add(new FieldBuilderState.PropertyRow
   {

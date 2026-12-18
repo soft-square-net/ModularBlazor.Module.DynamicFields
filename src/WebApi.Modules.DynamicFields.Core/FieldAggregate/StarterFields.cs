@@ -262,10 +262,14 @@ public static class StarterFields
             [P("image", "contentUrl", "Image", required: true, help: "The image file.") with { Accept = AcceptFor("ImageObject", "contentUrl") },
              P("alt", "description", "Alternative text", required: true,
                help: "What the image shows, for people who cannot see it and for search engines.", maxLength: 250),
+             // The image's own description: not a schema.org value, since JSON-LD takes it in place of the alt text.
+             new FieldProperty("description", "Description", PropertyKind.Text, HelpText: "What the picture is about: who, where and when. Search engines read it.",
+               MaxLength: 1000, Widget: FormModes.Textarea),
              P("caption", "caption", "Caption", maxLength: 300),
-             P("credit", "creditText", "Credit")],
+             P("credit", "creditText", "Credit"),
+             P("keywords") with { HelpText = "Words the image is found by." }],
             [StylePresets.Width, StylePresets.Aspect, StylePresets.Align], [],
-            "An image with its alternative text, caption and credit.")),
+            "An image with its alternative text, description, keywords, caption and credit.")),
 
         new("block.video", new FieldDraft("Video", "VideoObject", false,
             [P("video", "contentUrl", "Video", required: true, help: "The video file.") with { Accept = AcceptFor("VideoObject", "contentUrl") },

@@ -1,0 +1,37 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@*
+  An image file by its id: at its public address when the picker gave one, else at Storage's short-lived link. A
+  placeholder when neither is there (the file is private to others, Storage is not installed, or the id is not a file's).
+*@
+
+@if (_url is { } url)
+{
+  <img class="@Class" src="@url" alt="@Alt" @onerror="() => _url = null" />
+}
+else
+{
+  <span class="df-image-missing @Class" aria-hidden="true">🖼</span>
+}
+
+@code {
+  [Parameter, EditorRequired] public string FileId { get; set; } = "";
+  [Parameter] public string? KnownUrl { get; set; }
+  [Parameter] public string Alt { get; set; } = "";
+  [Parameter] public string Class { get; set; } = "df-image-preview";
+
+  private string? _for;
+  private string? _url;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var of = $"{FileId}|{KnownUrl}";
+    if (of == _for) return;
+    _for = of;
+    _url = KnownUrl is { Length: > 0 } known ? known : null;
+    if (_url is not null || !Guid.TryParse(FileId, out _)) return;
+    var link = await FileLinks.PreviewAsync(Services, FileId);
+    if (_for == of) _url = link;
+  }
+}

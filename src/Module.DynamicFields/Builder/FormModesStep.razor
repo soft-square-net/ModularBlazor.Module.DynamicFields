@@ -70,7 +70,7 @@
             {
               var v = shown;
               var p = State.Properties.First(x => x.Key == v.Key);
-              var widgets = FormModeView.WidgetsFor(p.Kind, p.Multiple).Where(w => FormModeView.Fits(w, p.Kind, p.Multiple, p.Minimum, p.Maximum)).ToList();
+              var widgets = FormModeView.WidgetsFor(p.Kind, p.Multiple).Where(w => FieldBuilderState.Fits(p, w)).ToList();
               <li class="df-mode-item" @key="v">
                 <label class="mn-check"><input type="checkbox" checked @onchange="() => m.Toggle(v.Key, false)" /> @Label(p)</label>
                 @if (p.Required) { <span class="mn-chip df-required">@L["required"]</span> }
@@ -163,8 +163,7 @@
 
   private string GroupLabel(string key) => State.Groups.FirstOrDefault(g => g.Key.Trim() == key) is { Label: { Length: > 0 } label } ? label : key;
 
-  private static string OwnWidget(FieldBuilderState.PropertyRow p) =>
-    FormModeView.Fits(p.Widget, p.Kind, p.Multiple, p.Minimum, p.Maximum) ? p.Widget! : FormModeView.WidgetsFor(p.Kind, p.Multiple)[0];
+  private string OwnWidget(FieldBuilderState.PropertyRow p) => State.EffectiveWidget(p) ?? "";
 
   /// <summary>What the server would refuse about a mode, or null.</summary>
   private string? Problem(FieldBuilderState.FormModeRow m)
