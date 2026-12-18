@@ -198,7 +198,12 @@ public static class SeoTokenReader
     /// <param name="site">The publication's name in the language.</param>
     /// <param name="culture">The language rendered.</param>
     public static SeoTokenValues Read(IReadOnlyList<SeoTokenProperty> properties, JsonElement content, Func<string, string?> name,
-        IEnumerable<string?> bodyTexts, string? site, string? culture)
+        IEnumerable<string?> bodyTexts, string? site, string? culture) =>
+        Read(properties, content, (_, id) => name(id), bodyTexts, site, culture);
+
+    /// <summary>The same, for a caller that keeps names by kind: a concept and a term can have the same id.</summary>
+    public static SeoTokenValues Read(IReadOnlyList<SeoTokenProperty> properties, JsonElement content,
+        Func<SeoTokenProperty, string, string?> name, IEnumerable<string?> bodyTexts, string? site, string? culture)
     {
         SeoTokenProperty? BySchema(params string[] schema)
         {
@@ -213,7 +218,7 @@ public static class SeoTokenReader
             if (p is null) return null;
             var value = Get(p.Key);
             if (p.Kind is "Keyword" or "Term" or "User")
-                return SeoTokens.Ids(value).Select(name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+                return SeoTokens.Ids(value).Select(id => name(p, id)).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
             if (value.ValueKind == JsonValueKind.Array)
                 return value.EnumerateArray().Select(SeoTokens.Text).FirstOrDefault(t => t is not null);
             return SeoTokens.Text(value);

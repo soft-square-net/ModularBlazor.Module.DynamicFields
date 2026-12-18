@@ -186,7 +186,7 @@ public static class PageHead
     {
         foreach (var p in field.Properties.Where(p => p.SchemaProperty is { } s && schema.Contains(s) && p.Kind is PropertyKind.Keyword or PropertyKind.Term or PropertyKind.Text))
             foreach (var item in Values.Items(Values.Get(root.Content, p.Key)))
-                if ((p.Kind == PropertyKind.Text ? Values.Text(item) : sources.Concept(Values.Id(item))?.Name) is { Length: > 0 } name)
+                if ((p.Kind == PropertyKind.Text ? Values.Text(item) : sources.Named(p.Kind, Values.Id(item))?.Name) is { Length: > 0 } name)
                     yield return name;
     }
 }

@@ -385,7 +385,7 @@ public static class PageJsonLd
 
                 case PropertyKind.Keyword or PropertyKind.Term:
                     var key = Rendering.Values.Id(value);
-                    if (sources.Concept(key) is not { Name.Length: > 0 } concept)
+                    if (sources.Named(p.Kind, key) is not { Name.Length: > 0 } concept)
                         return placeholders ? JsonValue.Create($"‹{p.Label}: {key}›") : null;
                     if (!ThingProperties.Contains(name)) return JsonValue.Create(concept.Name);
                     return Thing(concept);
