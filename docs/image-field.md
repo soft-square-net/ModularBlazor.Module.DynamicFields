@@ -25,6 +25,8 @@ Or choose the widget **Image with alt, description and keywords** on a single As
 The alternative text is required outright when the image is required, and otherwise by a rule, "required when the image
 is set", so a post with no picture asks for no alternative text. As for every file's texts, an empty one takes Media's
 text and counts as filled once a file is set, also where Media is not installed: nothing fills it there.
+The check that needs Media is Content's, at publish: a post whose alternative text is empty, when Media has none for the
+file in the post's language, is refused.
 
 The starter `block.image` has `alt`, `description` and `keywords`. An installed library gets the two new values with a
 starter update.
