@@ -585,6 +585,9 @@ public sealed partial class FieldBuilderState
         /// <summary>The organization unit a User value's picker starts in (its id); empty: the picker's own start.</summary>
         public string UnitIdText { get; set; } = "";
 
+        /// <summary>The vocabulary a Term value takes its terms from (a Taxonomies scheme's key); null: any scheme's.</summary>
+        public string? TermScheme { get; set; }
+
         /// <summary>The value group's key (a root field with groups); null: the first group.</summary>
         public string? Group { get; set; }
 
@@ -676,6 +679,7 @@ public sealed partial class FieldBuilderState
             Lookup = LookupRow.From(p.Lookup),
             AcceptText = string.Join(", ", p.Accept ?? []),
             UnitIdText = p.UnitId ?? "",
+            TermScheme = p.TermScheme,
             Group = p.Group,
             Index = p.Index,
             IndexKind = p.Index is null ? null : p.Kind,
@@ -727,6 +731,7 @@ public sealed partial class FieldBuilderState
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,
+            TermScheme = Kind == PropertyKind.Term ? Blank(TermScheme) : null,
             Index = Kind == IndexKind ? Index : null,
             Widget = Fits(this, Widget) ? Widget : null,
             Picker = Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term ? Blank(Picker) : null,

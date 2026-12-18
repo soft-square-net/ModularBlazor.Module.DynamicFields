@@ -473,6 +473,10 @@
                         @L["Authors pick members of the organization by name, with the people picker (the Organization module's when it is installed). The value keeps the person's id; names are shown, never stored."]
                       </p>
                     }
+                    @if (r.Kind == PropertyKind.Term)
+                    {
+                      <VocabularyPicker Value="@r.TermScheme" ValueChanged="value => r.TermScheme = value" Id="@($"{id}-vocabulary")" />
+                    }
                     @if (r.Kind is PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term)
                     {
                       <p class="mud-typography mud-typography-body2 mn-muted">

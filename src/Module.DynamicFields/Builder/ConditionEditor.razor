@@ -104,6 +104,9 @@
                        @onchange="e => t.Operand = e.Value?.ToString() ?? string.Empty" />
               </div>
               break;
+            case "Term":
+              <TermOperand Value="@t.Operand" ValueChanged="id => t.Operand = id" Scheme="@VocabularyOf?.Invoke(t.Key)" />
+              break;
             default:
               <div class="mud-input-wrapper mud-input-wrapper--dense">
                 <input type="text" dir="auto" class="mud-input-slot" data-part="operand" aria-label="@L["Text to compare with"]" value="@t.Operand"
@@ -136,6 +139,9 @@
 
   /// <summary>Unique on the page: the ids of the condition's inputs start with it.</summary>
   [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+  /// <summary>The vocabulary of a Term value, by its key: what the term it is compared with is picked from.</summary>
+  [Parameter] public Func<string, string?>? VocabularyOf { get; set; }
 
   /// <summary>After any edit: what is shown around the condition (its summary, its problems) follows it.</summary>
   [Parameter] public EventCallback Changed { get; set; }

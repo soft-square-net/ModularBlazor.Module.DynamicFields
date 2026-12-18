@@ -102,6 +102,10 @@ public static class IssueCodes
     public static readonly IssueCode LookupNotUnderParent = new("lookup-not-under-parent", "{label}: '{text}' is not under the item above it.");
     public static readonly IssueCode LookupNotLeaf = new("lookup-not-leaf", "{label}: choose a more specific item than '{text}'.");
 
+    // Term values of a property with a vocabulary (a Taxonomies scheme): Taxonomies' answer
+    public static readonly IssueCode TermsUnavailable = new("terms-unavailable", "{label}: the terms could not be checked. {reason}");
+    public static readonly IssueCode TermNotInVocabulary = new("term-not-in-vocabulary", "{label}: '{term}' is not a term of the vocabulary '{vocabulary}'.");
+
     // User values
     public static readonly IssueCode UsersUnavailable = new("users-unavailable", "{label}: the people could not be checked. {reason}");
     public static readonly IssueCode UserNotMember = new("user-not-member", "{label}: '{user}' is not a member of this tenant.");

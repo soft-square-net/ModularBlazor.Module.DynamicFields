@@ -117,6 +117,7 @@ public static class FieldJsonSchema
         if (p.Maximum is { } high) schema["maximum"] = high;
         if (p.Accept is { Count: > 0 } accept) schema["x-accept"] = new JsonArray([.. accept.Select(a => (JsonNode)a)]);
         if (p.UnitId is { } unit) schema["x-unit"] = unit;
+        if (p.TermScheme is { } vocabulary) schema["x-term-scheme"] = vocabulary;
         return schema;
     }
 

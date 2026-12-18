@@ -13,11 +13,20 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content;
 /// - a recursive value's path is a chain from the root key down to it, within the depth, ending at a leaf when asked.
 /// A lookup that cannot be reached is a problem at each value that uses it: content is never accepted unchecked.
 /// Reference values are checked the same way against Content's <c>content.posts</c> (<see cref="ReferenceTarget.Binding"/>:
-/// the post exists, was published, and is of one of the property's post kinds), with their own codes.
+/// the post exists, was published, and is of one of the property's post kinds), with their own codes. Term values of a
+/// property with a vocabulary (<see cref="FieldProperty.TermScheme"/>) are checked against Taxonomies' <c>taxonomies.terms</c>
+/// filtered by that scheme; a Term property without one takes any id, as before.
 /// </summary>
 public static class LookupReferences
 {
     private const int KeysPerRequest = 200;
+
+    /// <summary>Every term of every Taxonomies scheme, filtered by <c>Scheme</c>: where a vocabulary's terms are checked.</summary>
+    public const string TermsLookup = "taxonomies.terms";
+
+    /// <summary>The lookup a Term value of a property with a vocabulary is checked with.</summary>
+    public static LookupBinding VocabularyBinding(string scheme) =>
+        new(TermsLookup, Mode: LookupMode.Picker, PresetFilters: [new LookupPresetFilter("Scheme", "eq", scheme)]);
 
     private sealed record Reference(string At, FieldProperty Property, LookupBinding Binding, string Key, string? ParentKey, IReadOnlyList<string> Path);
 
@@ -62,20 +71,28 @@ public static class LookupReferences
             }
         }
 
+        var outside = new List<Reference>(); // terms that are not in their property's vocabulary
         foreach (var r in references)
         {
             var b = r.Binding;
             var label = r.Property.Label;
             var post = r.Property.Kind == PropertyKind.Reference;
+            var term = r.Property.Kind == PropertyKind.Term;
             if (failed.TryGetValue(b.Key, out var why))
             {
-                issues.Add((post ? IssueCodes.ReferenceUnavailable : IssueCodes.LookupUnavailable).At(r.At, ("label", label), ("reason", why)));
+                var unavailable = term ? IssueCodes.TermsUnavailable : post ? IssueCodes.ReferenceUnavailable : IssueCodes.LookupUnavailable;
+                issues.Add(unavailable.At(r.At, ("label", label), ("reason", why)));
                 continue;
             }
 
             var filtersId = b.PresetFilters is null ? "" : JsonSerializer.Serialize(b.PresetFilters.Select(f => new LookupFilter(f.Field, f.Op, f.Value, f.Values)).ToList());
             if (!found[(b.Key, filtersId)].TryGetValue(r.Key, out var item))
             {
+                if (term)
+                {
+                    outside.Add(r);
+                    continue;
+                }
                 if (post)
                 {
                     issues.Add(r.Property.Reference?.PostKinds is { Count: > 0 } kinds
@@ -122,6 +139,31 @@ public static class LookupReferences
                     issues.Add(IssueCodes.LookupNotLeaf.At($"{r.At}/key", ("label", label), ("text", item.Text)));
             }
         }
+
+        if (outside.Count > 0) await ReportOutsideAsync(outside, lookups, issues, ct);
+    }
+
+    /// <summary>
+    /// The terms that are not in their vocabulary, each named by its own name when it is a term of another scheme (asked
+    /// once, without the filter); a term that is nowhere (deleted, or never one) shows its id.
+    /// </summary>
+    private static async Task ReportOutsideAsync(List<Reference> outside, ILookupClient lookups, List<ContentIssue> issues, CancellationToken ct)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var chunk in outside.Select(r => r.Key).Distinct(StringComparer.Ordinal).Chunk(KeysPerRequest))
+                foreach (var item in await lookups.ResolveAsync(TermsLookup, chunk, null, ct))
+                    names[item.Key] = item.Text;
+        }
+        catch (Exception e) when (e is LookupUnavailableException or UnauthorizedAccessException or ArgumentException or HttpRequestException)
+        {
+            // Naming them is only a courtesy: the problem is the same with their ids.
+        }
+
+        foreach (var r in outside)
+            issues.Add(IssueCodes.TermNotInVocabulary.At(r.At, ("label", r.Property.Label), ("term", names.GetValueOrDefault(r.Key, r.Key)),
+                ("vocabulary", r.Property.TermScheme), ("key", r.Key)));
     }
 
     /// <summary>Every node of a tree whose field version is published, with its JSON Pointer (the root is "").</summary>
@@ -144,7 +186,7 @@ public static class LookupReferences
     private static bool SameParent(string? actual, string? expected) =>
         string.IsNullOrEmpty(expected) ? string.IsNullOrEmpty(actual) : string.Equals(actual, expected, StringComparison.Ordinal);
 
-    /// <summary>The lookup values of one node's content; malformed ones are left to the shape check.</summary>
+    /// <summary>The lookup (and vocabulary term) values of one node's content; malformed ones are left to the shape check.</summary>
     private static void Collect(JsonElement content, FieldSnapshot field, string at, List<Reference> references)
     {
         if (content.ValueKind != JsonValueKind.Object) return;
@@ -154,6 +196,7 @@ public static class LookupReferences
             {
                 PropertyKind.Lookup => p.Lookup,
                 PropertyKind.Reference => (p.Reference ?? new ReferenceTarget()).Binding(),
+                PropertyKind.Term when p.TermScheme is { Length: > 0 } scheme => VocabularyBinding(scheme),
                 _ => null
             };
             if (binding is null) continue;
@@ -173,7 +216,8 @@ public static class LookupReferences
 
             void Add(JsonElement element, string where)
             {
-                if (KeyOf(element) is not { } key) return;
+                // A lookup value is an item { key, text }; a term value is its id.
+                if ((p.Kind == PropertyKind.Term ? IdOf(element) : KeyOf(element)) is not { } key) return;
                 var path = new List<string>();
                 if (binding.Recursive && element.TryGetProperty("path", out var steps) && steps.ValueKind == JsonValueKind.Array)
                 {
@@ -189,8 +233,11 @@ public static class LookupReferences
     }
 
     private static string? KeyOf(JsonElement value) =>
-        value.ValueKind == JsonValueKind.Object && value.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String
-        && key.GetString() is { Length: > 0 and <= ContentTreeValidator.MaxIdLength } text && text.Trim().Length > 0 ? text : null;
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty("key", out var key) ? IdOf(key) : null;
+
+    private static string? IdOf(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 and <= ContentTreeValidator.MaxIdLength } text
+        && text.Trim().Length > 0 ? text : null;
 
     private static string Escape(string key) => key.Replace("~", "~0").Replace("/", "~1");
 }

@@ -144,6 +144,9 @@ public sealed record ReferenceTarget(IReadOnlyList<string>? PostKinds = null, Re
 /// (e.g. <c>Module.Media/pick-asset</c>); when it is not installed, the editor falls back to that list (null: the list).
 /// <see cref="Rules"/>: how the value is calculated, when it shows, can be edited or is required, what it must look like
 /// and how it compares with the field's other values (<see cref="ValueRules"/>; null: none).
+/// <see cref="TermScheme"/>: the vocabulary a Term value's terms come from, the key of a Taxonomies scheme (that kind
+/// only; null: a term of any scheme). The editor picks in that scheme's tree, and checking content asks Taxonomies that
+/// every chosen term is in it.
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -168,7 +171,8 @@ public sealed record FieldProperty(
     string? Picker = null,
     ReferenceTarget? Reference = null,
     EmbedTarget? Embed = null,
-    ValueRules? Rules = null);
+    ValueRules? Rules = null,
+    string? TermScheme = null);
 
 /// <summary>The Search field type an indexed value becomes (<see cref="ValueIndex.As"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<IndexAs>))]

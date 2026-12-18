@@ -11,7 +11,8 @@ A field is one kind of content (a news post, a paragraph, an image, an album) as
   Asset, Keyword, Term, Lookup, User), required, list or single, limits, and the schema.org property it is published as; an
   Asset (a file) may say which files it takes (`accept`: `image/*`, `video/mp4`, `.pdf`, ...), and an image is edited with
   its alternative text, description and keywords in one dialog ([docs/image-field.md](docs/image-field.md),
-  [العربية](docs/image-field.ar.md)); a User (a member of the
+  [العربية](docs/image-field.ar.md)); a Term may name the vocabulary (Taxonomies scheme) its terms come from, picked in a
+  tree ([docs/term-field.md](docs/term-field.md), [العربية](docs/term-field.ar.md)); a User (a member of the
   tenant, see [User values](#user-values)) may say which organization unit its picker starts in (`unitId`);
 - for a field a post can be made of, optional **value groups** (`groups`: `main`, `seo`, ...): each value is in one
   (`group`; none: the first), so one group can be edited, reviewed and routed apart (the SEO section gets `seo`). Content
@@ -365,7 +366,7 @@ breakpoint. A theme color shows its swatch and a theme font an "Aa" sample, with
 `picker:color` / `picker:font` dialog of the user's catalog (the platform's `platform/pick-color` and
 `platform/pick-font`, or a module's), else `platform/pick-*` by id; the select always stays. Save checks required values, then asks `POST /content/validate-node`, and shows each issue under its value.
 Asset, Keyword and Term values are ids, with a Choose button when the user's catalog has a picker dialog for them;
-without one, the id is typed. The editor (`Pickers`) looks for a dialog by **capability** first: the first module dialog
+without one, the id is typed. Term values with a picker show as chips by name ([docs/term-field.md](docs/term-field.md)). The editor (`Pickers`) looks for a dialog by **capability** first: the first module dialog
 that provides `picker:asset`, `picker:keyword` or `picker:term` (`PickerCapabilities`), so any module can offer a
 picker without DynamicFields knowing it. Such a dialog gets the platform's `PickerParameters`
 (`{ multiple, selected, accept: "image/*,.pdf" }`) and answers a `PickerResult` (`{ ids, items: [{ id, text, url? }] }`;
@@ -377,7 +378,8 @@ the shapes they were written for (`accept` as a list, result `{ ids, files? }`):
   (an image in a public folder as a thumbnail). The builder sets `accept` per Asset value, typed or with one click
   (Any file, Images, Video, Audio, Documents). An image with a description or keywords of its own shows as one card,
   edited in `Module.DynamicFields/edit-image` ([docs/image-field.md](docs/image-field.md));
-- **Keyword:** `Module.Keywords/pick-concepts`; **Term:** `Module.Taxonomies/pick-terms`.
+- **Keyword:** `Module.Keywords/pick-concepts`; **Term:** `Module.Taxonomies/pick-terms`, given the value's vocabulary
+  as `{ scheme }`.
 
 Values that pick from another module's **lookup** (a Lookup property) use the platform's lookup controls over the
 lookup catalog: Taxonomies (`taxonomies.terms`, `taxonomies.term-tree`, `taxonomies.schemes`), Keywords

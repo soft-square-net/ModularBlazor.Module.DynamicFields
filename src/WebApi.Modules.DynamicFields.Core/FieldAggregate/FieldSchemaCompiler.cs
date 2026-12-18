@@ -183,6 +183,7 @@ public static class FieldSchemaCompiler
         if (p.Maximum is { } high) schema["maximum"] = high;
         if (p.Accept is { Count: > 0 } accept) schema["accept"] = new JsonArray([.. accept.Select(a => (JsonNode)a)]);
         if (p.UnitId is { } unit) schema["unitId"] = unit;
+        if (p.TermScheme is { } vocabulary) schema["termScheme"] = vocabulary;
         return schema;
     }
 

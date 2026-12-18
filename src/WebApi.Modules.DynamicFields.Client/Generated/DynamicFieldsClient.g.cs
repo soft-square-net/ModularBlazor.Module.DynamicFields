@@ -5698,6 +5698,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("rules")]
         public ValueRules? Rules { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("termScheme")]
+        public string? TermScheme { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

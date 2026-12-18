@@ -18,7 +18,8 @@
   - Asset: Module.Media/pick-asset when a media module is installed, else the Storage module's file browser
     (Module.Storage/pick-files), limited to the property's accept list (image/*, video/*, .pdf, ...). The files it
     answers with are shown by name, images as a thumbnail when they have a public address;
-  - Keyword: Module.Keywords/pick-concepts; Term: Module.Taxonomies/pick-terms.
+  - Keyword: Module.Keywords/pick-concepts; Term: Module.Taxonomies/pick-terms, also given { scheme } (the value's
+    vocabulary). A Term value with a picker shows its terms as chips by name (TermChips) rather than as ids.
   User values are the platform's UserField: people by name (and email address, for users who may see addresses), never a
   bare id; type a name, or "Browse…" for the user picker (picker:user: the Organization module's when it is installed and
   the user may read it, starting in the property's unit, else the host's).
@@ -187,6 +188,10 @@
       {
         <p class="mud-typography mud-typography-caption mn-muted df-suggested" dir="auto">@L["Suggested: {0} (Choose… lists them)", string.Join(", ", suggested)]</p>
       }
+      @if (p.Kind == PropertyKind.Term && widget != "id" && PickerFor(p) is null)
+      {
+        <p class="mud-input-helper-text">@L["The Taxonomies module is not installed, or you may not use it: a term can only be typed by its id."]</p>
+      }
       @if (p.Kind is PropertyKind.Keyword or PropertyKind.Term && ChipsFor(value) is { Count: > 0 } chips)
       {
         <SuggestedConceptChips Items="chips" Busy="_chipsBusy" CanCreate="CanCreateConcept" Note="@(_chipNoteKey == p.Key ? _chipNote : null)"
@@ -245,6 +250,11 @@
             </label>
           }
         </div>
+      }
+      else if (p.Kind == PropertyKind.Term && widget != "id" && PickerFor(p) is { } termPicker)
+      {
+        <TermChips State="State" Value="value" Id="@id" Label="@L[p.Label]" DescribedBy="@Described(p, id)" Picker="termPicker"
+                   Suggestions="@(Suggestions?.GetValueOrDefault(p.Key))" Changed="@(() => { })" />
       }
       else if (value.Multiple && Chips?.Contains(p.Key) == true)
       {

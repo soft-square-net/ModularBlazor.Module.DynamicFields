@@ -129,6 +129,33 @@ public sealed class ContentEditorState
         return found.Count > 0;
     }
 
+    /// <summary>The taxonomy terms named in this form, by id: from the term picker and Taxonomies' terms lookup.</summary>
+    public Dictionary<string, TermName> TermNames { get; } = new(StringComparer.Ordinal);
+
+    private readonly HashSet<string> _termsAsked = new(StringComparer.Ordinal);
+
+    /// <summary>Asks once for the names of the terms among <paramref name="values"/> not known yet; true when one was found.</summary>
+    public async Task<bool> LoadTermNamesAsync(ILookupService? lookups, IEnumerable<string> values)
+    {
+        var wanted = values.Select(v => v.Trim()).Where(v => int.TryParse(v, out _) && !TermNames.ContainsKey(v) && _termsAsked.Add(v)).ToList();
+        if (wanted.Count == 0 || lookups is null) return false;
+        try
+        {
+            // A user without taxonomies.read (or a host without Taxonomies) keeps the ids.
+            if (await lookups.FindAsync(TermsLookup) is null) return false;
+            var found = await lookups.ResolveAsync(TermsLookup, wanted);
+            foreach (var item in found)
+                TermNames[item.Key] = new(item.Text, item.Extra?.GetValueOrDefault("SchemeName") ?? item.Extra?.GetValueOrDefault("schemeName"));
+            return found.Count > 0;
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private const string TermsLookup = "taxonomies.terms";
+
     /// <summary>A value by its key, or null.</summary>
     public ValueState? Value(string? key) => key is null ? null : Values.FirstOrDefault(v => v.Property.Key == key);
 
