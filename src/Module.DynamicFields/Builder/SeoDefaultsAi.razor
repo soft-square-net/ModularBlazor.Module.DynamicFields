@@ -1,0 +1,223 @@
+@inherits DynamicFieldsPageBase
+@implements IDisposable
+
+@*
+  "Suggest with AI" for a post kind's search and sharing templates (W9 P2), over Module.Ai's /api/ai/seo-defaults
+  routes through the gateway, as the user: no reference to Module.Ai, the routes and JSON shapes are the contract
+  (Module.Ai README, "Search and sharing templates"). Hidden when Ai is not installed or cannot serve the user. Each
+  proposal is used into the builder's form with Use; nothing is saved until the builder's Save and Publish.
+*@
+
+@if (_available)
+{
+  <section class="df-seo-ai" aria-label="@L["AI suggestions"]" aria-busy="@(_running ? "true" : "false")">
+    <div class="mn-row-actions">
+      @if (_running)
+      {
+        <span class="mn-muted" role="status">@L["Suggesting…"]</span>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="StopAsync">@L["Stop"]</button>
+      }
+      else
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" @onclick="SuggestAsync" disabled="@(string.IsNullOrWhiteSpace(Kind))">
+          ✨ @L[_asked ? "Suggest again" : "Suggest with AI"]</button>
+        <span class="mn-muted">@L["Proposes templates with tokens only, so they suit Arabic and English pages."]</span>
+      }
+    </div>
+    @if (_problem is not null)
+    {
+      <p class="mn-error" role="alert">@_problem</p>
+    }
+    @if (_note is not null)
+    {
+      <p class="mn-muted" role="status">@_note</p>
+    }
+    @if (_proposals.Count > 0)
+    {
+      <ul class="df-seo-ai__list" aria-label="@L["Proposed templates"]">
+        @foreach (var proposal in _proposals)
+        {
+          var p = proposal;
+          <li>
+            <span class="df-seo-ai__label">@TemplateText(p.Template)</span>
+            <code dir="ltr">@p.Value</code>
+            @if (p.Current is { Length: > 0 })
+            {
+              <small class="mn-muted">@L["now: {0}", p.Current]</small>
+            }
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => UseAsync(p)"
+                    aria-label="@L["Use the proposed {0}", TemplateText(p.Template)]">@L["Use"]</button>
+          </li>
+        }
+      </ul>
+      @if (_proposals.Count > 1)
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="UseAllAsync">@L["Use all"]</button>
+      }
+    }
+  </section>
+}
+
+@code {
+  private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+  private static readonly TimeSpan Poll = TimeSpan.FromSeconds(1);
+  private static readonly TimeSpan GiveUp = TimeSpan.FromMinutes(3);
+
+  /// <summary>The post kind (its field key).</summary>
+  [Parameter, EditorRequired] public string Kind { get; set; } = "";
+
+  /// <summary>The templates in the builder now (title, description, shareTitle, shareDescription).</summary>
+  [Parameter] public Func<IReadOnlyDictionary<string, string?>> Current { get; set; } = () => new Dictionary<string, string?>();
+
+  /// <summary>A proposal the editor used: the template's name and its value.</summary>
+  [Parameter] public EventCallback<(string Template, string Value)> OnUse { get; set; }
+
+  private readonly CancellationTokenSource _gone = new();
+  private CancellationTokenSource? _run;
+  private bool _available, _running, _asked;
+  private string? _jobId, _problem, _note;
+  private List<ProposalWire> _proposals = [];
+
+  private static string Culture => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? "en" : "ar";
+
+  private HttpClient Http => HttpClients.CreateClient(soft.square.net.ModularBlazor.Abstractions.HttpClientNames.WebApi);
+
+  protected override async Task OnInitializedAsync()
+  {
+    try
+    {
+      using var response = await Http.GetAsync("api/ai/seo-defaults/availability", _gone.Token);
+      _available = response.IsSuccessStatusCode
+                   && (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<AvailabilityWire>(response.Content, Json, _gone.Token))?.Available == true;
+    }
+    catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or NotSupportedException or OperationCanceledException or InvalidOperationException)
+    {
+      _available = false; // no Ai, or it cannot be asked: no button
+    }
+  }
+
+  private async Task SuggestAsync()
+  {
+    _run?.Cancel();
+    _run = CancellationTokenSource.CreateLinkedTokenSource(_gone.Token);
+    var ct = _run.Token;
+    (_running, _problem, _note, _asked) = (true, null, null, true);
+    _proposals = [];
+    StateHasChanged();
+    try
+    {
+      var now = Current();
+      using (var start = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(Http, "api/ai/seo-defaults/suggest", new
+             {
+               kind = Kind, culture = Culture, title = now.GetValueOrDefault("title"), description = now.GetValueOrDefault("description"),
+               shareTitle = now.GetValueOrDefault("shareTitle"), shareDescription = now.GetValueOrDefault("shareDescription")
+             }, Json, ct))
+      {
+        if (!start.IsSuccessStatusCode)
+        {
+          _problem = start.StatusCode switch
+          {
+            System.Net.HttpStatusCode.ServiceUnavailable => L["No AI model can take this now. Try again later."],
+            System.Net.HttpStatusCode.Forbidden => L["You may not use the assistant."],
+            _ => L["The assistant could not help: {0}", (int)start.StatusCode]
+          };
+          return;
+        }
+        _jobId = (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<StartedWire>(start.Content, Json, ct))?.JobId;
+      }
+      if (_jobId is null) { _problem = L["The assistant did not start."]; return; }
+
+      var until = DateTimeOffset.UtcNow + GiveUp;
+      JobWire? job = null;
+      while (DateTimeOffset.UtcNow < until)
+      {
+        await Task.Delay(Poll, ct);
+        job = await System.Net.Http.Json.HttpClientJsonExtensions.GetFromJsonAsync<JobWire>(Http, $"api/ai/jobs/{_jobId}?after=0", Json, ct);
+        if (job?.Status is "done" or "failed" or "cancelled") break;
+      }
+      switch (job?.Status)
+      {
+        case "done":
+          Show(await System.Net.Http.Json.HttpClientJsonExtensions.GetFromJsonAsync<ResultWire>(Http, $"api/ai/jobs/{_jobId}/result", Json, ct));
+          break;
+        case "failed":
+          _problem = job.Error is { Length: > 0 } error ? L["The assistant could not help: {0}", error] : L["The assistant could not help."];
+          break;
+        case "cancelled":
+          break;
+        default:
+          _problem = L["The assistant is taking too long. Try again later."];
+          await CancelJobAsync();
+          break;
+      }
+    }
+    catch (OperationCanceledException) { }
+    catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+    {
+      _problem = L["The assistant could not be reached: {0}", e.Message];
+    }
+    finally
+    {
+      _running = false;
+      if (!_gone.IsCancellationRequested) StateHasChanged();
+    }
+  }
+
+  private void Show(ResultWire? result)
+  {
+    var patch = result?.Patches?.FirstOrDefault(p => p.Target == "seoDefaults");
+    _proposals = [.. patch?.SeoDefaults?.Templates ?? []];
+    var notes = new List<string>();
+    if (patch?.Rationale is { Length: > 0 } why) notes.Add(why);
+    if (_proposals.Count == 0) notes.Add(L["Nothing to suggest: the templates are already as the assistant would write them."]);
+    _note = string.Join(" ", notes);
+  }
+
+  private async Task StopAsync()
+  {
+    _run?.Cancel();
+    await CancelJobAsync();
+  }
+
+  private async Task CancelJobAsync()
+  {
+    if (_jobId is null) return;
+    try { using var _ = await Http.PostAsync($"api/ai/jobs/{_jobId}/cancel", null, _gone.Token); }
+    catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { }
+  }
+
+  private async Task UseAsync(ProposalWire p)
+  {
+    await OnUse.InvokeAsync((p.Template, p.Value));
+    _proposals.Remove(p);
+  }
+
+  private async Task UseAllAsync()
+  {
+    foreach (var p in _proposals.ToList()) await UseAsync(p);
+  }
+
+  private string TemplateText(string template) => template switch
+  {
+    "title" => L["Default page title"],
+    "description" => L["Default description"],
+    "shareTitle" => L["Default share title"],
+    "shareDescription" => L["Default share description"],
+    _ => template
+  };
+
+  public void Dispose()
+  {
+    _gone.Cancel();
+    _run?.Dispose();
+    _gone.Dispose();
+  }
+
+  private sealed record AvailabilityWire(bool Available, string? Reason);
+  private sealed record StartedWire(string? JobId);
+  private sealed record JobWire(string? Status, string? Error);
+  private sealed record ResultWire(List<PatchWire>? Patches, string? Note);
+  private sealed record PatchWire(string? Target, SeoDefaultsWire? SeoDefaults, string? Rationale);
+  private sealed record SeoDefaultsWire(string Kind, int KindVersion, List<ProposalWire>? Templates);
+  private sealed record ProposalWire(string Template, string? Current, string Value);
+}

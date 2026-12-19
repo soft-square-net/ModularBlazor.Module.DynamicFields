@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.soft-square.net/dynamicfields/2026-12/meta/index",
+  "$dynamicAnchor": "meta",
+  "title": "DynamicFields index vocabulary",
+  "description": "Annotations: how Search indexes a value, so content can be filtered, faceted and sorted by it (Desk queues, listings). Search reads them from each published field version and maps every name under idx.*.",
+  "type": [
+    "object",
+    "boolean"
+  ],
+  "properties": {
+    "x-index": {
+      "description": "Search indexes this value: as a keyword, full text, number, date, or only whether it is there; under a name shared across fields (default {fieldKey}.{valueKey}); with a facet and as a sort key when asked.",
+      "type": "object",
+      "required": [
+        "as",
+        "name"
+      ],
+      "properties": {
+        "as": {
+          "description": "The Search field type.",
+          "enum": [
+            "keyword",
+            "text",
+            "number",
+            "date",
+            "exists"
+          ]
+        },
+        "name": {
+          "description": "The Search field's name: words of letters, digits and '-' joined by '.', the first starting with a lowercase letter.",
+          "type": "string",
+          "maxLength": 160,
+          "pattern": "^[a-z][A-Za-z0-9-]*(\\.[a-z0-9][A-Za-z0-9-]*)*$"
+        },
+        "facet": {
+          "description": "Counts per value are offered (not on text).",
+          "type": "boolean"
+        },
+        "sort": {
+          "description": "Results can be sorted by it (keyword, number and date).",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "display": "full (starter)",
+  "tree": "Default",
+  "amp": true,
+  "head": [
+    "title: Cairo opens metro Line 4 | Example News",
+    "meta description: The new line links Giza to New Cairo and will carry a million riders a day.",
+    "meta robots: max-image-preview:large",
+    "link canonical: https://news.example.test/en/news/line-4",
+    "link alternate ar: https://news.example.test/ar/news/line-4",
+    "link alternate en: https://news.example.test/en/news/line-4",
+    "link alternate x-default: https://news.example.test/en/news/line-4",
+    "meta og:type: article",
+    "meta og:title: Line 4 opens today",
+    "meta og:description: The new line links Giza to New Cairo and will carry a million riders a day.",
+    "meta og:url: https://news.example.test/en/news/line-4",
+    "meta og:site_name: Example News",
+    "meta og:locale: en",
+    "meta og:locale:alternate: ar",
+    "meta article:published_time: 2026-11-30T08:00:00+02:00",
+    "meta article:modified_time: 2026-11-30T10:30:00+02:00",
+    "meta article:section: Cities",
+    "meta article:tag: Cairo Metro",
+    "meta article:tag: Transport",
+    "meta twitter:card: summary",
+    "meta twitter:site: @examplenews",
+    "meta twitter:title: Line 4 opens today",
+    "meta twitter:description: A million riders a day"
+  ],
+  "headings": [
+    "h1: Cairo opens metro Line 4",
+    "h2: The stations",
+    "h2: Pictures"
+  ],
+  "images": [
+    {
+      "tag": "amp-img",
+      "src": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+      "width": "1200",
+      "height": "1200",
+      "alt": "The route map",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "layout": "responsive",
+      "srcset": "4: https://api.example.test/api/storage/public/acme/img-map/320x320/map.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc 1200w"
+    },
+    {
+      "tag": "amp-img",
+      "src": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+      "width": "640",
+      "height": "480",
+      "alt": "A carriage",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "layout": "responsive",
+      "srcset": "2: https://api.example.test/api/storage/public/acme/img-small/320x240/small.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc 640w"
+    }
+  ],
+  "media": [],
+  "times": [
+    "datePublished: 2026-11-30T08:00:00+02:00",
+    "dateModified: 2026-11-30T10:30:00+02:00"
+  ],
+  "links": [
+    "tag: Cities → https://news.example.test/en/cities",
+    "author: Sara Adel → https://news.example.test/en/authors/sara-adel",
+    "tag: Cairo Metro → https://news.example.test/en/tags/cairo-metro",
+    "tag: Transport → https://news.example.test/en/tags/transport"
+  ],
+  "jsonLd": {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "url": "https://news.example.test/en/news/line-4",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://news.example.test/en/news/line-4"
+    },
+    "headline": "Cairo opens metro Line 4",
+    "description": "The new line links Giza to New Cairo and will carry a million riders a day.",
+    "author": [
+      {
+        "@type": "Person",
+        "name": "Sara Adel",
+        "url": "https://news.example.test/en/authors/sara-adel",
+        "jobTitle": "Transport correspondent"
+      }
+    ],
+    "datePublished": "2026-11-30T08:00:00+02:00",
+    "dateModified": "2026-11-30T10:30:00+02:00",
+    "articleSection": "Cities",
+    "keywords": [
+      "Cairo Metro",
+      "Transport"
+    ],
+    "about": [
+      {
+        "@type": "Organization",
+        "name": "Cairo Metro",
+        "description": "The metro network",
+        "sameAs": [
+          "https://www.wikidata.org/wiki/Q11887"
+        ],
+        "url": "https://news.example.test/en/tags/cairo-metro"
+      }
+    ],
+    "dateline": "CAIRO",
+    "isAccessibleForFree": true,
+    "inLanguage": "en",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Example News",
+      "url": "https://news.example.test",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://news.example.test/logo.png",
+        "width": 600,
+        "height": 60
+      }
+    },
+    "citation": {
+      "@type": "Quotation",
+      "text": "It is a great day",
+      "spokenByCharacter": {
+        "@type": "Person",
+        "name": "The minister"
+      }
+    },
+    "associatedMedia": [
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-map/1200x1200/map.jpg?v=v1abc",
+        "width": 1200,
+        "height": 1200,
+        "description": "The route map"
+      },
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-small/640x480/small.jpg?v=v1abc",
+        "width": 640,
+        "height": 480,
+        "description": "A carriage"
+      }
+    ],
+    "articleBody": "Line 4 opened today.\n\nThe stations"
+  },
+  "withdrawn": [
+    "<amp-layout data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"en\" dir=\"ltr\" role=\"img\" aria-label=\"Image withdrawn\" layout=\"responsive\" width=\"1200\" height=\"675\" data-df-node=\"value\" data-df-id=\"lead\" data-mb-width=\"wide\"><div aria-hidden=\"true\">Image withdrawn</div></amp-layout>",
+    "<amp-layout data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"en\" dir=\"ltr\" role=\"img\" aria-label=\"Image withdrawn\" layout=\"responsive\" width=\"900\" height=\"1200\" data-df-node=\"value\" data-df-id=\"image\"><div aria-hidden=\"true\">Image withdrawn</div></amp-layout>"
+  ]
+}

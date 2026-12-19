@@ -93,7 +93,7 @@ public class StarterFieldsTests
     {
         var keys = StarterFields.All.Select(f => f.Key).ToList();
         foreach (var starter in StarterFields.All)
-            foreach (var child in starter.Draft.Children)
+            foreach (var child in starter.Draft.Children.Where(c => c.FieldKey != starter.Key)) // a section holds sections
                 keys.IndexOf(child.FieldKey).ShouldBeInRange(0, keys.IndexOf(starter.Key) - 1, $"{starter.Key} → {child.FieldKey}");
     }
 
@@ -101,7 +101,20 @@ public class StarterFieldsTests
     public void WithChildrenAddsWhatAFieldContains()
     {
         StarterFields.WithChildren(["block.gallery"]).ShouldBe(["block.image", "block.gallery"]);
-        StarterFields.WithChildren(["post.news"]).Count.ShouldBe(9); // eight blocks and the post
+        StarterFields.WithChildren(["post.news"]).Count.ShouldBe(14); // eleven blocks (embed, factbox, correction too), the section, the body and the post
+    }
+
+    [Fact]
+    public void ThePostListBlockNamesPostsWithoutPublishingThem()
+    {
+        var list = StarterFields.Find(StarterFields.PostList)!.Draft;
+
+        list.Properties.Single(p => p.Key == "source").Options.ShouldBe(["latest", "section", "tag", "post"]);
+        list.Properties.Single(p => p.Key == "display").Options.ShouldBe(["card", "teaser", "list-item"]);
+        // No schema.org property: a list of other posts is not part of this page's articleBody.
+        list.Properties.ShouldAllBe(p => p.SchemaProperty == null);
+        // A tenant adds it to its body's child rules; installing the starters changes no body.
+        StarterFields.Find(StarterFields.Body)!.Draft.Children.ShouldNotContain(c => c.FieldKey == StarterFields.PostList);
     }
 
     [Fact]
@@ -112,7 +125,82 @@ public class StarterFieldsTests
         news.CanBeRoot.ShouldBeTrue();
         news.SchemaType.ShouldBe("NewsArticle");
         news.Properties.Where(p => p.Required).Select(p => p.SchemaProperty)
+            .ShouldBe(["headline", "description", "author", "datePublished"]);
+    }
+
+    [Fact]
+    public void TheRecipeStarterIsASchemaOrgRecipe()
+    {
+        var recipe = StarterFields.Find(StarterFields.Recipe)!.Draft;
+
+        recipe.SchemaType.ShouldBe("Recipe");
+        recipe.CanBeRoot.ShouldBeTrue();
+        recipe.UrlPrefix.ShouldBe("recipes");
+        FieldRules.SuggestUrlPrefix(StarterFields.Recipe).ShouldBe("recipes");
+        recipe.Properties.Where(p => p.Required).Select(p => p.SchemaProperty)
+            .ShouldBe(["name", "description", "image", "author", "datePublished", "recipeIngredient", "recipeInstructions"]);
+        recipe.Children.ShouldBe([new ChildRule(StarterFields.Body, 1, 1, "text")]);
+    }
+
+    [Fact]
+    public void TheSeoPolicyOwnsTheNewsImageAndHeadlineLimits()
+    {
+        var news = StarterFields.Find("post.news")!.Draft.Properties;
+        var article = StarterFields.Find("post.article")!.Draft.Properties;
+
+        news.Single(p => p.Key == "image").Required.ShouldBeFalse("the policy's lead-image rule decides");
+        news.Single(p => p.Key == "headline").MaxLength.ShouldBeNull("the policy's headline rules decide");
+        news.Single(p => p.Key == "headline").Required.ShouldBeTrue();
+        news.Single(p => p.Key == "author").Required.ShouldBeTrue("no SEO rule covers it");
+        news.Single(p => p.Key == "datePublished").Required.ShouldBeTrue("no SEO rule covers it");
+
+        // Only post.news moved in wave 5b; the other kinds keep their limits for now.
+        article.Single(p => p.Key == "image").Required.ShouldBeTrue();
+        article.Single(p => p.Key == "headline").MaxLength.ShouldBe(110);
+    }
+
+    [Fact]
+    public void EveryStarterPostSuggestsItsOwnUniquePrefix()
+    {
+        var posts = StarterFields.All.Where(f => f.Draft.CanBeRoot).ToList();
+
+        posts.Select(f => f.Draft.UrlPrefix).ShouldBeUnique();
+        foreach (var post in posts) FieldRules.SuggestUrlPrefix(post.Key).ShouldBe(post.Draft.UrlPrefix, post.Key);
+    }
+
+    [Theory]
+    [InlineData("post.video", "VideoObject")]
+    [InlineData("post.reportage", "ReportageNewsArticle")]
+    [InlineData("post.photo-story", "Article")]
+    [InlineData("post.other", "Article")]
+    public void TheLaterPostKindsFollowTheArticlesRules(string key, string schemaType)
+    {
+        var article = StarterFields.Find("post.article")!.Draft;
+        var post = StarterFields.Find(key)!.Draft;
+
+        post.CanBeRoot.ShouldBeTrue();
+        post.SchemaType.ShouldBe(schemaType);
+        post.Children.ShouldBe([StarterFields.BodyRule(schemaType)]); // articleBody, or text for a VideoObject
+        post.Style.ShouldBe(article.Style);
+        post.Groups.ShouldBe(article.Groups);
+        post.Properties.Where(p => p.Required).Select(p => p.Key)
             .ShouldBe(["headline", "description", "image", "author", "datePublished"]);
+        var has = SchemaOrgCatalog.PropertiesOf(schemaType).Select(p => p.Name).ToHashSet();
+        // Every value is a schema.org property, except the image's alt text (the renderer reads it), the staff authors
+        // (members, by id) and the SEO values, which JSON-LD leaves out.
+        post.Properties.Where(p => p.SchemaProperty is null && p.Key != "adPlan").Select(p => p.Key)
+            .ShouldBe(["imageAlt", "staffAuthors", .. article.Properties.Where(p => p.Group == "seo" && p.SchemaProperty is null).Select(p => p.Key)]);
+        foreach (var value in post.Properties.Where(p => p.SchemaProperty is not null)) has.ShouldContain(value.SchemaProperty!, $"{key}.{value.Key}");
+    }
+
+    [Fact]
+    public void AVideoPostAsksForWhatVideoSearchNeeds()
+    {
+        var video = StarterFields.Find("post.video")!.Draft;
+
+        video.Properties.Where(p => p.Required).Select(p => p.SchemaProperty)
+            .ShouldBe(["name", "description", "thumbnailUrl", "author", "uploadDate"]);
+        video.Properties.Single(p => p.Key == "video").Accept.ShouldBe(["video/*"]);
     }
 
     [Fact]

@@ -4,6 +4,7 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 /// A schema.org property as the field builder offers it: the value kind it suggests (an image is an
 /// <see cref="PropertyKind.Asset"/>, keywords are <see cref="PropertyKind.Keyword"/> concepts, a section is a
 /// <see cref="PropertyKind.Term"/>), a label and a short explanation. The author can still change the kind.
+/// <see cref="Accept"/>: the files an Asset property takes by default (an image is <c>image/*</c>).
 /// </summary>
 public sealed record SchemaOrgProperty(
     string Name,
@@ -14,19 +15,22 @@ public sealed record SchemaOrgProperty(
     int? MaxLength = null,
     decimal? Minimum = null,
     decimal? Maximum = null,
-    IReadOnlyList<string>? Options = null);
+    IReadOnlyList<string>? Options = null,
+    IReadOnlyList<string>? Accept = null);
 
 /// <summary>
 /// A schema.org type the builder offers. <see cref="Properties"/> are its own (the parent's come through
 /// <see cref="SchemaOrgCatalog.PropertiesOf"/>); <see cref="Suggested"/> are ticked when an author picks the type
-/// (null: the parent's).
+/// (null: the parent's). <see cref="ContentAccept"/>: the files its <c>contentUrl</c> takes (an ImageObject's are images;
+/// null: the parent's, else any file).
 /// </summary>
 public sealed record SchemaOrgType(
     string Name,
     string? Parent,
     string Description,
     IReadOnlyList<string> Properties,
-    IReadOnlyList<string>? Suggested = null);
+    IReadOnlyList<string>? Suggested = null,
+    IReadOnlyList<string>? ContentAccept = null);
 
 /// <summary>
 /// The curated part of schema.org the builder works with: CreativeWork and the subtypes an editorial site publishes,
@@ -38,6 +42,7 @@ public static class SchemaOrgCatalog
 {
     private const string Duration = "An ISO 8601 duration, e.g. PT1M30S (1 minute 30 seconds).";
     private const string People = "Names of people or organizations.";
+    private static readonly string[] Images = ["image/*"];
 
     private static readonly SchemaOrgProperty[] AllProperties =
     [
@@ -48,8 +53,8 @@ public static class SchemaOrgCatalog
         new("url", "URL", PropertyKind.Url, "The item's own address."),
         new("sameAs", "Same as", PropertyKind.Url, "Pages about the same thing elsewhere (Wikipedia, Wikidata, an official site).", Multiple: true),
         new("identifier", "Identifier", PropertyKind.Text, "An id from another system (ISBN, DOI, product code)."),
-        new("image", "Image", PropertyKind.Asset, "An image of the item."),
-        new("thumbnailUrl", "Thumbnail", PropertyKind.Asset, "A small image shown in lists and previews."),
+        new("image", "Image", PropertyKind.Asset, "An image of the item.", Accept: Images),
+        new("thumbnailUrl", "Thumbnail", PropertyKind.Asset, "A small image shown in lists and previews.", Accept: Images),
         new("headline", "Headline", PropertyKind.Text, "The title as shown to readers; Google shows up to 110 characters.", MaxLength: 110),
         new("alternativeHeadline", "Alternative headline", PropertyKind.Text, "A secondary title or subtitle.", MaxLength: 200),
         new("abstract", "Abstract", PropertyKind.Text, "A summary of the work.", MaxLength: 2000),
@@ -201,11 +206,11 @@ public static class SchemaOrgCatalog
             ["contentUrl", "embedUrl", "duration", "width", "height", "uploadDate", "contentSize"],
             ["contentUrl", "name", "description", "encodingFormat"]),
         new("ImageObject", "MediaObject", "An image.", ["caption", "representativeOfPage"],
-            ["contentUrl", "caption", "creditText", "copyrightHolder", "license"]),
+            ["contentUrl", "caption", "creditText", "copyrightHolder", "license"], ContentAccept: Images),
         new("VideoObject", "MediaObject", "A video.", ["caption", "transcript", "videoQuality"],
-            ["contentUrl", "name", "description", "thumbnailUrl", "uploadDate", "duration", "transcript"]),
+            ["contentUrl", "name", "description", "thumbnailUrl", "uploadDate", "duration", "transcript"], ContentAccept: ["video/*"]),
         new("AudioObject", "MediaObject", "An audio file: a recording, a podcast.", ["caption", "transcript"],
-            ["contentUrl", "name", "description", "duration", "transcript"]),
+            ["contentUrl", "name", "description", "duration", "transcript"], ContentAccept: ["audio/*"]),
         new("Photograph", "CreativeWork", "A photograph as a work (its file is an ImageObject).", [],
             ["image", "name", "creator", "dateCreated", "creditText"]),
         new("Clip", "CreativeWork", "A short part of a video or audio.", ["clipNumber", "startOffset", "endOffset"],
@@ -222,6 +227,7 @@ public static class SchemaOrgCatalog
         new("FAQPage", "WebPage", "A page of frequently asked questions and their answers.", []),
         new("WebPageElement", "CreativeWork", "A part of a page: a heading, a paragraph, a sidebar.", [], ["text"]),
         new("Table", "WebPageElement", "A table of data on a page.", [], ["name", "text"]),
+        new("WPSideBar", "WebPageElement", "A sidebar of a page: a box of key facts beside the story.", [], ["name"]),
 
         // Parts of a story
         new("Quotation", "CreativeWork", "A quotation: what someone said or wrote.", ["spokenByCharacter"],
@@ -230,6 +236,8 @@ public static class SchemaOrgCatalog
         new("Question", "Comment", "A question, as in an FAQ or a Q&A.", ["answerCount"],
             ["name", "text", "author", "answerCount", "dateCreated"]),
         new("Answer", "Comment", "An answer to a question.", [], ["text", "author", "dateCreated", "upvoteCount"]),
+        new("CorrectionComment", "Comment", "An editor's note on a work: a correction, an update or a clarification.", [],
+            ["text", "datePublished"]),
         new("Claim", "CreativeWork", "A claim someone made, as checked by fact-checkers.",
             ["firstAppearance", "appearance", "claimInterpreter"], ["text", "author", "firstAppearance", "datePublished"]),
         new("Review", "CreativeWork", "A review of something.", ["itemReviewed", "reviewRating", "reviewBody"],
@@ -258,6 +266,40 @@ public static class SchemaOrgCatalog
         new("Episode", "CreativeWork", "An episode of a series.", ["episodeNumber", "duration"],
             ["name", "episodeNumber", "datePublished", "description", "duration"]),
         new("PodcastEpisode", "Episode", "An episode of a podcast.", []),
+    ];
+
+    /// <summary>
+    /// The schema.org properties a child rule may fill (<see cref="ChildRule.SchemaProperty"/>), each with the type it
+    /// belongs to: the parent's type must be that type or one of its subtypes. A body fills <c>articleBody</c> in an
+    /// Article (and its subtypes) and <c>text</c> in any other CreativeWork; other children fill <c>hasPart</c>,
+    /// <c>mentions</c>, the media properties, <c>citation</c> or a page's <c>relatedLink</c>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ChildProperties { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["articleBody"] = "Article",
+        ["text"] = "CreativeWork",
+        ["hasPart"] = "CreativeWork",
+        ["mentions"] = "CreativeWork",
+        ["associatedMedia"] = "CreativeWork",
+        ["image"] = "CreativeWork",
+        ["video"] = "CreativeWork",
+        ["audio"] = "CreativeWork",
+        ["citation"] = "CreativeWork",
+        ["relatedLink"] = "WebPage"
+    };
+
+    /// <summary>
+    /// The SEO roles of a page (Full) display and the schema.org properties that carry each, in order of preference: the
+    /// title (<c>headline</c>, else <c>name</c>), the lead image, the byline and the date. A field whose values carry a
+    /// role must show it in every tree of its <c>full</c> display (<see cref="DisplayAggregate.DisplayRules"/>); the
+    /// renderer applies what each role means (one <c>&lt;h1&gt;</c>, an eager lead image, ...).
+    /// </summary>
+    public static IReadOnlyList<SeoRole> SeoRoles { get; } =
+    [
+        new("title", ["headline", "name"]),
+        new("lead image", ["image", "thumbnailUrl"]),
+        new("byline", ["author"]),
+        new("date", ["datePublished", "dateModified"])
     ];
 
     /// <summary>Every property, by name.</summary>
@@ -296,13 +338,29 @@ public static class SchemaOrgCatalog
     }
 
     /// <summary>A field property made from a schema.org property, keyed by its name.</summary>
-    public static FieldProperty ToFieldProperty(string name, bool required = false)
+    public static FieldProperty ToFieldProperty(string name, bool required = false, string? type = null)
     {
         var p = Properties[name];
         return new FieldProperty(p.Name, p.Label, p.Kind, required, p.Multiple, p.Name, p.Description,
-            MaxLength: p.MaxLength, Minimum: p.Minimum, Maximum: p.Maximum, Options: p.Options);
+            MaxLength: p.MaxLength, Minimum: p.Minimum, Maximum: p.Maximum, Options: p.Options,
+            Accept: type is null ? p.Accept : AcceptFor(type, name));
     }
+
+    /// <summary>The files the type's <c>contentUrl</c> takes: its own, else its nearest parent's; null: any file.</summary>
+    public static IReadOnlyList<string>? ContentAcceptOf(string type)
+    {
+        for (var t = Find(type); t is not null; t = Find(t.Parent))
+            if (t.ContentAccept is { } accept) return accept;
+        return null;
+    }
+
+    /// <summary>The files a property of the type takes by default: contentUrl per type (a VideoObject's are videos).</summary>
+    public static IReadOnlyList<string>? AcceptFor(string type, string property) =>
+        property == "contentUrl" ? ContentAcceptOf(type) : Properties.GetValueOrDefault(property)?.Accept;
 }
+
+/// <summary>An SEO role and the schema.org properties that carry it (<see cref="SchemaOrgCatalog.SeoRoles"/>).</summary>
+public sealed record SeoRole(string Name, IReadOnlyList<string> Properties);
 
 /// <summary>
 /// Style choices fields commonly need, as theme tokens the site's theme maps to CSS. The builder offers them as
@@ -311,14 +369,26 @@ public static class SchemaOrgCatalog
 public static class StylePresets
 {
     public static StyleProperty Width { get; } = new("width", "Width", ["content", "wide", "full", "half", "third"], Responsive: true, Default: "content");
-    public static StyleProperty Align { get; } = new("align", "Alignment", ["start", "center", "end"], Default: "start");
+    public static StyleProperty Align { get; } = new("align", "Alignment", ["start", "center", "end"], Responsive: true, Default: "start");
     public static StyleProperty Spacing { get; } = new("spacing", "Spacing", ["none", "sm", "md", "lg", "xl"], Responsive: true, Default: "md");
-    public static StyleProperty Tone { get; } = new("tone", "Tone", ["default", "muted", "accent", "inverse"], Default: "default");
+    public static StyleProperty Tone { get; } = new("tone", "Tone", ["default", "muted", "accent", "inverse"], Responsive: true, Default: "default");
     public static StyleProperty Size { get; } = new("size", "Text size", ["sm", "md", "lg", "xl"], Responsive: true, Default: "md");
+    /// <summary>Without h1: a page has one, its headline, so a heading block starts at h2.</summary>
     public static StyleProperty Level { get; } = new("level", "Heading level", ["h2", "h3", "h4", "h5", "h6"], Default: "h2");
-    public static StyleProperty Aspect { get; } = new("aspect", "Aspect ratio", ["auto", "1-1", "4-3", "3-2", "16-9", "21-9"], Responsive: true, Default: "auto");
-    public static StyleProperty Columns { get; } = new("columns", "Columns", ["1", "2", "3", "4", "6"], Responsive: true, Default: "3");
+    public static StyleProperty Aspect { get; } = new("aspect", "Aspect ratio", ["auto", "1-1", "4-3", "3-2", "16-9", "21-9", "3-4", "9-16"], Responsive: true, Default: "auto");
+    public static StyleProperty Columns { get; } = new("columns", "Columns", StyleVocabulary.Counts, Responsive: true, Default: "3", Type: StyleType.Count);
     public static StyleProperty Layout { get; } = new("layout", "Layout", ["standard", "wide", "full"], Default: "standard");
 
-    public static IReadOnlyList<StyleProperty> All { get; } = [Width, Align, Spacing, Tone, Size, Level, Aspect, Columns, Layout];
+    // The typed base set (agreed 2026-11-28): colors as theme tokens only, the theme's fonts, the type scale, rows.
+    public static StyleProperty Foreground { get; } = new("foreground", "Text color", StyleVocabulary.Colors, Type: StyleType.Color);
+    public static StyleProperty Background { get; } = new("background", "Background", StyleVocabulary.Colors, Type: StyleType.Color);
+    public static StyleProperty Font { get; } = new("font", "Font", StyleVocabulary.Fonts, Default: "body", Type: StyleType.Font);
+    public static StyleProperty FontSize { get; } = new("fontSize", "Font size", StyleVocabulary.Scale, Responsive: true, Default: "md", Type: StyleType.Scale);
+    public static StyleProperty Rows { get; } = new("rows", "Rows", StyleVocabulary.Counts, Responsive: true, Type: StyleType.Count);
+
+    /// <summary>A block's font weight: in the shared vocabulary since 2026-12-08 (it was a page-only override before).</summary>
+    public static StyleProperty Weight { get; } = new("weight", "Font weight", ["normal", "bold"], Responsive: true, Default: "normal");
+
+    public static IReadOnlyList<StyleProperty> All { get; } =
+        [Foreground, Background, Align, Font, FontSize, Weight, Columns, Rows, Width, Spacing, Tone, Size, Level, Aspect, Layout];
 }

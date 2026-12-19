@@ -1,0 +1,151 @@
+{
+  "display": "full r3",
+  "tree": "Default",
+  "amp": false,
+  "head": [
+    "title: بناء الخط الرابع - أخبار المثال",
+    "meta description: قصة عشر سنوات من الحفر تحت القاهرة.",
+    "meta robots: max-image-preview:large",
+    "link canonical: https://news.example.test/ar/news/longform",
+    "link amphtml: https://news.example.test/ar/news/longform/amp",
+    "link alternate ar: https://news.example.test/ar/news/longform",
+    "link alternate en: https://news.example.test/en/news/longform",
+    "link alternate x-default: https://news.example.test/en/news/longform",
+    "meta og:type: article",
+    "meta og:title: بناء الخط الرابع",
+    "meta og:description: قصة عشر سنوات من الحفر تحت القاهرة.",
+    "meta og:url: https://news.example.test/ar/news/longform",
+    "meta og:site_name: أخبار المثال",
+    "meta og:locale: ar",
+    "meta og:locale:alternate: en",
+    "meta og:image: https://api.example.test/api/storage/public/acme/img-metro/1200x630/cairo-metro-line-4.jpg?v=v1abc",
+    "meta og:image:width: 1200",
+    "meta og:image:height: 630",
+    "meta og:image:alt: آلة حفر الأنفاق",
+    "meta article:published_time: 2026-11-20T09:00:00+02:00",
+    "meta article:tag: مترو القاهرة",
+    "meta twitter:card: summary_large_image",
+    "meta twitter:site: @examplenews",
+    "meta twitter:title: بناء الخط الرابع",
+    "meta twitter:description: قصة عشر سنوات من الحفر تحت القاهرة.",
+    "meta twitter:image: https://api.example.test/api/storage/public/acme/img-metro/1200x630/cairo-metro-line-4.jpg?v=v1abc",
+    "meta twitter:image:alt: آلة حفر الأنفاق"
+  ],
+  "headings": [
+    "h1: كيف بني الخط الرابع",
+    "h2: الحفر",
+    "h3: عنوان داخلي",
+    "h3: النفق",
+    "h4: الأرقام",
+    "h2: الافتتاح"
+  ],
+  "images": [
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-metro/1280x720/cairo-metro-line-4.jpg?v=v1abc",
+      "width": "1280",
+      "height": "720",
+      "alt": "آلة حفر الأنفاق",
+      "loading": "eager",
+      "fetchpriority": "high",
+      "sizes": "(min-width: 1280px) 1280px, 100vw",
+      "srcset": "6: https://api.example.test/api/storage/public/acme/img-metro/320x180/cairo-metro-line-4.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-metro/1920x1080/cairo-metro-line-4.jpg?v=v1abc 1920w",
+      "sources": [
+        "image/webp: 6: https://api.example.test/api/storage/public/acme/img-metro/320x180/cairo-metro-line-4.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-metro/1920x1080/cairo-metro-line-4.webp?v=v1abc 1920w"
+      ]
+    },
+    {
+      "tag": "img",
+      "src": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+      "width": "1280",
+      "height": "854",
+      "alt": "نفق",
+      "loading": "lazy",
+      "sizes": "(min-width: 960px) 960px, 100vw",
+      "srcset": "5: https://api.example.test/api/storage/public/acme/img-station/320x213/station.jpg?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc 1280w",
+      "sources": [
+        "image/webp: 5: https://api.example.test/api/storage/public/acme/img-station/320x213/station.webp?v=v1abc 320w … https://api.example.test/api/storage/public/acme/img-station/1280x854/station.webp?v=v1abc 1280w"
+      ]
+    }
+  ],
+  "media": [],
+  "times": [
+    "datePublished: 2026-11-20T09:00:00+02:00"
+  ],
+  "links": [
+    "author: سارة عادل → https://news.example.test/ar/authors/sara-adel",
+    "tag: مترو القاهرة → https://news.example.test/ar/tags/cairo-metro"
+  ],
+  "jsonLd": {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "url": "https://news.example.test/ar/news/longform",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://news.example.test/ar/news/longform"
+    },
+    "headline": "كيف بني الخط الرابع",
+    "description": "قصة عشر سنوات من الحفر تحت القاهرة.",
+    "image": [
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-metro/1200x675/cairo-metro-line-4.jpg?v=v1abc",
+        "width": 1200,
+        "height": 675,
+        "creditText": "Photo: A. Hassan / Agency",
+        "license": "https://example.test/license",
+        "acquireLicensePage": "https://example.test/licensing"
+      },
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-metro/1200x900/cairo-metro-line-4.jpg?v=v1abc",
+        "width": 1200,
+        "height": 900,
+        "creditText": "Photo: A. Hassan / Agency",
+        "license": "https://example.test/license",
+        "acquireLicensePage": "https://example.test/licensing"
+      },
+      {
+        "@type": "ImageObject",
+        "url": "https://api.example.test/api/storage/public/acme/img-metro/1200x1200/cairo-metro-line-4.jpg?v=v1abc",
+        "width": 1200,
+        "height": 1200,
+        "creditText": "Photo: A. Hassan / Agency",
+        "license": "https://example.test/license",
+        "acquireLicensePage": "https://example.test/licensing"
+      },
+      {
+        "@type": "ImageObject",
+        "contentUrl": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+        "url": "https://api.example.test/api/storage/public/acme/img-station/1280x854/station.jpg?v=v1abc",
+        "width": 1280,
+        "height": 854,
+        "description": "نفق"
+      }
+    ],
+    "author": [
+      {
+        "@type": "Person",
+        "name": "سارة عادل",
+        "url": "https://news.example.test/ar/authors/sara-adel"
+      }
+    ],
+    "datePublished": "2026-11-20T09:00:00+02:00",
+    "keywords": [
+      "مترو القاهرة"
+    ],
+    "inLanguage": "ar",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Example News",
+      "url": "https://news.example.test",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://news.example.test/logo.png",
+        "width": 600,
+        "height": 60
+      }
+    },
+    "articleBody": "بدأ كل شيء في ٢٠١٦.\n\nالحفر\n\nعنوان داخلي\nآلات ضخمة.\n\nالنفق\n\nالأرقام\n\nالافتتاح\n\nالنهاية."
+  }
+}

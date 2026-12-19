@@ -1,0 +1,67 @@
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inject IModuleDialogs ModuleDialogs
+@inject IStringLocalizer<EditorDialogPart> L
+
+@*
+  "Editor dialog" in the field builder (P30): the dialog that edits this field's content instead of the generic editor,
+  picked from the dialogs installed for the user that declare "editor:content" (IModuleDialogs.FindProviders: read from
+  the catalog, no module is loaded), never typed. A stored id the catalog no longer offers stays selected, marked, and
+  is saved back as it is. Kept a part of its own so the future "Editor" step (dialog settings, P31) can host it.
+*@
+
+@{
+  var options = EditorDialogs.Options(ModuleDialogs, Value);
+  var current = options.FirstOrDefault(o => o.Id == Value?.Trim());
+  var flagged = current is { Availability: not EditorDialogs.Availability.Available };
+  var describedBy = flagged ? $"{Id}-help {Id}-note" : $"{Id}-help";
+}
+<div class="mud-input-control">
+  <label class="mud-input-label" for="@Id">@L["Editor dialog"]</label>
+  <div class="mud-input-wrapper mud-input-wrapper--select">
+    <select id="@Id" class="mud-input-slot" value="@(current?.Id ?? "")" @onchange="Changed"
+            aria-describedby="@describedBy" aria-invalid="@(flagged ? "true" : null)">
+      <option value="">@L["The generic editor (Edit content)"]</option>
+      @foreach (var o in options)
+      {
+        <option value="@o.Id">@Label(o)</option>
+      }
+    </select>
+  </div>
+  <div id="@($"{Id}-help")" class="mud-input-helper-text">
+    @(options.Count == 0
+        ? L["No installed module offers a content editor yet, so the generic editor is used."]
+        : L["Another module's dialog that edits this field instead of the generic editor. Only dialogs that declare editor:content are listed."])
+  </div>
+  @if (current is { Availability: EditorDialogs.Availability.Unavailable })
+  {
+    <div id="@($"{Id}-note")" class="mud-input-helper-text df-warn-text" role="status">@L["This dialog is not available: its module is not installed, or not for you. The field keeps it; until it is available, the generic editor is used."]</div>
+  }
+  else if (current is { Availability: EditorDialogs.Availability.NotAnEditor })
+  {
+    <div id="@($"{Id}-note")" class="mud-input-helper-text df-warn-text" role="status">@L["This dialog does not declare editor:content, so it may not accept a field's content. The field keeps it."]</div>
+  }
+  else if (current is { ReadOnly: false })
+  {
+    <div class="mud-input-helper-text">@L["This dialog does not declare read-only support: where the values may not be changed, its button in the Studio is disabled."]</div>
+  }
+</div>
+
+@code {
+  /// <summary>The field's editor dialog id; null: the generic editor.</summary>
+  [Parameter] public string? Value { get; set; }
+
+  [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+  /// <summary>The id of the select.</summary>
+  [Parameter] public string Id { get; set; } = "fb-dialog";
+
+  private string Label(EditorDialogs.Option o) => o.Availability switch
+  {
+    EditorDialogs.Availability.Available => o.Title is { Length: > 0 } title ? $"{L[title]} ({o.Id})" : o.Id,
+    EditorDialogs.Availability.NotAnEditor => $"{o.Id} ({L["not a content editor"]})",
+    _ => $"{o.Id} ({L["not available"]})"
+  };
+
+  private Task Changed(ChangeEventArgs e) =>
+    ValueChanged.InvokeAsync(e.Value?.ToString() is { Length: > 0 } id ? id : null);
+}

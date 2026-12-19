@@ -1,0 +1,56 @@
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inject IStringLocalizer<FormModeSwitcher> L
+
+@*
+  The form mode switcher in an editor's header: the whole form and the field's own modes. Choosing one shows the form in
+  that mode at once and keeps the choice for this user and this field (IFormModePreferences: the Platform's user
+  preferences on the server, else this session). Hidden when the field has no modes of its own.
+*@
+
+@if (Field.FormModes is { Count: > 0 } modes)
+{
+  <div class="df-mode-switch">
+    <label class="mud-input-label" for="@_id">@L["Form"]</label>
+    <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+      <select id="@_id" class="mud-input-slot" value="@Mode" @onchange="ChangedAsync" aria-describedby="@($"{_id}-hint")">
+        <option value="@FormModeView.Full">@L["Whole form"]@(Field.DefaultFormMode is null ? $" ({L["default"]})" : "")</option>
+        @foreach (var mode in modes)
+        {
+          <option value="@mode.Key">@mode.Label@(mode.Key == Field.DefaultFormMode ? $" ({L["default"]})" : "")</option>
+        }
+      </select>
+    </div>
+    <span id="@($"{_id}-hint")" class="mud-typography mud-typography-caption mn-muted" aria-live="polite">@Hint</span>
+  </div>
+}
+
+@code {
+  /// <summary>The field whose modes are offered.</summary>
+  [Parameter, EditorRequired] public FieldSnapshot Field { get; set; } = default!;
+
+  /// <summary>The mode shown.</summary>
+  [Parameter] public string Mode { get; set; } = FormModeView.Full;
+
+  [Parameter] public EventCallback<string> ModeChanged { get; set; }
+
+  /// <summary>Where the choice is kept; null: not kept (a preview of an unsaved draft).</summary>
+  [Parameter] public IFormModePreferences? Preferences { get; set; }
+
+  private readonly string _id = $"df-mode-{Guid.NewGuid():n}"[..16];
+  private string? _note;
+
+  private string? Hint => _note ?? Field.FormModes?.FirstOrDefault(m => m.Key == Mode)?.Description;
+
+  private async Task ChangedAsync(ChangeEventArgs e)
+  {
+    var mode = e.Value?.ToString() ?? FormModeView.Full;
+    _note = null;
+    Mode = mode;
+    await ModeChanged.InvokeAsync(mode);
+    if (Preferences is null) return;
+    // The default needs no preference: forget the choice so a later default applies.
+    var keep = mode == FormModeView.Resolve(Field, null) ? null : mode;
+    if (!await Preferences.SetAsync(Field.Key, keep))
+      _note = L["Your choice is kept for this session only."];
+  }
+}

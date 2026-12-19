@@ -1,0 +1,450 @@
+@attribute [ClientDialog("Module.DynamicFields/edit-image", Title = "Edit image", MaxWidth = "900px", Provides = new[] { EditorDialogs.Capability, EditorDialogs.ReadOnlyCapability })]
+@using System.Globalization
+@using System.Text.Json
+@using Microsoft.AspNetCore.Components.Forms
+@using soft.square.net.DynamicFields.Rendering
+@using soft.square.net.Module.DynamicFields.Dialogs
+@inherits DynamicFieldsPageBase
+@inject IModuleDialogs ModuleDialogs
+@inject IServiceProvider Services
+
+@*
+  Dialog "Module.DynamicFields/edit-image": an image with its alternative text, description and keywords. On one side the
+  picture: chosen from the media library or the files (picker:asset: Module.Media's when installed, else Storage's),
+  uploaded into a folder (Module.Storage/save-file) or removed; with neither module, its file id is typed. On the other
+  side its texts. Picking a file the media library knows fills an empty description and keywords from it; an empty
+  alternative text shows, and publishes, the library's (MD2).
+    parameters  { field: "block.image", version?, content?: {...}, style?: {...}, nodeId?, culture?: "ar", postId?,
+                  suggestions?, readOnly?, reason?, focus?, value?: "photo" (only that image and its texts: how the content
+                  form opens it), definition?: the field as published (a draft has none to load), files?, concepts? }
+    result      without value: { field, version, nodeId, content, style }, checked by the server ("editor:content", so a
+                field may name it as its editor dialog); the node's other values and style are below the image.
+                with value: { content, files, concepts }, the values as typed; the node is checked when it is saved.
+*@
+
+<div class="mud-dialog-content df-editor df-image-dialog">
+  @if (_state is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@(Error ?? L["Loading the field…"])</p>
+  }
+  else if (Image is not { } image)
+  {
+    <p class="mud-typography mud-typography-body2" role="alert">@L["This field has no image value."]</p>
+  }
+  else
+  {
+    @if (_readOnly)
+    {
+      <p class="df-readonly-note" role="status">@(_reason ?? L["You can read these values, not change them."])</p>
+    }
+    @if (_issues.Count > 0)
+    {
+      <p class="mn-error df-issue-summary" role="alert">@L["Fix {0} value(s) before saving.", _issues.Count]</p>
+    }
+    <div class="df-image-edit">
+      <fieldset class="df-form-set df-image-side" disabled="@_readOnly">
+        <legend class="mud-input-label">@L[image.Property.Label]@(image.Required ? " *" : "")</legend>
+        @if (WithdrawnAsset.FromText(image.Text) is { } withdrawn)
+        {
+          <div class="df-withdrawn-box">
+            <strong>@WithdrawnAsset.Label(CultureInfo.CurrentUICulture.Name)</strong>
+            <span>@(withdrawn.Reason switch { "legal" => L["Withdrawn for a legal reason."], "rights" => L["Withdrawn: the rights to use it ended."], _ => L["Withdrawn by an editorial decision."] })</span>
+            <span>@L["Replace it before publishing again."]</span>
+          </div>
+        }
+        else if (FileId is { } id)
+        {
+          <ImagePreview FileId="@id" KnownUrl="@_state.Files.GetValueOrDefault(id)?.PublicUrl" Alt="@AltText" />
+          @if (_state.Files.GetValueOrDefault(id) is { } known)
+          {
+            <FileChip File="known" />
+          }
+        }
+        else
+        {
+          <p class="df-image-missing df-image-preview" aria-hidden="true">🖼</p>
+        }
+
+        @if (!_readOnly)
+        {
+          <div class="df-item-actions">
+            @if (Picker is not null)
+            {
+              <button type="button" id="df-image-choose" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@_uploading" @onclick="PickAsync">@L["Choose from library…"]</button>
+            }
+            @if (CanUpload)
+            {
+              <label class="mud-button-root mud-button-outlined mud-button-primary mud-button-small df-upload">
+                @(_uploading ? L["Uploading…"] : L["Upload…"])
+                <InputFile class="mn-sr-only" accept="@string.Join(",", Accept)" OnChange="UploadAsync" disabled="@_uploading" />
+              </label>
+            }
+            @if (image.Text.Trim().Length > 0)
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@_uploading" @onclick="Remove">@L["Remove"]</button>
+            }
+          </div>
+          @if (_uploaded)
+          {
+            <p class="mud-input-helper-text" role="status">@L["Published pages can only show images from public folders."]</p>
+          }
+        }
+        @if (Picker is null)
+        {
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input class="mud-input-slot" dir="ltr" maxlength="128" aria-label="@L["File id"]" placeholder="@L["file id"]"
+                   value="@(WithdrawnAsset.FromText(image.Text) is null ? image.Text : "")" @onchange="e => image.Text = e.Value?.ToString() ?? string.Empty" />
+          </div>
+        }
+        @if (_problem is not null)
+        {
+          <p class="mud-input-helper-text mn-error" role="alert">@_problem</p>
+        }
+        @if (_issues.GetValueOrDefault($"/content/{image.Property.Key}") is { } issue)
+        {
+          <p class="mud-input-helper-text mn-error" role="alert">@issue</p>
+        }
+      </fieldset>
+      <div class="df-image-texts">
+        @if (TextKeys.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["This image has no alternative text, description or keywords value."]</p>
+        }
+        else
+        {
+          <ContentEditorForm State="_state" Issues="_issues" Only="TextKeys" Chips="ChipKeys" ShowHeader="false" ShowSummary="false"
+                             ReadOnly="_readOnly" Suggestions="_suggestions" PostId="@_postId" Culture="@_culture" Rendered="Sync"
+                             Focus="@_focus" FocusOnIssues="true" />
+        }
+      </div>
+    </div>
+    @if (!ValueMode && HasRest)
+    {
+      <h3 class="mud-typography mud-typography-subtitle2 df-group">@L["Other values"]</h3>
+      <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" Exclude="Used" Group="@_group" ShowHeader="false" ShowSummary="false"
+                         StyleOpen="_styleOpen" ReadOnly="_readOnly" Suggestions="_suggestions" PostId="@_postId" Culture="@_culture" Rendered="Sync"
+                         RichTextReadOnly="_richTextReadOnly" RichTextReason="@_richTextReason" RichTextLevel="@_richTextLevel" />
+    }
+    else
+    {
+      @foreach (var other in OtherIssues)
+      {
+        <p class="mn-error" role="alert">@other</p>
+      }
+    }
+  }
+</div>
+<div class="mud-dialog-actions">
+  @if (_readOnly)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="Dialog.Cancel">@L["Close"]</button>
+  }
+  else
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
+            disabled="@(Image is null || Busy || _uploading)" @onclick="SaveAsync">@(ValueMode ? L["OK"] : L["Save"])</button>
+  }
+</div>
+
+@code {
+  private const string SaveFileDialog = "Module.Storage/save-file";
+
+  /// <summary>The largest image uploaded through this dialog (it goes to Storage's dialog as one piece).</summary>
+  public const long MaxUploadBytes = 25 * 1024 * 1024;
+
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(string? Field, int? Version, FieldSnapshot? Definition, JsonElement? Content, JsonElement? Style,
+    string? NodeId, string? Value, string? Group, Dictionary<string, List<string>?>? Suggestions, JsonElement? PostId, string? Culture,
+    string? Focus, bool? ReadOnly, string? Reason, bool? RichTextReadOnly, string? RichTextReason, string? RichTextLevel,
+    List<PickedFile>? Files, Dictionary<string, string>? Concepts);
+
+  private sealed record Picked(IReadOnlyList<string>? Ids, IReadOnlyList<PickedItem>? Items, IReadOnlyList<PickedFile>? Files);
+
+  private sealed record Saved(string? Id, string? Name, long? Size, string? ContentType);
+
+  private ContentEditorState? _state;
+  private string? _imageKey;
+  private ImageTexts.Keys _keys = new(null, null, null);
+  private bool _valueMode;
+  private string _nodeId = "";
+  private string? _group;
+  private string? _culture;
+  private string? _postId;
+  private string? _focus;
+  private IReadOnlyDictionary<string, IReadOnlyList<string>>? _suggestions;
+  private bool _readOnly;
+  private string? _reason;
+  private bool _richTextReadOnly;
+  private string? _richTextReason;
+  private string _richTextLevel = "full";
+  private bool _styleOpen;
+  private bool _uploading;
+  private bool _uploaded;
+  private string? _problem;
+  private string? _shown;
+
+  /// <summary>What this dialog last filled in from the media library: replaced by the next pick's, unlike the author's words.</summary>
+  private string? _filledDescription;
+  private List<string>? _filledKeywords;
+
+  private Dictionary<string, string> _issues = [];
+  private List<string> _otherIssues = [];
+
+  private bool ValueMode => _valueMode;
+  private ContentEditorState.ValueState? Image => _state?.Value(_imageKey);
+  private string? FileId => Image?.Text.Trim() is { Length: > 0 } id && WithdrawnAsset.FromText(id) is null ? id : null;
+  private IReadOnlyList<string> TextKeys => [.. new[] { _keys.Alt, _keys.Description, _keys.Keywords }.OfType<string>()];
+  private IReadOnlyList<string> ChipKeys => _keys.Keywords is { } keywords && _state?.Value(keywords) is { Multiple: true } ? [keywords] : [];
+  private IReadOnlyList<string> Used => [.. TextKeys.Append(_imageKey ?? "")];
+  private bool HasRest => _state is { } state && (state.Styles.Count > 0 || state.Values.Any(v => !Used.Contains(v.Property.Key)));
+  private IReadOnlyList<string> OtherIssues => Error is null ? _otherIssues : [Error, .. _otherIssues];
+
+  private string AltText => _state?.Value(_keys.Alt) is { } alt ? (alt.Text.Trim() is { Length: > 0 } own ? own : _state.Inherited(alt) ?? "") : "";
+
+  private IReadOnlyList<string> Accept => Image?.Property.Accept is { Count: > 0 } accept ? [.. accept] : ["image/*"];
+
+  private Pickers.Picker? Picker => Image is { } image && image.Property.Widget != "id"
+    ? Pickers.For(ModuleDialogs, PropertyKind.Asset, image.Property.Picker) : null;
+
+  private bool CanUpload => ModuleDialogs.IsAvailable(SaveFileDialog);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    if (parameters is null || (parameters.Definition is null && string.IsNullOrWhiteSpace(parameters.Field)))
+    {
+      Error = L["No field to edit: open the dialog with {{ field: \"<key>\" }}."];
+      StateHasChanged();
+      return;
+    }
+    var field = parameters.Definition;
+    if (field is null && !await RunAsync(async () => field = (await Api.GetFieldVersionAsync(parameters.Field!, parameters.Version ?? 0)).Field, toast: false))
+      return;
+    Open(field!, parameters);
+    StateHasChanged();
+    // Opened on a saved node (a field's editor dialog), only the file's id is known: ask Storage for its name.
+    if (FileId is { } id && !_state!.Files.ContainsKey(id) && await FileLinks.DescribeAsync(Services, id) is { } file
+        && _state.Files.TryAdd(id, file))
+      StateHasChanged();
+  }
+
+  private void Open(FieldSnapshot field, Parameters parameters)
+  {
+    _state = new ContentEditorState(field, parameters.Content, parameters.Style);
+    foreach (var file in parameters.Files ?? [])
+      if (file.Id is { Length: > 0 }) _state.Files[file.Id] = file;
+    foreach (var (id, name) in parameters.Concepts ?? []) _state.ConceptNames[id] = name;
+    _valueMode = !string.IsNullOrWhiteSpace(parameters.Value);
+    _focus = string.IsNullOrWhiteSpace(parameters.Focus) ? null : parameters.Focus.Trim();
+    _imageKey = ImageKeyOf(field, _valueMode ? parameters.Value!.Trim() : _focus);
+    _keys = _imageKey is null ? new(null, null, null) : FormModeView.ImageTextsOf(field.SchemaType, field.Properties, _imageKey);
+    _nodeId = NodeIds.OrNew(parameters.NodeId);
+    _group = field.Groups?.Any(g => g.Key == parameters.Group) == true ? parameters.Group : null;
+    _culture = string.IsNullOrWhiteSpace(parameters.Culture) ? null : parameters.Culture.Trim();
+    if (_culture is not null) _state.Language = _culture;
+    _postId = soft.square.net.Module.DynamicFields.Suggestions.SuggestedChips.PostIdOf(parameters.PostId);
+    _suggestions = ContentEditorForm.CleanSuggestions(parameters.Suggestions);
+    _readOnly = parameters.ReadOnly == true;
+    _reason = string.IsNullOrWhiteSpace(parameters.Reason) ? null : parameters.Reason.Trim();
+    _richTextReadOnly = parameters.RichTextReadOnly == true;
+    _richTextReason = string.IsNullOrWhiteSpace(parameters.RichTextReason) ? null : parameters.RichTextReason.Trim();
+    _richTextLevel = parameters.RichTextLevel?.Trim().ToLowerInvariant() is "basic" ? "basic" : "full";
+    _styleOpen = parameters.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
+    _shown = Snapshot();
+  }
+
+  /// <summary>
+  /// The image value to edit: the one asked for (the value key, or the image a focused text belongs to), else the one with
+  /// the image widget, else a single images-only file, else the first single file.
+  /// </summary>
+  public static string? ImageKeyOf(FieldSnapshot field, string? asked)
+  {
+    static bool IsFile(FieldProperty p) => p.Kind == PropertyKind.Asset && p.Multiple != true;
+    var files = field.Properties.Where(IsFile).ToList();
+    if (asked is not null)
+    {
+      if (files.Any(f => f.Key == asked)) return asked;
+      if (files.FirstOrDefault(f => FormModeView.ImageTextsOf(field.SchemaType, field.Properties, f.Key) is var k
+            && (k.Alt == asked || k.Description == asked || k.Keywords == asked)) is { } owner) return owner.Key;
+    }
+    return FormModeView.For(field, FormModeView.Full).Items.FirstOrDefault(i => i.Widget == FormModeView.Image)?.Property.Key
+      ?? files.FirstOrDefault(p => FormModeView.TakesImagesOnly(p.Accept))?.Key
+      ?? files.FirstOrDefault()?.Key;
+  }
+
+  private string Snapshot() => _state is null ? "" : _state.Typed().ToJsonString();
+
+  /// <summary>A form changed a value the other side shows: render both again (each only renders itself on its own events).</summary>
+  private void Sync()
+  {
+    var now = Snapshot();
+    if (now == _shown) return;
+    _shown = now;
+    StateHasChanged();
+  }
+
+  private async Task PickAsync()
+  {
+    if (Picker is not { } picker || Image is not { } image) return;
+    var selected = FileId is { } current ? new[] { current } : [];
+    object parameters = picker.ByCapability
+      ? new { multiple = false, selected, accept = string.Join(",", Accept) }
+      : new { multiple = false, selected, accept = Accept };
+    _problem = null;
+    var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
+    if (result.Canceled || result.As<Picked>() is not { Ids: [var id, ..] } picked) return;
+    var file = picked.Files?.FirstOrDefault(f => f.Id == id)
+      ?? (picked.Items?.FirstOrDefault(i => i.Id == id) is { } item ? new PickedFile(item.Id, item.Text, PublicUrl: item.Url) : null);
+    _uploaded = false;
+    Choose(id, file);
+  }
+
+  private async Task UploadAsync(InputFileChangeEventArgs e)
+  {
+    if (Image is null || e.FileCount == 0) return;
+    var file = e.File;
+    _problem = null;
+    if (!ContentChecks.Accepts(Accept, new PickedFile("", file.Name, ContentType: file.ContentType)))
+    {
+      _problem = L["{0} takes only {1}; {2} is not one of them.", L[Image.Property.Label].Value, string.Join(", ", Accept), file.Name];
+      return;
+    }
+    if (file.Size > MaxUploadBytes)
+    {
+      _problem = L["Images up to {0} MB can be uploaded here; add larger ones in Files.", MaxUploadBytes / (1024 * 1024)];
+      return;
+    }
+    _uploading = true;
+    try
+    {
+      byte[] bytes;
+      using (var memory = new MemoryStream())
+      {
+        await using var stream = file.OpenReadStream(MaxUploadBytes);
+        await stream.CopyToAsync(memory);
+        bytes = memory.ToArray();
+      }
+      var result = await ModuleDialogs.ShowAsync(SaveFileDialog, new { name = file.Name, base64 = Convert.ToBase64String(bytes), contentType = file.ContentType });
+      if (result.Canceled || result.As<Saved>() is not { Id: { Length: > 0 } id } saved) return;
+      Choose(id, new PickedFile(id, saved.Name ?? file.Name, saved.Size ?? file.Size, saved.ContentType ?? file.ContentType));
+      _uploaded = true;
+    }
+    catch (Exception ex) when (ex is IOException or ModuleDialogException)
+    {
+      _problem = ex.Message;
+    }
+    finally
+    {
+      _uploading = false;
+    }
+  }
+
+  private void Choose(string id, PickedFile? file)
+  {
+    if (Image is not { } image || _state is null) return;
+    image.Text = id;
+    if (file is not null) _state.Files[id] = file;
+    FillFromLibrary(file?.Media);
+    _issues.Remove($"/content/{image.Property.Key}");
+  }
+
+  private void Remove()
+  {
+    if (Image is not { } image) return;
+    image.Text = string.Empty;
+    _uploaded = false;
+    _problem = null;
+    FillFromLibrary(null);
+  }
+
+  private string Language => _state?.Language is { Length: > 0 } language ? language : CultureInfo.CurrentUICulture.Name;
+
+  /// <summary>
+  /// The description and keywords the media library has of the picked file, into the values that are empty or still hold
+  /// what the previous pick filled. The alternative text is left to inherit it (MD2).
+  /// </summary>
+  private void FillFromLibrary(PickedMedia? media)
+  {
+    if (_state is null) return;
+    var culture = Language;
+    var primary = culture.Split('-')[0];
+    if (_state.Value(_keys.Description) is { } description && (description.Text.Trim().Length == 0 || description.Text == _filledDescription))
+    {
+      var text = (media?.Texts?.FirstOrDefault(t => string.Equals(t.Language, culture, StringComparison.OrdinalIgnoreCase))
+        ?? media?.Texts?.FirstOrDefault(t => string.Equals(t.Language, primary, StringComparison.OrdinalIgnoreCase)))?.Description?.Trim();
+      description.Text = text ?? "";
+      _filledDescription = string.IsNullOrEmpty(text) ? null : text;
+    }
+    if (_state.Value(_keys.Keywords) is not { } keywords) return;
+    var current = keywords.Multiple ? keywords.Items.Where(i => i.Trim().Length > 0).ToList() : keywords.Text.Trim() is { Length: > 0 } one ? [one] : [];
+    if (current.Count > 0 && (_filledKeywords is null || !current.SequenceEqual(_filledKeywords))) return;
+    var arabic = primary.Equals("ar", StringComparison.OrdinalIgnoreCase);
+    var found = (media?.Keywords ?? [])
+      .Select(k => (Id: k.Id.ToString(CultureInfo.InvariantCulture), Name: (arabic ? k.NameAr ?? k.NameEn : k.NameEn ?? k.NameAr)?.Trim()))
+      .ToList();
+    foreach (var (id, name) in found)
+      if (name is { Length: > 0 }) _state.ConceptNames[id] = name;
+    var filled = keywords.Property.Kind == PropertyKind.Keyword
+      ? found.Select(k => k.Id).ToList()
+      : found.Select(k => k.Name ?? "").Where(n => n.Length > 0).ToList();
+    if (keywords.Multiple)
+    {
+      keywords.Items.Clear();
+      keywords.Items.AddRange(filled.Count > 0 ? filled : [""]);
+    }
+    else keywords.Text = keywords.Property.Kind == PropertyKind.Keyword ? filled.FirstOrDefault() ?? "" : string.Join(", ", filled);
+    _filledKeywords = keywords.Multiple ? filled : keywords.Text.Length > 0 ? [keywords.Text] : [];
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_state is null || Image is null || _readOnly) return;
+    _issues = [];
+    _otherIssues = [];
+    Error = null;
+
+    if (ValueMode)
+    {
+      // Only the image and its texts: the node is checked, by the server too, when it is saved.
+      var used = Used;
+      foreach (var check in _state.Checks())
+        if (NodeChecks.OwnerKey(check.Path) is { } key && used.Contains(key)) _issues.TryAdd(check.Path, L[check.Text, check.Args]);
+      if (_issues.Count == 0) Dialog.Close(new { content = _state.Typed(), files = _state.Files.Values, concepts = _state.ConceptNames });
+      return;
+    }
+
+    var content = _state.Content();
+    var style = _state.Style();
+    var checks = new NodeChecks(_state, FormModeView.Full, _group, L).Required();
+    if (!checks.Ok)
+    {
+      Show(checks);
+      return;
+    }
+    ContentReport? report = null;
+    var checkedOk = await RunAsync(async () => report = await Api.ValidateNodeAsync(new NodeValues
+    {
+      Field = _state.Field.Key,
+      FieldVersion = _state.Field.Version,
+      Content = JsonSerializer.SerializeToElement(content),
+      Style = JsonSerializer.SerializeToElement(style)
+    }), toast: false);
+    if (!checkedOk || report is null) return;
+    if (!checks.Server(report).Ok)
+    {
+      Show(checks);
+      return;
+    }
+    Dialog.Close(new { field = _state.Field.Key, version = _state.Field.Version, nodeId = _nodeId, content, style });
+  }
+
+  private void Show(NodeChecks checks)
+  {
+    _issues = checks.Issues;
+    _otherIssues = checks.Other;
+    if (checks.StyleIssue) _styleOpen = true;
+  }
+}

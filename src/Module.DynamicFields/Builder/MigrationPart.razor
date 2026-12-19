@@ -1,0 +1,325 @@
+@using System.Text.Json
+@using soft.square.net.ModularBlazor.Abstractions.Shell
+@inject IHttpClientFactory HttpClients
+@inject IStringLocalizer<MigrationPart> L
+
+@*
+  "How stored values move" on the builder's Review step (proposal #22): the migration spec the next version is published
+  with, as a list of steps. What a step reads is picked from the newest published version's keys, what it writes from the
+  draft's: never typed. The dry run asks the server to try the saved draft's spec on a sample made from that version and
+  shows the check, what changed and what the new version would refuse. Content applies the published spec to each post.
+*@
+
+<section class="df-migration" aria-labelledby="@($"{Id}-h")">
+  <h3 id="@($"{Id}-h")" class="mud-typography mud-typography-subtitle2">@L["How stored values move from version {0}", LatestVersion]</h3>
+  <p class="mud-typography mud-typography-body2 mn-muted">@L["Content made with version {0} moves to the new version by these steps, in order. Publishing keeps them with the version; Content applies them to each post and keeps a revision of it.", LatestVersion]</p>
+
+  @if (State.Migration is null)
+  {
+    <div class="mn-row-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="StartAsync" disabled="@(_old is null)">@L["Write a migration"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="SuggestAsync" disabled="@(_old is null)"
+              title="@L["Drops the values the draft no longer has and adds a default for each new required value"]">@L["Start from the differences"]</button>
+    </div>
+    @if (_loadError is not null) { <p class="mud-input-helper-text df-warn-text" role="status">@_loadError</p> }
+  }
+  else
+  {
+    var ops = State.Migration.Ops ?? [];
+    <ol class="df-migration-ops">
+      @for (var i = 0; i < ops.Count; i++)
+      {
+        var index = i;
+        var op = ops[i];
+        var at = $"{Id}-{i}";
+        var scope = op.Scope ?? "content";
+        <li class="df-migration-op mud-paper mud-elevation-0">
+          @if (op.Op == "wrap")
+          {
+            <span>@L["Step {0}: the children {1} go into a new {2} (version {3}).", i + 1, op.Fields is null ? L["all"].Value : string.Join(", ", op.Fields), op.Field ?? "", op.Version ?? 0]</span>
+          }
+          else
+          {
+            <div class="df-migration-row">
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="@($"{at}-op")">@L["Step {0}", i + 1]</label>
+                <div class="mud-input-wrapper mud-input-wrapper--select">
+                  <select id="@($"{at}-op")" class="mud-input-slot" value="@op.Op" @onchange="e => ChangeOpAsync(index, e.Value?.ToString())">
+                    @foreach (var name in MigrationEditor.Ops) { <option value="@name">@OpLabel(name)</option> }
+                  </select>
+                </div>
+              </div>
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="@($"{at}-scope")">@L["In"]</label>
+                <div class="mud-input-wrapper mud-input-wrapper--select">
+                  <select id="@($"{at}-scope")" class="mud-input-slot" value="@scope" @onchange="e => ScopeAsync(index, e.Value?.ToString())">
+                    <option value="content">@L["the values"]</option>
+                    <option value="style">@L["the style"]</option>
+                  </select>
+                </div>
+              </div>
+              @if (MigrationEditor.Reads(op.Op))
+              {
+                <KeyPicker Id="@($"{at}-from")" Label="@L["From"]" Value="@op.From" Options="@MigrationEditor.OldKeys(_old, scope)"
+                           Empty="@L["Choose a value of version {0}", LatestVersion]" ValueChanged="v => EditAsync(index, o => o.From = v)" />
+              }
+              @if (MigrationEditor.Writes(op.Op))
+              {
+                <KeyPicker Id="@($"{at}-to")" Label="@(op.Op == "setDefault" ? L["Fill"] : L["To"])" Value="@op.To" Options="@MigrationEditor.NewKeys(State, scope)"
+                           Empty="@L["Choose a value of the draft"]" ValueChanged="v => EditAsync(index, o => o.To = v)" />
+              }
+              @if (op.Op == "setDefault")
+              {
+                var target = scope == "content" ? MigrationEditor.Target(State, op.To) : null;
+                var text = MigrationEditor.DefaultText(op.Value);
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{at}-value")">@L["With"]</label>
+                  <div class="mud-input-wrapper @(target?.Kind is PropertyKind.Boolean or PropertyKind.Choice ? "mud-input-wrapper--select" : "")">
+                    @if (target?.Kind == PropertyKind.Boolean)
+                    {
+                      <select id="@($"{at}-value")" class="mud-input-slot" value="@text" @onchange="e => SetDefaultAsync(index, e.Value?.ToString())">
+                        <option value="">@L["Choose"]</option>
+                        <option value="true">@L["Yes"]</option>
+                        <option value="false">@L["No"]</option>
+                      </select>
+                    }
+                    else if (target?.Kind == PropertyKind.Choice)
+                    {
+                      <select id="@($"{at}-value")" class="mud-input-slot" value="@text" @onchange="e => SetDefaultAsync(index, e.Value?.ToString())">
+                        <option value="">@L["Choose"]</option>
+                        @foreach (var option in Options(target)) { <option value="@option">@option</option> }
+                      </select>
+                    }
+                    else
+                    {
+                      <input id="@($"{at}-value")" class="mud-input-slot" value="@text" @onchange="e => SetDefaultAsync(index, e.Value?.ToString())"
+                             inputmode="@(target?.Kind is PropertyKind.Integer or PropertyKind.Decimal ? "decimal" : null)" />
+                    }
+                  </div>
+                </div>
+              }
+              @if (op.Op == "split")
+              {
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{at}-sep")">@L["Cut text at"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{at}-sep")" class="mud-input-slot" dir="ltr" value="@op.Separator" @onchange="e => EditAsync(index, o => o.Separator = e.Value?.ToString() is { Length: > 0 } s ? s : null)" /></div>
+                  <div class="mud-input-helper-text">@L["A list is split by position. The last part keeps the rest of the text."]</div>
+                </div>
+                @for (var p = 0; p < (op.Into?.Count ?? 0); p++)
+                {
+                  var part = p;
+                  <KeyPicker Id="@($"{at}-into-{p}")" Label="@L["Part {0} to", p + 1]" Value="@op.Into![p].To" Options="@MigrationEditor.NewKeys(State, scope)"
+                             Empty="@L["Choose a value of the draft"]" ValueChanged="v => PartAsync(index, part, v)" />
+                }
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                        @onclick="() => AddPartAsync(index)">@L["Add a part"]</button>
+              }
+              @if (op.Op == "convert")
+              {
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{at}-kind")">@L["Into"]</label>
+                  <div class="mud-input-wrapper mud-input-wrapper--select">
+                    <select id="@($"{at}-kind")" class="mud-input-slot" value="@op.Kind" @onchange="e => EditAsync(index, o => o.Kind = e.Value?.ToString())">
+                      @foreach (var kind in MigrationEditor.Kinds) { <option value="@kind">@KindLabel(kind)</option> }
+                    </select>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" aria-label="@L["Remove step {0}", i + 1]" @onclick="() => RemoveAsync(index)">@L["Remove"]</button>
+        </li>
+      }
+    </ol>
+    <div class="mn-row-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddAsync">@L["Add a step"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="DryRunAsync"
+              disabled="@(Dirty || _busy)" aria-describedby="@(Dirty ? $"{Id}-dirty" : null)">@L["Dry run"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ClearAsync">@L["Remove the migration"]</button>
+    </div>
+    @if (Dirty) { <p id="@($"{Id}-dirty")" class="mud-input-helper-text">@L["Save the draft first: the dry run tries the saved draft's migration."]</p> }
+  }
+
+  <div role="status" aria-live="polite">
+    @if (_error is not null) { <p class="mud-input-helper-text df-warn-text">@_error</p> }
+    @if (_report is { } report)
+    {
+      <div class="df-migration-report">
+        <h4 class="mud-typography mud-typography-body1">@L["Dry run"]</h4>
+        @if (report.Check.Valid && report.Check.Warnings.Count == 0) { <p class="df-ok-text">@L["The migration fits both versions."]</p> }
+        @if (report.Check.Issues.Count > 0)
+        {
+          <p class="df-warn-text">@L["Publishing would refuse it:"]</p>
+          <ul>@foreach (var issue in report.Check.Issues) { <li>@Where(issue.Path) @issue.Message</li> }</ul>
+        }
+        @if (report.Check.Warnings.Count > 0)
+        {
+          <p>@L["To look at:"]</p>
+          <ul>@foreach (var warning in report.Check.Warnings) { <li>@Where(warning.Path) @warning.Message</li> }</ul>
+        }
+        @foreach (var sample in report.Samples)
+        {
+          <h5 class="mud-typography mud-typography-body2">@L["A sample of version {0}, moved to version {1}", LatestVersion, sample.Node.FieldVersion]</h5>
+          @if (sample.Report.Changes.Count == 0) { <p>@L["Nothing changed."]</p> }
+          else
+          {
+            <ul class="df-migration-changes">
+              @foreach (var change in sample.Report.Changes)
+              {
+                <li><span>@OpLabel(change.Kind)</span> <code dir="ltr">@change.Path</code>@if (change.To is not null) { <span> → </span><code dir="ltr">@change.To</code> }</li>
+              }
+            </ul>
+          }
+          @foreach (var warning in sample.Report.Warnings) { <p class="df-warn-text">@warning.Message</p> }
+          @if (sample.Issues.Count > 0)
+          {
+            <p class="df-warn-text">@L["The new version would refuse:"]</p>
+            <ul>@foreach (var issue in sample.Issues) { <li><code dir="ltr">@issue.Path</code> @issue.Message</li> }</ul>
+          }
+          <pre class="mn-result" dir="ltr">@JsonSerializer.Serialize(sample.Node.Content, Indented)</pre>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+@code {
+  /// <summary>The builder's state; the part edits its <see cref="FieldBuilderState.Migration"/>.</summary>
+  [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  /// <summary>The field's key.</summary>
+  [Parameter, EditorRequired] public string FieldKey { get; set; } = "";
+
+  /// <summary>The newest published version: the spec starts from it.</summary>
+  [Parameter] public int LatestVersion { get; set; }
+
+  /// <summary>Whether the builder has unsaved changes (the dry run tries the saved draft).</summary>
+  [Parameter] public bool Dirty { get; set; }
+
+  /// <summary>Raised after every edit, so the builder sees the change.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  [Parameter] public string Id { get; set; } = "fb-migration";
+
+  private static readonly JsonSerializerOptions Indented = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+  private FieldSnapshot? _old;
+  private int _loaded;
+  private string? _loadError;
+  private string? _error;
+  private bool _busy;
+  private MigrationDryRunReport? _report;
+
+  private DynamicFieldsClient Api => new(HttpClients.CreateClient(HttpClientNames.WebApi));
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (LatestVersion < 1 || _loaded == LatestVersion) return;
+    _loaded = LatestVersion;
+    try { _old = (await Api.GetFieldVersionAsync(FieldKey, LatestVersion)).Field; _loadError = null; }
+    catch (Exception e) when (e is DynamicFieldsApiException or HttpRequestException)
+    {
+      _old = null;
+      _loadError = L["Version {0} could not be read: {1}", LatestVersion, e.Message];
+    }
+  }
+
+  private Task StartAsync() => SetAsync([MigrationEditor.New("rename")]);
+
+  private Task SuggestAsync() => _old is null ? Task.CompletedTask : SetAsync([.. MigrationEditor.Suggest(_old, State).Ops]);
+
+  private Task AddAsync() => SetAsync([.. State.Migration?.Ops ?? [], MigrationEditor.New("rename")]);
+
+  private Task RemoveAsync(int index) => SetAsync([.. (State.Migration?.Ops ?? []).Where((_, i) => i != index)]);
+
+  private async Task ClearAsync()
+  {
+    State.Migration = null;
+    _report = null;
+    await Changed.InvokeAsync();
+  }
+
+  private Task ChangeOpAsync(int index, string? op) =>
+    op is null ? Task.CompletedTask
+    : SetAsync([.. (State.Migration?.Ops ?? []).Select((o, i) => i == index ? Keep(o, MigrationEditor.New(op)) : o)]);
+
+  /// <summary>A new kind of step keeps what still means the same: the scope, what it reads and what it writes.</summary>
+  private static MigrationOp Keep(MigrationOp was, MigrationOp next)
+  {
+    next.Scope = was.Scope;
+    if (MigrationEditor.Reads(next.Op)) next.From = was.From;
+    if (MigrationEditor.Writes(next.Op)) next.To = was.To;
+    return next;
+  }
+
+  private Task EditAsync(int index, Action<MigrationOp> edit)
+  {
+    var ops = (State.Migration?.Ops ?? []).ToList();
+    if (index < 0 || index >= ops.Count) return Task.CompletedTask;
+    edit(ops[index]);
+    return SetAsync(ops);
+  }
+
+  /// <summary>Another scope: what the step read and wrote were keys of the other one.</summary>
+  private Task ScopeAsync(int index, string? scope) => EditAsync(index, o =>
+  {
+    o.Scope = scope == "style" ? "style" : null;
+    o.From = null;
+    o.To = null;
+    o.Into = o.Op == "split" ? [] : null;
+  });
+
+  private Task AddPartAsync(int index) => EditAsync(index, o => o.Into = [.. o.Into ?? [], new SplitPart { To = string.Empty }]);
+
+  private Task PartAsync(int index, int part, string? key) =>
+    EditAsync(index, o => o.Into = [.. (o.Into ?? []).Select((x, k) => k == part ? new SplitPart { To = key ?? string.Empty, From = x.From } : x)]);
+
+  private Task SetDefaultAsync(int index, string? text) =>
+    EditAsync(index, o => o.Value = text is { Length: > 0 } ? MigrationEditor.DefaultValue(MigrationEditor.Target(State, o.To), text) : null);
+
+  private async Task SetAsync(List<MigrationOp> ops)
+  {
+    State.Migration = new FieldMigrationSpec { FromVersion = LatestVersion, Ops = ops };
+    _report = null;
+    await Changed.InvokeAsync();
+  }
+
+  private async Task DryRunAsync()
+  {
+    if (State.Migration is not { } spec) return;
+    _busy = true;
+    _error = null;
+    try { _report = await Api.DryRunFieldMigrationAsync(FieldKey, new MigrationDryRun { Spec = spec }); }
+    catch (DynamicFieldsApiException e) { _error = L["The dry run failed: {0}", e.Response ?? e.Message]; }
+    catch (HttpRequestException e) { _error = L["The dry run failed: {0}", e.Message]; }
+    finally { _busy = false; }
+  }
+
+  private string Where(string path) =>
+    path.Split('/') is [_, "ops", var n, ..] && int.TryParse(n, out var step) ? L["Step {0}:", step + 1] : "";
+
+  private static IEnumerable<string> Options(FieldBuilderState.PropertyRow row) =>
+    row.OptionsText.Split(['\n', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+  private string OpLabel(string op) => op switch
+  {
+    "rename" => L["Rename"],
+    "move" => L["Move"],
+    "setDefault" => L["Fill when missing"],
+    "drop" => L["Drop"],
+    "split" => L["Split"],
+    "convert" => L["Convert"],
+    "wrap" => L["Wrap children"],
+    _ => op
+  };
+
+  private string KindLabel(string kind) => kind switch
+  {
+    "text" => L["text"],
+    "integer" => L["whole number"],
+    "decimal" => L["number"],
+    "boolean" => L["yes or no"],
+    "list" => L["a list of one"],
+    "single" => L["the first of a list"],
+    _ => kind
+  };
+}

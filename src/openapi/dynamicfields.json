@@ -196,6 +196,51 @@
         }
       }
     },
+    "/api/dynamicfields/fields/{key}/compare": {
+      "get": {
+        "tags": [
+          "Fields"
+        ],
+        "summary": "What changed from one field version to another: from and to are a version number, 'draft' or 'latest' (the default). Each side carries its definition and its node schema; changes name values, widgets, x-index, validation and form modes.",
+        "operationId": "DynamicFields_CompareFieldVersions",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldComparisonDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/fields/{key}/draft": {
       "put": {
         "tags": [
@@ -277,13 +322,614 @@
         }
       }
     },
+    "/api/dynamicfields/fields/{key}/migration/check": {
+      "post": {
+        "tags": [
+          "Fields"
+        ],
+        "summary": "Check a field-version migration spec: what it reads is there, what it writes is the new version's, written once, nothing is left that the new version refuses, and every required value is filled. to is 'draft' (the default) or a version number.",
+        "operationId": "DynamicFields_CheckFieldMigration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldMigrationSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/migration/dry-run": {
+      "post": {
+        "tags": [
+          "Fields"
+        ],
+        "summary": "Try a field-version migration spec on sample nodes: the spec's check, and each sample migrated with its report and the target version's checks of its values. Nothing is stored.",
+        "operationId": "DynamicFields_DryRunFieldMigration",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationDryRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationDryRunReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "A field's displays; fitsLatestVersion false marks one to fix for the field's newest version.",
+        "operationId": "DynamicFields_ListDisplays",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DisplaySummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Create a new display as a draft (needs dynamicfields.displays.draft or dynamicfields.displays); it never changes an existing display or publishes. Without a key, one is made from the English title.",
+        "operationId": "DynamicFields_CreateDisplayDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "One display: draft=true for its draft, revision=N for a published revision, else the newest revision.",
+        "operationId": "DynamicFields_GetDisplay",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "draft",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Remove a display; renderers fall back to the field's other displays or its starter layout.",
+        "operationId": "DynamicFields_DeleteDisplay",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/compare": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "What changed from one display revision to another: from and to are a revision number, 'draft' or 'latest' (the default). Nodes are matched by id per device tree.",
+        "operationId": "DynamicFields_CompareDisplayRevisions",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayComparisonDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/draft": {
+      "put": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Save a display's draft, checked against the field versions it fits; unknown custom kinds come back as warnings.",
+        "operationId": "DynamicFields_SaveDisplayDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/check": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Check a display draft without saving it (a dry run of the draft save, or of publishing with publishing=true).",
+        "operationId": "DynamicFields_CheckDisplayDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "publishing",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DisplayDraft"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayCheckDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/fields/{key}/displays/{display}/publish": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Publish a display's draft as its next revision; it applies everywhere at once.",
+        "operationId": "DynamicFields_PublishDisplay",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/displays/resolve": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "The displays serving each (field, version, display); none: the renderer uses the field's starter layout. displays=draft: the drafts where they fit (needs dynamicfields.displays; never cached).",
+        "operationId": "DynamicFields_ResolveDisplays",
+        "parameters": [
+          {
+            "name": "displays",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResolvedRequest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/displays/export": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "The displays named by field and key, with the child displays they use, as a 'dynamicfields.displays' bundle (published revisions; a draft-only display needs dynamicfields.displays).",
+        "operationId": "DynamicFields_ExportDisplays",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayExport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/displays/import": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Import a display bundle in one save: new keys are created (published when the file's were), colliding ones are kept unless named in 'replace' (then saved as drafts). dryRun only reports.",
+        "operationId": "DynamicFields_ImportDisplays",
+        "parameters": [
+          {
+            "name": "amp",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayImportResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/content/validate": {
       "post": {
         "tags": [
           "Content"
         ],
-        "summary": "Check a content tree against its published fields; every problem comes back with a JSON Pointer.",
+        "summary": "Check a content tree against its published fields; every problem comes back with a JSON Pointer. publish=true: as before a publish (a withdrawn file must be replaced).",
         "operationId": "DynamicFields_ValidateContent",
+        "parameters": [
+          {
+            "name": "publish",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -332,6 +978,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContentReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/content/validate-partial": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "Check a content tree whose unchanged subtrees are sent as their content hash only; the same issues as /content/validate. missing: stubs to send in full again.",
+        "operationId": "DynamicFields_ValidateContentPartial",
+        "parameters": [
+          {
+            "name": "publish",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartialTree"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartialContentReport"
                 }
               }
             }
@@ -401,6 +1088,99 @@
         }
       }
     },
+    "/api/dynamicfields/content/jsonld": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "Build a post's schema.org JSON-LD from its kind and its contents, in reading order.",
+        "operationId": "DynamicFields_BuildJsonLd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonLdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonLdReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/content/rich-result": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "What a post lacks for its kind's Google rich result: the required and recommended schema.org properties its JSON-LD misses.",
+        "operationId": "DynamicFields_CheckRichResult",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RichResultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RichResultReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/content/seo-defaults": {
+      "post": {
+        "tags": [
+          "Content"
+        ],
+        "summary": "A post's search and sharing values with its kind's defaults (templates with tokens) applied, and where each came from.",
+        "operationId": "DynamicFields_ResolveSeoDefaults",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeoDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedSeo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dynamicfields/catalog/schema-org": {
       "get": {
         "tags": [
@@ -415,6 +1195,75 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SchemaOrgCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/rich-results": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Google's rich-result requirements per schema.org type: the required and recommended properties.",
+        "operationId": "DynamicFields_ListRichResults",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RichResultRequirement"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/root-post-fields": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "The published root post fields (the post kinds) by key, each with its URL prefix: the public route prefix of its posts.",
+        "operationId": "DynamicFields_ListRootPostFields",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RootPostFieldDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/index-names": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "The Search names (x-index) of the newest published version of every field, each with its field, value, kind and type; and how many names the tenant uses of its cap.",
+        "operationId": "DynamicFields_ListIndexNames",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexNamesDto"
                 }
               }
             }
@@ -476,10 +1325,369 @@
           }
         }
       }
+    },
+    "/api/dynamicfields/catalog/starter-fields/body-upgrade": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Publish a new version of each starter post kind holding one block.body instead of blocks at its top; earlier versions stay. dryRun=true only reports.",
+        "operationId": "DynamicFields_UpgradeStarterPostsToBody",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyUpgradeReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/starter-fields/updates": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "The starter updates waiting for the tenant's installed starter fields: only additions, never over the tenant's changes; available = versions applying publishes.",
+        "operationId": "DynamicFields_ListStarterUpdates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterUpdatesReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/catalog/starter-fields/updates/apply": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Apply starter updates (none given: all) as new field versions, additions only; conflicts with the tenant's changes are skipped and reported. Idempotent.",
+        "operationId": "DynamicFields_ApplyStarterUpdates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarterUpdatesApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterUpdatesReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/embeds/settings": {
+      "get": {
+        "tags": [
+          "Embeds"
+        ],
+        "summary": "The embed providers (X, YouTube, Instagram, Facebook video, a generic iframe), whether the tenant allows each, and the hosts the iframe entry accepts.",
+        "operationId": "DynamicFields_GetEmbedSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/embeds/preview": {
+      "get": {
+        "tags": [
+          "Embeds"
+        ],
+        "summary": "What an embed address is: its provider and item, whether the tenant allows it, the player's address, and the provider's oEmbed title, author and thumbnail (plain text; cached).",
+        "operationId": "DynamicFields_PreviewEmbed",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/engine": {
+      "get": {
+        "tags": [
+          "Engine"
+        ],
+        "summary": "The validation engine this host runs (DynamicFields:ValidationEngine) and how many differences the compare engine logged in the last 30 days, with the last one.",
+        "operationId": "DynamicFields_GetEngineStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/engine/badge": {
+      "get": {
+        "tags": [
+          "Engine"
+        ],
+        "summary": "The badge of the Host Modules validation engine panel: 'compare' (a warning) while the host is on compare, otherwise count 0 (no badge).",
+        "operationId": "DynamicFields_GetEngineBadge",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineBadgeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynamicfields/schemas/2026-12/{name}": {
+      "get": {
+        "tags": [
+          "Schemas"
+        ],
+        "summary": "The DynamicFields JSON Schema dialect (name: dialect) or a vocabulary's meta-schema (reference, schema-org, style, ui, i18n).",
+        "operationId": "DynamicFields_GetDialectSchema",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/schema+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BodyUpgradedKind": {
+        "required": [
+          "key",
+          "fromVersion",
+          "version",
+          "bodyVersion",
+          "schemaProperty"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bodyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "schemaProperty": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyUpgradeReport": {
+        "required": [
+          "dryRun",
+          "installed",
+          "upgraded",
+          "alreadyBody",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "upgraded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodyUpgradedKind"
+            }
+          },
+          "alreadyBody": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodyUpgradeSkip"
+            }
+          }
+        }
+      },
+      "BodyUpgradeSkip": {
+        "required": [
+          "key",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "BundledDisplay": {
+        "required": [
+          "field",
+          "key",
+          "revision",
+          "title",
+          "fits",
+          "trees"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          }
+        }
+      },
+      "ChangeArea": {
+        "enum": [
+          "Basics",
+          "Value",
+          "Kind",
+          "Widget",
+          "Index",
+          "Validation",
+          "Group",
+          "Order",
+          "Style",
+          "Child",
+          "FormMode",
+          "View",
+          "Node"
+        ],
+        "type": "string"
+      },
+      "ChangeOp": {
+        "enum": [
+          "Added",
+          "Removed",
+          "Changed",
+          "Moved"
+        ],
+        "type": "string"
+      },
       "ChildRule": {
         "required": [
           "fieldKey"
@@ -500,8 +1708,33 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "schemaProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
+      },
+      "ComparisonOperator": {
+        "enum": [
+          "GreaterThan",
+          "AtLeast",
+          "LessThan",
+          "AtMost",
+          "Same",
+          "Different"
+        ],
+        "type": "string"
+      },
+      "ConditionMatch": {
+        "enum": [
+          "All",
+          "Any"
+        ],
+        "type": "string",
+        "default": "All"
       },
       "ContentIssue": {
         "required": [
@@ -515,6 +1748,21 @@
           },
           "message": {
             "type": "string"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "args": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -560,7 +1808,8 @@
       "ContentReport": {
         "required": [
           "valid",
-          "issues"
+          "issues",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -568,6 +1817,12 @@
             "type": "boolean"
           },
           "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "warnings": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContentIssue"
@@ -607,6 +1862,809 @@
           }
         }
       },
+      "DisplayBundle": {
+        "required": [
+          "format",
+          "formatVersion",
+          "displays"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "formatVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundledDisplay"
+            }
+          }
+        }
+      },
+      "DisplayCheckDto": {
+        "required": [
+          "valid",
+          "publishing",
+          "fits",
+          "checkedThrough",
+          "errors",
+          "warnings",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "publishing": {
+            "type": "boolean"
+          },
+          "fits": {
+            "type": "string"
+          },
+          "checkedThrough": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIssue"
+            }
+          },
+          "draft": {
+            "$ref": "#/components/schemas/DisplayDraft"
+          }
+        }
+      },
+      "DisplayCompareSide": {
+        "required": [
+          "side",
+          "revision",
+          "isDraft",
+          "publishedAt",
+          "publishedBy",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "DisplayComparisonDto": {
+        "required": [
+          "field",
+          "key",
+          "from",
+          "to",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/DisplayCompareSide"
+          },
+          "to": {
+            "$ref": "#/components/schemas/DisplayCompareSide"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevisionChange"
+            }
+          }
+        }
+      },
+      "DisplayCondition": {
+        "type": "object",
+        "properties": {
+          "has-value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "equals": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "not": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayCondition"
+              }
+            ]
+          },
+          "all": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayCondition"
+            }
+          },
+          "any": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayCondition"
+            }
+          }
+        }
+      },
+      "DisplayDetailDto": {
+        "required": [
+          "field",
+          "key",
+          "isDraft",
+          "revision",
+          "title",
+          "fits",
+          "trees",
+          "latestRevision",
+          "hasDraftChanges",
+          "revisions",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          },
+          "latestRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasDraftChanges": {
+            "type": "boolean"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayRevisionInfo"
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIssue"
+            }
+          },
+          "description": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisplayDraft": {
+        "required": [
+          "title",
+          "trees"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisplayExport": {
+        "required": [
+          "bundle",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/DisplayBundle"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingDisplay"
+            }
+          }
+        }
+      },
+      "DisplayImportItem": {
+        "required": [
+          "field",
+          "key",
+          "action",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publish": {
+            "type": "boolean",
+            "default": false
+          },
+          "collision": {
+            "type": "boolean",
+            "default": false
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisplayImportResult": {
+        "required": [
+          "applied",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayImportItem"
+            }
+          }
+        }
+      },
+      "DisplayIssue": {
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DisplayNode": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokens": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "if": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayCondition"
+              }
+            ]
+          },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayNode"
+            }
+          },
+          "property": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "as": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "options": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "placeholder": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "only": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "except": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "first": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "displays": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "default": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limit": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DisplayRef": {
+        "required": [
+          "field",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "DisplayRequest": {
+        "required": [
+          "field",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draft": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DisplayRevisionInfo": {
+        "required": [
+          "number",
+          "fits",
+          "publishedAt",
+          "publishedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fits": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "DisplaySummaryDto": {
+        "required": [
+          "field",
+          "key",
+          "title",
+          "latestRevision",
+          "fits",
+          "hasDraftChanges",
+          "fitsLatestVersion",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "latestRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fits": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasDraftChanges": {
+            "type": "boolean"
+          },
+          "fitsLatestVersion": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "views": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "ampReady": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "previewAssetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "published": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "DisplayTrees": {
+        "required": [
+          "default"
+        ],
+        "type": "object",
+        "properties": {
+          "default": {
+            "$ref": "#/components/schemas/DisplayNode"
+          },
+          "mobile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          },
+          "tablet": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          },
+          "desktop": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          },
+          "amp": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayNode"
+              }
+            ]
+          }
+        }
+      },
+      "DraftCreate": {
+        "required": [
+          "key",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draft": {
+            "$ref": "#/components/schemas/DisplayDraft"
+          }
+        }
+      },
       "DraftEdit": {
         "required": [
           "version",
@@ -620,6 +2678,333 @@
           },
           "draft": {
             "$ref": "#/components/schemas/FieldDraft"
+          }
+        }
+      },
+      "DraftSave": {
+        "required": [
+          "version",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/DisplayDraft"
+          }
+        }
+      },
+      "EmbedPreview": {
+        "required": [
+          "url",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canonicalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "frameUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailWidth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "thumbnailHeight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "EmbedProviderInfo": {
+        "required": [
+          "key",
+          "name",
+          "allowed",
+          "ampElement"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "ampElement": {
+            "type": "string"
+          }
+        }
+      },
+      "EmbedSettingsDto": {
+        "required": [
+          "providers",
+          "iframeHosts"
+        ],
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmbedProviderInfo"
+            }
+          },
+          "iframeHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EmbedTarget": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EngineBadgeDto": {
+        "required": [
+          "count",
+          "text",
+          "tone",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EngineStatusDto": {
+        "required": [
+          "engine",
+          "differences",
+          "days",
+          "lastDifference",
+          "countingSince"
+        ],
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "differences": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastDifference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "countingSince": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExpectedDisplay": {
+        "required": [
+          "field",
+          "key",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ExportRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayRef"
+            }
+          }
+        }
+      },
+      "FieldCompareSide": {
+        "required": [
+          "side",
+          "number",
+          "isDraft",
+          "publishedAt",
+          "publishedBy",
+          "definition",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "FieldComparisonDto": {
+        "required": [
+          "key",
+          "from",
+          "to",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/FieldCompareSide"
+          },
+          "to": {
+            "$ref": "#/components/schemas/FieldCompareSide"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevisionChange"
+            }
           }
         }
       },
@@ -722,6 +3107,75 @@
               "null",
               "string"
             ]
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PropertyGroup"
+            }
+          },
+          "urlPrefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formModes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FormMode"
+            }
+          },
+          "defaultFormMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seoDefaults": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeoDefaults"
+              }
+            ]
+          },
+          "migration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldMigrationSpec"
+              }
+            ]
+          }
+        }
+      },
+      "FieldMigrationSpec": {
+        "required": [
+          "fromVersion",
+          "ops"
+        ],
+        "type": "object",
+        "properties": {
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationOp"
+            }
           }
         }
       },
@@ -833,6 +3287,95 @@
               "null",
               "boolean"
             ]
+          },
+          "lookup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LookupBinding"
+              }
+            ]
+          },
+          "accept": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "index": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueIndex"
+              }
+            ]
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "widget": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "picker": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReferenceTarget"
+              }
+            ]
+          },
+          "embed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmbedTarget"
+              }
+            ]
+          },
+          "rules": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueRules"
+              }
+            ]
+          },
+          "termScheme": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -896,6 +3439,72 @@
               "null",
               "string"
             ]
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PropertyGroup"
+            }
+          },
+          "urlPrefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dialect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formModes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FormMode"
+            }
+          },
+          "defaultFormMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seoDefaults": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeoDefaults"
+              }
+            ]
+          },
+          "migration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldMigrationSpec"
+              }
+            ]
+          },
+          "starterUpgrade": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StarterUpgradeNote"
+              }
+            ]
           }
         }
       },
@@ -938,6 +3547,12 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "urlPrefix": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -947,7 +3562,8 @@
           "publishedAt",
           "publishedBy",
           "contentSchema",
-          "styleSchema"
+          "styleSchema",
+          "schema"
         ],
         "type": "object",
         "properties": {
@@ -965,6 +3581,9 @@
             "$ref": "#/components/schemas/JsonElement"
           },
           "styleSchema": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "schema": {
             "$ref": "#/components/schemas/JsonElement"
           }
         }
@@ -990,7 +3609,319 @@
           }
         }
       },
+      "FormMode": {
+        "required": [
+          "key",
+          "label",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormModeValue"
+            }
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "style": {
+            "type": "boolean",
+            "default": true
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FormModeValue": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "widget": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ImportRequest": {
+        "required": [
+          "bundle"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/DisplayBundle"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          },
+          "replace": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayRef"
+            }
+          },
+          "expected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ExpectedDisplay"
+            }
+          }
+        }
+      },
+      "IndexAs": {
+        "enum": [
+          "Keyword",
+          "Text",
+          "Number",
+          "Date",
+          "Exists"
+        ],
+        "type": "string"
+      },
+      "IndexNamesDto": {
+        "required": [
+          "uses",
+          "namesInUse",
+          "maxNames"
+        ],
+        "type": "object",
+        "properties": {
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndexNameUseDto"
+            }
+          },
+          "namesInUse": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxNames": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "IndexNameUseDto": {
+        "required": [
+          "name",
+          "as",
+          "facet",
+          "sort",
+          "fieldKey",
+          "fieldTitle",
+          "valueKey",
+          "valueLabel",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "as": {
+            "$ref": "#/components/schemas/IndexAs"
+          },
+          "facet": {
+            "type": "boolean"
+          },
+          "sort": {
+            "type": "boolean"
+          },
+          "fieldKey": {
+            "type": "string"
+          },
+          "fieldTitle": {
+            "type": "string"
+          },
+          "valueKey": {
+            "type": "string"
+          },
+          "valueLabel": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PropertyKind"
+          }
+        }
+      },
       "JsonElement": { },
+      "JsonLdAsset": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "encodingFormat": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "JsonLdReference": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "JsonLdReport": {
+        "required": [
+          "jsonLd",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "jsonLd": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          }
+        }
+      },
+      "JsonLdRequest": {
+        "required": [
+          "root",
+          "assets",
+          "names",
+          "url",
+          "language",
+          "draft",
+          "placeholders"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/ContentNode"
+          },
+          "assets": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonLdAsset"
+            }
+          },
+          "names": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldDraft"
+              }
+            ]
+          },
+          "placeholders": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "references": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonLdReference"
+            }
+          }
+        }
+      },
       "LocalizedContent": {
         "required": [
           "root",
@@ -1024,6 +3955,333 @@
           "untranslated": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "LookupBinding": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "searchFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "$ref": "#/components/schemas/LookupMode"
+          },
+          "minChars": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "parentProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recursive": {
+            "type": "boolean",
+            "default": false
+          },
+          "rootKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxDepth": {
+            "type": "integer",
+            "format": "int32",
+            "default": 5
+          },
+          "leafOnly": {
+            "type": "boolean",
+            "default": false
+          },
+          "presetFilters": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LookupPresetFilter"
+            }
+          },
+          "allowUserFilters": {
+            "type": "boolean",
+            "default": true
+          },
+          "maxSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "LookupMode": {
+        "enum": [
+          "Autocomplete",
+          "Picker"
+        ],
+        "type": "string",
+        "default": "Autocomplete"
+      },
+      "LookupPresetFilter": {
+        "required": [
+          "field",
+          "op"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MigratedSample": {
+        "required": [
+          "node",
+          "report",
+          "issues",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/ContentNode"
+          },
+          "report": {
+            "$ref": "#/components/schemas/MigrationReport"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          }
+        }
+      },
+      "MigrationChange": {
+        "required": [
+          "op",
+          "kind",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MigrationDryRun": {
+        "required": [
+          "spec"
+        ],
+        "type": "object",
+        "properties": {
+          "spec": {
+            "$ref": "#/components/schemas/FieldMigrationSpec"
+          },
+          "samples": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContentNode"
+            }
+          }
+        }
+      },
+      "MigrationDryRunReport": {
+        "required": [
+          "check",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/ContentReport"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigratedSample"
+            }
+          }
+        }
+      },
+      "MigrationOp": {
+        "required": [
+          "op"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": { },
+          "into": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SplitPart"
+            }
+          },
+          "separator": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MigrationReport": {
+        "required": [
+          "changed",
+          "changes",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationChange"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          }
+        }
+      },
+      "MissingDisplay": {
+        "required": [
+          "field",
+          "key",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -1066,6 +4324,97 @@
           }
         }
       },
+      "PartialContentReport": {
+        "required": [
+          "valid",
+          "issues",
+          "warnings",
+          "missing",
+          "hash"
+        ],
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentIssue"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PartialNode": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "content": { },
+          "style": { },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartialNode"
+            }
+          },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PartialTree": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/PartialNode"
+          }
+        }
+      },
       "PinnedChild": {
         "required": [
           "fieldKey",
@@ -1092,6 +4441,33 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "schemaProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PropertyGroup": {
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1108,7 +4484,11 @@
           "Choice",
           "Asset",
           "Keyword",
-          "Term"
+          "Term",
+          "Lookup",
+          "User",
+          "Reference",
+          "Embed"
         ],
         "type": "string"
       },
@@ -1124,11 +4504,339 @@
           }
         }
       },
+      "ReferenceRelation": {
+        "enum": [
+          "Mentions",
+          "Citation",
+          "IsPartOf"
+        ],
+        "type": "string",
+        "default": "Mentions"
+      },
+      "ReferenceTarget": {
+        "type": "object",
+        "properties": {
+          "postKinds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ReferenceRelation"
+          }
+        }
+      },
+      "ResolvedDisplay": {
+        "required": [
+          "key",
+          "revision",
+          "title",
+          "fits",
+          "trees"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": "string"
+          },
+          "trees": {
+            "$ref": "#/components/schemas/DisplayTrees"
+          },
+          "isDraft": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ResolvedRequest": {
+        "required": [
+          "field",
+          "version",
+          "display",
+          "fieldFound",
+          "displays"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "display": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldFound": {
+            "type": "boolean"
+          },
+          "displays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedDisplay"
+            }
+          }
+        }
+      },
+      "ResolvedSeo": {
+        "required": [
+          "title",
+          "description",
+          "shareTitle",
+          "shareDescription",
+          "image",
+          "unknownTokens"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "description": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "shareTitle": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "shareDescription": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "image": {
+            "$ref": "#/components/schemas/SeoResolvedValue"
+          },
+          "unknownTokens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResolveRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayRequest"
+            }
+          },
+          "displays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RevisionChange": {
+        "required": [
+          "area",
+          "op",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/ChangeArea"
+          },
+          "op": {
+            "$ref": "#/components/schemas/ChangeOp"
+          },
+          "path": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RichResultGap": {
+        "required": [
+          "property",
+          "required",
+          "valueKey",
+          "valueLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "property": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "valueKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valueLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RichResultReport": {
+        "required": [
+          "requirement",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "requirement": {
+            "$ref": "#/components/schemas/RichResultRequirement"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RichResultGap"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RichResultRequest": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/ContentNode"
+          }
+        }
+      },
+      "RichResultRequirement": {
+        "required": [
+          "schemaType",
+          "feature",
+          "required",
+          "recommended",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaType": {
+            "type": "string"
+          },
+          "feature": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommended": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RootPostFieldDto": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "schemaType",
+          "urlPrefix",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "schemaType": {
+            "type": "string"
+          },
+          "urlPrefix": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SchemaOrgCatalogDto": {
         "required": [
           "types",
           "properties",
-          "stylePresets"
+          "stylePresets",
+          "styleTypes"
         ],
         "type": "object",
         "properties": {
@@ -1148,6 +4856,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StyleProperty"
+            }
+          },
+          "styleTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StyleTypeDto"
             }
           }
         }
@@ -1206,6 +4920,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "accept": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1216,7 +4939,8 @@
           "description",
           "path",
           "properties",
-          "suggested"
+          "suggested",
+          "contentAccept"
         ],
         "type": "object",
         "properties": {
@@ -1249,6 +4973,159 @@
             "items": {
               "type": "string"
             }
+          },
+          "contentAccept": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SeoDefaults": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shareTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shareDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "image": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SeoDefaultsRequest": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/ContentNode"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "names": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SeoResolvedValue": {
+        "required": [
+          "value",
+          "source",
+          "property"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SeoValueSource"
+          },
+          "property": {
+            "type": "string"
+          },
+          "template": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SeoValueSource": {
+        "enum": [
+          "Post",
+          "Default",
+          "Fallback",
+          "None"
+        ],
+        "type": "string"
+      },
+      "SplitPart": {
+        "required": [
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StarterConflict": {
+        "required": [
+          "part",
+          "key",
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         }
       },
@@ -1342,6 +5219,228 @@
           }
         }
       },
+      "StarterRepinDto": {
+        "required": [
+          "key",
+          "fromVersion",
+          "toVersion",
+          "children"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StarterUpdateDto": {
+        "required": [
+          "key",
+          "title",
+          "fromVersion",
+          "toVersion",
+          "addChildren",
+          "addProperties",
+          "addStyle",
+          "addGroups",
+          "conflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "addChildren": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addStyle": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addGroups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterConflict"
+            }
+          },
+          "skipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StarterUpdatesApply": {
+        "required": [
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "StarterUpdatesReport": {
+        "required": [
+          "dryRun",
+          "available",
+          "installed",
+          "updates",
+          "repins"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterUpdateDto"
+            }
+          },
+          "repins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterRepinDto"
+            }
+          }
+        }
+      },
+      "StarterUpgradeNote": {
+        "required": [
+          "children",
+          "properties",
+          "style",
+          "groups",
+          "repinned"
+        ],
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "style": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repinned": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "StyleProperty": {
         "required": [
           "key",
@@ -1371,8 +5470,61 @@
               "null",
               "string"
             ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/StyleType"
           }
         }
+      },
+      "StyleType": {
+        "enum": [
+          "Token",
+          "Color",
+          "Font",
+          "Scale",
+          "Count"
+        ],
+        "type": "string",
+        "default": "Token"
+      },
+      "StyleTypeDto": {
+        "required": [
+          "type",
+          "values",
+          "picker"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/StyleType"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "picker": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TestOperator": {
+        "enum": [
+          "IsSet",
+          "IsEmpty",
+          "Is",
+          "IsNot",
+          "GreaterThan",
+          "AtLeast",
+          "LessThan",
+          "AtMost",
+          "Contains"
+        ],
+        "type": "string"
       },
       "TranslatedValue": {
         "required": [
@@ -1572,6 +5724,190 @@
             ]
           }
         }
+      },
+      "ValueComparison": {
+        "required": [
+          "op",
+          "other"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "$ref": "#/components/schemas/ComparisonOperator"
+          },
+          "other": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ValueCondition": {
+        "required": [
+          "tests"
+        ],
+        "type": "object",
+        "properties": {
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValueTest"
+            }
+          },
+          "match": {
+            "$ref": "#/components/schemas/ConditionMatch"
+          }
+        }
+      },
+      "ValueIndex": {
+        "required": [
+          "as"
+        ],
+        "type": "object",
+        "properties": {
+          "as": {
+            "$ref": "#/components/schemas/IndexAs"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "facet": {
+            "type": "boolean",
+            "default": false
+          },
+          "sort": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ValueRules": {
+        "type": "object",
+        "properties": {
+          "formula": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibleWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueCondition"
+              }
+            ]
+          },
+          "enabledWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueCondition"
+              }
+            ]
+          },
+          "requiredWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ValueCondition"
+              }
+            ]
+          },
+          "pattern": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minItems": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxItems": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "earliest": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latest": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "compare": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ValueComparison"
+            }
+          },
+          "messages": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ValueTest": {
+        "required": [
+          "key",
+          "op"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "op": {
+            "$ref": "#/components/schemas/TestOperator"
+          },
+          "to": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1608,10 +5944,22 @@
       "name": "Fields"
     },
     {
+      "name": "Displays"
+    },
+    {
       "name": "Content"
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Embeds"
+    },
+    {
+      "name": "Engine"
+    },
+    {
+      "name": "Schemas"
     }
   ]
 }

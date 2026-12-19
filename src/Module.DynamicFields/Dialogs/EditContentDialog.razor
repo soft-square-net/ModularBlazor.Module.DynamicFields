@@ -1,42 +1,101 @@
-@attribute [ClientDialog("Module.DynamicFields/edit-content", Title = "Edit content", MaxWidth = "720px")]
+@attribute [ClientDialog("Module.DynamicFields/edit-content", Title = "Edit content", MaxWidth = "720px", Provides = new[] { EditorDialogs.Capability, EditorDialogs.ReadOnlyCapability })]
 @using System.Text.Json
 @using soft.square.net.Module.DynamicFields.Dialogs
 @inherits DynamicFieldsPageBase
 
 @*
   Dialog "Module.DynamicFields/edit-content": edits one content node with the form its field defines. For any module
-  (IModuleDialogs.ShowAsync); the Contents editor opens it for each node of a post.
-    parameters  { field: "block.image", version?: number (0 or none: the newest), content?: {...}, style?: {...} }
-    result      { field, version, content, style }   checked by the server before the dialog closes
-  The form itself is ContentEditorForm, which the field builder also shows as its preview.
+  (IModuleDialogs.ShowAsync); the Contents editor opens it for each node of a post. It provides "editor:content" (a
+  content editor any field may name) and "editor:read-only" (it honours readOnly); see docs/hosting-the-editor.md.
+    parameters  { field: "block.image", version?: number (0 or none: the newest), content?: {...}, style?: {...},
+                  nodeId?: "n3f9c2a1b7d04", group?: "seo" (a root field's value group: only its values, no style),
+                  suggestions?: { "<value key>": ["name", ...] } (names for a Keyword or Term value's picker, e.g. an
+                  AI's keywords: passed to the picker dialog as its suggestions; nothing is chosen with them),
+                  postId?: "123" or 123 (the post the node belongs to: its suggested concepts show as "Suggested"
+                  chips on the Keyword and Term values they go in; SEO wave 8a), culture?: "ar" (the language edited),
+                  mode?: "quick" (a form mode to open with, e.g. a Studio panel's; else the user's own choice for the field,
+                  else the field's default mode), focus?: "image" (a value key: the editor opens on that value, in a form
+                  mode that shows it, e.g. the value double-clicked on the Content Designer's canvas),
+                  readOnly?: true (the values are shown, not changed: no Save; the caller may not edit them now),
+                  reason?: "..." (why it is read only, shown above the form),
+                  richTextReadOnly?: true (the rich text values are shown, not changed; with nothing else to change there
+                  is no Save), richTextReason?: "..." (why, shown under each of them),
+                  richTextLevel?: "basic" | "full" (what the rich text editor offers: the caller's rich text right, e.g.
+                  Content's content.richtext.basic / .full; default "full". The server still checks it on save) }
+    result      { field, version, nodeId, content, style }   checked by the server before the dialog closes
+  The result always has a node id: the one given, else a new one (NodeIds.New). Translation and design overlays key on
+  it, so a caller keeps it with the node. With a group, the other values come back as they were given.
+  The form itself is ContentEditorForm, which the field builder also shows as its preview. Its header has the form mode
+  switcher when the field has modes; the user's choice is kept per field (IFormModePreferences). Values a mode leaves out
+  come back as they were given; their issues are listed below the form.
 *@
 
 <div class="mud-dialog-content df-editor">
   @if (_state is null)
   {
-    <p class="mud-typography mud-typography-body2 mn-muted">@(Error ?? "Loading the field…")</p>
+    <p class="mud-typography mud-typography-body2 mn-muted">@(Error ?? L["Loading the field…"])</p>
   }
   else
   {
-    <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" />
+    <div class="df-editor-head">
+      <FormModeSwitcher Field="_state.Field" Mode="@_mode" ModeChanged="m => _mode = m" Preferences="Preferences" />
+    </div>
+    @if (_readOnly)
+    {
+      <p class="df-readonly-note" role="status">@(_reason ?? L["You can read these values, not change them."])</p>
+    }
+    <ContentEditorForm State="_state" Issues="_issues" OtherIssues="OtherIssues" StyleOpen="_styleOpen" Group="@_group" Suggestions="_suggestions"
+                       PostId="@_postId" Culture="@_culture" Mode="@_mode" ModeChanged="m => _mode = m" Focus="@_focus" ReadOnly="_readOnly" FocusOnIssues="true"
+                       RichTextReadOnly="_richTextReadOnly" RichTextReason="@_richTextReason" RichTextLevel="@_richTextLevel" />
   }
 </div>
 <div class="mud-dialog-actions">
-  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
-  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
-          disabled="@(_state is null || Busy)" @onclick="SaveAsync">@L["Save"]</button>
+  @if (NothingToSave)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="Dialog.Cancel">@L["Close"]</button>
+  }
+  else
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
+            disabled="@(_state is null || Busy)" @onclick="SaveAsync">@L["Save"]</button>
+  }
 </div>
 
 @code {
   [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+  [Inject] private IServiceProvider Services { get; set; } = default!;
+
+  private IFormModePreferences? _preferences;
+  private IFormModePreferences Preferences => _preferences ??= new PlatformFormModePreferences(Services);
+  private string _mode = FormModeView.Full;
 
   /// <summary>The caller's parameters (web JSON).</summary>
-  private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style);
+  private sealed record Parameters(string? Field, int? Version, JsonElement? Content, JsonElement? Style, string? NodeId, string? Group,
+    Dictionary<string, List<string>?>? Suggestions, JsonElement? PostId, string? Culture, string? Mode, string? Focus = null,
+    bool? ReadOnly = null, string? Reason = null, bool? RichTextReadOnly = null, string? RichTextReason = null,
+    string? RichTextLevel = null);
+
+  private string? _focus;
+  private bool _readOnly;
+  private string? _reason;
+  private bool _richTextReadOnly;
+  private string? _richTextReason;
+  private string _richTextLevel = "full";
+
+  /// <summary>Read only altogether, or rich text is all there is and the caller may not change it: only Close.</summary>
+  private bool NothingToSave => _readOnly || (_richTextReadOnly && _state?.OnlyRichText == true);
+
+  private string? _postId;
+  private string? _culture;
 
   private ContentEditorState? _state;
   private Dictionary<string, string> _issues = [];
   private List<string> _otherIssues = [];
   private bool _styleOpen;
+  private string _nodeId = "";
+  private string? _group;
+  private IReadOnlyDictionary<string, IReadOnlyList<string>>? _suggestions;
 
   private IReadOnlyList<string> OtherIssues => Error is null ? _otherIssues : [Error, .. _otherIssues];
 
@@ -55,21 +114,40 @@
       var version = await Api.GetFieldVersionAsync(parameters.Field, parameters.Version ?? 0);
       // A node with no saved content is new: its values start at their defaults.
       _state = new ContentEditorState(version.Field, parameters.Content, parameters.Style, isNew: parameters.Content is null);
+      _nodeId = NodeIds.OrNew(parameters.NodeId);
+      _group = version.Field.Groups?.Any(g => g.Key == parameters.Group) == true ? parameters.Group : null;
       _styleOpen = parameters.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
+      _suggestions = ContentEditorForm.CleanSuggestions(parameters.Suggestions);
+      _postId = soft.square.net.Module.DynamicFields.Suggestions.SuggestedChips.PostIdOf(parameters.PostId);
+      _culture = string.IsNullOrWhiteSpace(parameters.Culture) ? null : parameters.Culture.Trim();
+      // The caller's mode for this opening (not kept), else the user's own choice for the field, else its default.
+      // A value to open on (a canvas double-click) is shown whatever the mode: else the whole form.
+      var asked = string.IsNullOrWhiteSpace(parameters.Mode) ? await Preferences.GetAsync(version.Field.Key) : parameters.Mode.Trim();
+      _focus = string.IsNullOrWhiteSpace(parameters.Focus) ? null : parameters.Focus.Trim();
+      _mode = FormModeView.Resolve(version.Field, asked, _focus, _group);
+      _readOnly = parameters.ReadOnly == true;
+      _reason = string.IsNullOrWhiteSpace(parameters.Reason) ? null : parameters.Reason.Trim();
+      _richTextReadOnly = parameters.RichTextReadOnly == true;
+      _richTextReason = string.IsNullOrWhiteSpace(parameters.RichTextReason) ? null : parameters.RichTextReason.Trim();
+      _richTextLevel = parameters.RichTextLevel?.Trim().ToLowerInvariant() is "basic" ? "basic" : "full";
     }, toast: false);
   }
 
   private async Task SaveAsync()
   {
-    if (_state is null) return;
+    if (_state is null || NothingToSave) return;
     var content = _state.Content();
     var style = _state.Style();
     _issues = [];
     _otherIssues = [];
 
     // Required values first, without a round trip; then the server's check, which is the one that counts.
-    foreach (var (path, message) in _state.MissingRequired()) _issues[path] = message;
-    if (_issues.Count > 0) return;
+    var checks = new NodeChecks(_state, _mode, _group, L).Required();
+    if (!checks.Ok)
+    {
+      Show(checks);
+      return;
+    }
 
     ContentReport? report = null;
     var checkedOk = await RunAsync(async () => report = await Api.ValidateNodeAsync(new NodeValues
@@ -80,19 +158,19 @@
       Style = JsonSerializer.SerializeToElement(style)
     }), toast: false);
     if (!checkedOk || report is null) return;
-
-    if (!report.Valid)
+    if (!checks.Server(report).Ok)
     {
-      foreach (var issue in report.Issues)
-      {
-        var at = _state.OwnerPath(issue.Path);
-        if (at is null) _otherIssues.Add($"{issue.Path}: {issue.Message}");
-        else _issues.TryAdd(at, issue.Message);
-        if (issue.Path.StartsWith("/style", StringComparison.Ordinal)) _styleOpen = true;
-      }
+      Show(checks);
       return;
     }
 
-    Dialog.Close(new { field = _state.Field.Key, version = _state.Field.Version, content, style });
+    Dialog.Close(new { field = _state.Field.Key, version = _state.Field.Version, nodeId = _nodeId, content, style });
+  }
+
+  private void Show(NodeChecks checks)
+  {
+    _issues = checks.Issues;
+    _otherIssues = checks.Other;
+    if (checks.StyleIssue) _styleOpen = true;
   }
 }
