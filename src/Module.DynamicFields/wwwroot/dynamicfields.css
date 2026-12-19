@@ -589,7 +589,8 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-image-preview { inline-size: 100%; block-size: 220px; object-fit: contain; border-radius: 8px; background: var(--mud-palette-background-gray); }
 /* A node's aspect ratio cuts the picture: one side is fixed, the ratio gives the other. */
 .df-image-thumb.df-cropped { block-size: auto; object-fit: cover; }
-.df-image-preview.df-cropped { inline-size: auto; max-inline-size: 100%; object-fit: cover; }
+/* Both sides stay auto and the column must not stretch the picture, or the ratio is lost: a wide one fills the width, a tall one stops at 220px. */
+.df-image-preview.df-cropped { align-self: center; inline-size: auto; block-size: auto; max-inline-size: 100%; max-block-size: 220px; object-fit: cover; }
 .df-asset-preview { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-block: 4px; }
 .df-asset-media { block-size: 140px; max-inline-size: 100%; object-fit: contain; border-radius: 6px; background: var(--mud-palette-background-gray); }
 .df-asset-media.df-cropped { object-fit: cover; }
