@@ -593,7 +593,8 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-asset-preview { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-block: 4px; }
 .df-asset-media { block-size: 140px; max-inline-size: 100%; object-fit: contain; border-radius: 6px; background: var(--mud-palette-background-gray); }
 .df-asset-media.df-cropped { object-fit: cover; }
-span.df-asset-media { inline-size: 140px; }
+span.df-asset-media { inline-size: 72px; block-size: 72px; align-self: center; }
+.df-asset-preview .mud-input-helper-text { align-self: center; margin: 0; }
 .df-asset-ratio { display: grid; gap: 2px; font-size: .875rem; }
 .df-image-texts { min-inline-size: 0; }
 .df-upload { cursor: pointer; }
