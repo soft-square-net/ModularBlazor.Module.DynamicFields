@@ -109,8 +109,93 @@ public static partial class FieldRules
         if (p.Translatable == true && !textual)
             throw new DomainException($"Property '{key}': only text (Text, RichText) has translations.");
 
+        var format = CheckFormat(p, key);
+        var defaultValue = CheckDefault(p, key, options);
+
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
-            Translatable = textual ? p.Translatable : null };
+            Translatable = textual ? p.Translatable : null, Default = defaultValue, Format = format };
+    }
+
+    /// <summary>
+    /// A Format is only for Date and DateTime, and must be one of their allowed patterns. Null means ISO 8601 (the
+    /// stored form), which is what the editor shows when no format is set.
+    /// </summary>
+    private static string? CheckFormat(FieldProperty p, string key)
+    {
+        var format = string.IsNullOrWhiteSpace(p.Format) ? null : p.Format.Trim();
+        if (format is null) return null;
+        var allowed = p.Kind switch
+        {
+            PropertyKind.Date => FieldProperty.DateFormats,
+            PropertyKind.DateTime => FieldProperty.DateTimeFormats,
+            _ => throw new DomainException($"Property '{key}': only a date or a date and time has a format.")
+        };
+        if (!allowed.Contains(format, StringComparer.Ordinal))
+            throw new DomainException($"Property '{key}': the format '{format}' is not one of {string.Join(", ", allowed)}.");
+        return format;
+    }
+
+    /// <summary>
+    /// A default is the value a new content node starts with. It is stored in its ISO 8601 form (the same form as a
+    /// saved value), except for Date and DateTime, where it may be <see cref="FieldProperty.DefaultNow"/>. Asset,
+    /// Keyword and Term are picked from another module's list, so they cannot have a default, and a Multiple value
+    /// cannot either.
+    /// </summary>
+    private static string? CheckDefault(FieldProperty p, string key, IReadOnlyList<string>? options)
+    {
+        var value = string.IsNullOrWhiteSpace(p.Default) ? null : p.Default.Trim();
+        if (value is null) return null;
+        if (p.Multiple) throw new DomainException($"Property '{key}': a multiple value has no default.");
+        if (value == FieldProperty.DefaultNow && p.Kind is not (PropertyKind.Date or PropertyKind.DateTime))
+            throw new DomainException($"Property '{key}': 'now' is a default of a date or a date and time only.");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        switch (p.Kind)
+        {
+            case PropertyKind.Text or PropertyKind.RichText:
+                if (p.MaxLength is { } max && value.Length > max)
+                    throw new DomainException($"Property '{key}': the default is longer than {max} characters.");
+                break;
+            case PropertyKind.Integer:
+                if (!long.TryParse(value, System.Globalization.NumberStyles.AllowLeadingSign, inv, out var whole))
+                    throw new DomainException($"Property '{key}': the default is not a whole number.");
+                CheckRange(key, whole, p);
+                break;
+            case PropertyKind.Decimal:
+                if (!decimal.TryParse(value, System.Globalization.NumberStyles.Number, inv, out var fraction))
+                    throw new DomainException($"Property '{key}': the default is not a number.");
+                CheckRange(key, fraction, p);
+                break;
+            case PropertyKind.Boolean:
+                if (value is not ("true" or "false"))
+                    throw new DomainException($"Property '{key}': the default of a yes or no is true or false.");
+                break;
+            case PropertyKind.Date:
+                if (value != FieldProperty.DefaultNow && !DateOnly.TryParseExact(value, "yyyy-MM-dd", inv, System.Globalization.DateTimeStyles.None, out _))
+                    throw new DomainException($"Property '{key}': the default of a date is now or yyyy-MM-dd.");
+                break;
+            case PropertyKind.DateTime:
+                if (value != FieldProperty.DefaultNow && !DateTimeOffset.TryParse(value, inv, System.Globalization.DateTimeStyles.RoundtripKind, out _))
+                    throw new DomainException($"Property '{key}': the default of a date and time is now or an ISO 8601 date and time.");
+                break;
+            case PropertyKind.Url:
+                if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                    throw new DomainException($"Property '{key}': the default is an absolute http or https address.");
+                break;
+            case PropertyKind.Choice:
+                if (options is null || !options.Contains(value, StringComparer.Ordinal))
+                    throw new DomainException($"Property '{key}': the default is not one of its options.");
+                break;
+            default:
+                throw new DomainException($"Property '{key}': a {p.Kind} value has no default.");
+        }
+        return value;
+    }
+
+    private static void CheckRange(string key, decimal number, FieldProperty p)
+    {
+        if (p.Minimum is { } low && number < low) throw new DomainException($"Property '{key}': the default is below the minimum {low}.");
+        if (p.Maximum is { } high && number > high) throw new DomainException($"Property '{key}': the default is above the maximum {high}.");
     }
 
     private static StyleProperty CheckStyle(StyleProperty s)

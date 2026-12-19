@@ -53,7 +53,8 @@
     await RunAsync(async () =>
     {
       var version = await Api.GetFieldVersionAsync(parameters.Field, parameters.Version ?? 0);
-      _state = new ContentEditorState(version.Field, parameters.Content, parameters.Style);
+      // A node with no saved content is new: its values start at their defaults.
+      _state = new ContentEditorState(version.Field, parameters.Content, parameters.Style, isNew: parameters.Content is null);
       _styleOpen = parameters.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
     }, toast: false);
   }

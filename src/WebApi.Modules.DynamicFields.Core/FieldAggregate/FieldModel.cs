@@ -52,6 +52,11 @@ public enum PropertyKind
 /// contentUrl, ...), which is what makes the content readable by search engines and AI. <see cref="Translatable"/>:
 /// whether the value has a translation per language (Text and RichText only; null means yes for them). Say false for
 /// text that is not language, such as a code or a slug.
+/// <see cref="Default"/>: the value a new content node starts with (<see cref="DefaultNow"/> for the current time, on
+/// Date and DateTime only). It is applied once, in the editor, and never re-applied to a saved value.
+/// <see cref="Format"/>: how the editor shows and reads a Date or DateTime (one of <see cref="DateFormats"/> or
+/// <see cref="DateTimeFormats"/> for its kind). The stored
+/// value is always ISO 8601, so the format never changes what is published.
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -66,7 +71,20 @@ public sealed record FieldProperty(
     decimal? Minimum = null,
     decimal? Maximum = null,
     IReadOnlyList<string>? Options = null,
-    bool? Translatable = null);
+    bool? Translatable = null,
+    string? Default = null,
+    string? Format = null)
+{
+    /// <summary>The default keyword for the current date and time, resolved when a new value is created.</summary>
+    public const string DefaultNow = "now";
+
+    /// <summary>The allowed editor formats of a Date property (never arbitrary .NET format strings).</summary>
+    public static IReadOnlyList<string> DateFormats { get; } = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "d MMM yyyy"];
+
+    /// <summary>The allowed editor formats of a DateTime property (never arbitrary .NET format strings).</summary>
+    public static IReadOnlyList<string> DateTimeFormats { get; } =
+        ["yyyy-MM-dd HH:mm", "dd/MM/yyyy HH:mm", "MM/dd/yyyy hh:mm tt"];
+}
 
 /// <summary>
 /// One style value of a field: a choice from <see cref="Values"/> (theme tokens such as "wide", "md", "start"), never

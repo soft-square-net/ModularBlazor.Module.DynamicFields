@@ -108,12 +108,21 @@ public sealed class FieldBuilderState
         public double? Minimum { get; set; }
         public double? Maximum { get; set; }
         public string OptionsText { get; set; } = "";
+        public string? Default { get; set; }
+        public string? Format { get; set; }
 
         /// <summary>Whether the row's details are shown in the builder.</summary>
         public bool Open { get; set; }
 
         public bool IsText => Kind is PropertyKind.Text or PropertyKind.RichText;
         public bool IsNumber => Kind is PropertyKind.Integer or PropertyKind.Decimal;
+        public bool IsDated => Kind is PropertyKind.Date or PropertyKind.DateTime;
+
+        /// <summary>The kinds that can start with a default (Asset, Keyword and Term are picked, so they cannot).</summary>
+        public bool CanHaveDefault => !Multiple && Kind is not (PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term);
+
+        /// <summary>The formats the editor offers for this kind.</summary>
+        public IReadOnlyList<string> FormatOptions => Kind == PropertyKind.DateTime ? FieldProperty.DateTimeFormats : FieldProperty.DateFormats;
 
         public static PropertyRow From(FieldProperty p) => new()
         {
@@ -129,7 +138,9 @@ public sealed class FieldBuilderState
             MaxLength = p.MaxLength,
             Minimum = p.Minimum,
             Maximum = p.Maximum,
-            OptionsText = string.Join("\n", p.Options ?? [])
+            OptionsText = string.Join("\n", p.Options ?? []),
+            Default = p.Default,
+            Format = p.Format
         };
 
         /// <summary>A value made from a schema.org property, with the kind and limits the catalog suggests.</summary>
@@ -162,7 +173,10 @@ public sealed class FieldBuilderState
             MaxLength = IsText ? MaxLength : null,
             Minimum = IsNumber ? Minimum : null,
             Maximum = IsNumber ? Maximum : null,
-            Options = Kind == PropertyKind.Choice ? SplitList(OptionsText) : null
+            Options = Kind == PropertyKind.Choice ? SplitList(OptionsText) : null,
+            // Only a kind that can hold one, and only a Date or DateTime keeps its format; the rest are dropped, not sent.
+            Default = CanHaveDefault ? Blank(Default) : null,
+            Format = IsDated ? Blank(Format) : null
         };
     }
 

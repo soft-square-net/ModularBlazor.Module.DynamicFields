@@ -217,6 +217,43 @@
                       <label class="mud-input-label" for="@($"{id}-help")">@L["Help text"]</label>
                       <div class="mud-input-wrapper"><input id="@($"{id}-help")" class="mud-input-slot" @bind="r.HelpText" @bind:event="oninput" maxlength="500" /></div>
                     </div>
+                    @if (r.IsDated)
+                    {
+                      <div class="df-grid">
+                        <div class="mud-input-control">
+                          <label class="mud-input-label" for="@($"{id}-format")">@L["Format"]</label>
+                          <div class="mud-input-wrapper mud-input-wrapper--select">
+                            <select id="@($"{id}-format")" class="mud-input-slot" @bind="r.Format">
+                              <option value="">@L["ISO 8601 (stored form)"]</option>
+                              @foreach (var f in r.FormatOptions)
+                              {
+                                <option value="@f">@f</option>
+                              }
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                    @if (r.CanHaveDefault)
+                    {
+                      <div class="mud-input-control">
+                        <label class="mud-input-label" for="@($"{id}-default")">@L["Default"]</label>
+                        @if (r.Kind == PropertyKind.Boolean)
+                        {
+                          <div class="mud-input-wrapper mud-input-wrapper--select">
+                            <select id="@($"{id}-default")" class="mud-input-slot" @bind="r.Default">
+                              <option value="">@L["None"]</option>
+                              <option value="true">@L["Yes"]</option>
+                              <option value="false">@L["No"]</option>
+                            </select>
+                          </div>
+                        }
+                        else
+                        {
+                          <div class="mud-input-wrapper"><input id="@($"{id}-default")" class="mud-input-slot" @bind="r.Default" @bind:event="oninput" placeholder="@(r.IsDated ? L["now, or an ISO 8601 value"] : L["none"])" /></div>
+                        }
+                      </div>
+                    }
                     @if (r.IsText)
                     {
                       <div class="df-grid">
@@ -643,7 +680,7 @@
       {
         JsonElement? content = _preview is null ? null : JsonSerializer.SerializeToElement(_preview.Content());
         JsonElement? style = _preview is null ? null : JsonSerializer.SerializeToElement(_preview.Style());
-        _preview = new ContentEditorState(snapshot, content, style);
+        _preview = new ContentEditorState(snapshot, content, style, isNew: content is null);
         _previewSignature = signature;
         _previewIssues = [];
       }

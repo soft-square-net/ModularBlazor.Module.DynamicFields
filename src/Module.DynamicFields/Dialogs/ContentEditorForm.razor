@@ -85,6 +85,14 @@
           <textarea id="@id" class="mud-input-slot mn-body" rows="6" maxlength="@p.MaxLength" @bind="value.Text"></textarea>
         </div>
       }
+      else if (p.Format is not null)
+      {
+        <div class="df-item">
+          <div class="mud-input-wrapper">
+            <input id="@id" class="mud-input-slot" type="text" @bind="value.Display" placeholder="@p.Format" />
+          </div>
+        </div>
+      }
       else
       {
         <div class="df-item">
@@ -248,6 +256,7 @@
     if (p.HelpText is { Length: > 0 } help) parts.Add(help);
     if (p.MaxLength is { } max) parts.Add(L["Up to {0} characters.", max]);
     if (p.Minimum is { } min && p.Maximum is { } top) parts.Add($"{min} to {top}.");
+    if (p.Format is { Length: > 0 } format) parts.Add(L["Format: {0}.", format]);
     if (p.SchemaProperty is { Length: > 0 } schema) parts.Add($"schema.org: {schema}");
     return string.Join(" ", parts);
   }

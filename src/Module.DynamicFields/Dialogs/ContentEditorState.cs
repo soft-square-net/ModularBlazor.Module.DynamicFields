@@ -12,10 +12,13 @@ namespace soft.square.net.Module.DynamicFields.Dialogs;
 /// </summary>
 public sealed class ContentEditorState
 {
-    public ContentEditorState(FieldSnapshot field, JsonElement? content, JsonElement? style)
+    /// <param name="isNew">
+    /// A new node: a value with no saved value starts at its field's default. A saved node never takes one.
+    /// </param>
+    public ContentEditorState(FieldSnapshot field, JsonElement? content, JsonElement? style, bool isNew = false)
     {
         Field = field;
-        Values = field.Properties.Select(p => new ValueState(p, Read(content, p.Key))).ToList();
+        Values = field.Properties.Select(p => new ValueState(p, Read(content, p.Key), isNew)).ToList();
         Styles = field.Style.Select(s => new StyleState(s, Read(style, s.Key))).ToList();
     }
 
@@ -61,7 +64,7 @@ public sealed class ContentEditorState
     /// <summary>One content value as the controls hold it.</summary>
     public sealed class ValueState
     {
-        public ValueState(FieldProperty property, JsonElement? value)
+        public ValueState(FieldProperty property, JsonElement? value, bool isNew = false)
         {
             Property = property;
             if (Multiple)
@@ -69,8 +72,59 @@ public sealed class ContentEditorState
                 if (value is { ValueKind: JsonValueKind.Array } array) Items.AddRange(array.EnumerateArray().Select(ToText));
                 if (!IsChoice && Items.Count == 0) Items.Add("");
             }
-            else if (property.Kind == PropertyKind.Boolean) Flag = value?.ValueKind == JsonValueKind.True;
-            else Text = value is { } v ? ToText(v) : "";
+            else if (property.Kind == PropertyKind.Boolean)
+                Flag = value is { } b ? b.ValueKind == JsonValueKind.True : isNew && property.Default == "true";
+            else if (value is { } v) Text = ToText(v);
+            else if (isNew && property.Default is { } fallback) Text = DefaultText(fallback);
+            else Text = "";
+        }
+
+        /// <summary>
+        /// The text of a default as the control holds it. "now" is the editor's local time when the node is created
+        /// (the same as a datetime-local input). A literal DateTime is an ISO 8601 value shown in local time.
+        /// </summary>
+        private string DefaultText(string fallback)
+        {
+            var now = DateTimeOffset.Now;
+            if (fallback == FieldProperty.DefaultNow)
+                return Property.Kind == PropertyKind.Date ? now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    : now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+            if (Property.Kind == PropertyKind.DateTime && DateTimeOffset.TryParse(fallback, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at))
+                return at.ToLocalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+            return fallback;
+        }
+
+        /// <summary>
+        /// The text the editor shows: the value in the property's Format when one is set (a Date or DateTime), else the
+        /// canonical text the browser's date control uses. A value that does not parse is shown as typed.
+        /// </summary>
+        public string Display
+        {
+            get => Property.Format is null || Text.Length == 0 ? Text : ToDisplay(Text);
+            set => Text = Property.Format is null ? value : FromDisplay(value);
+        }
+
+        private string ToDisplay(string canonical) => Property.Kind switch
+        {
+            PropertyKind.Date when DateOnly.TryParseExact(canonical, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) =>
+                d.ToString(Property.Format, CultureInfo.InvariantCulture),
+            PropertyKind.DateTime when DateTime.TryParseExact(canonical, "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) =>
+                dt.ToString(Property.Format, CultureInfo.InvariantCulture),
+            _ => canonical
+        };
+
+        private string FromDisplay(string typed)
+        {
+            var text = typed.Trim();
+            if (text.Length == 0) return "";
+            return Property.Kind switch
+            {
+                PropertyKind.Date when DateOnly.TryParseExact(text, Property.Format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) =>
+                    d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                PropertyKind.DateTime when DateTime.TryParseExact(text, Property.Format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) =>
+                    dt.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                _ => typed // not in the format: kept as typed, and the server's check reports it at its path
+            };
         }
 
         public FieldProperty Property { get; }
