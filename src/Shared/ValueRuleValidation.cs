@@ -25,6 +25,11 @@ public static partial class RuleValidation
     public const int MaxItemCount = 1000;
     public const int MaxOperands = 200;
     public const int MaxOperandLength = 500;
+    public const int MaxExtensions = 30;
+    public const int MaxPixels = 100_000;
+
+    [GeneratedRegex(@"^(?:\.[a-z0-9]{1,16}){1,2}$")]
+    private static partial Regex FileExtension();
 
     [GeneratedRegex("^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")]
     private static partial Regex LanguageTag();
@@ -103,9 +108,14 @@ public static partial class RuleValidation
         foreach (var (rule, texts) in rules.Messages ?? new Dictionary<string, IReadOnlyDictionary<string, string>>())
             if (Words(texts) is { } kept) (messages ??= new(StringComparer.Ordinal))[rule] = kept;
 
+        // ".JPG", "jpg" and "*.jpg" are all the extension .jpg.
+        var extensions = rules.Extensions?.Where(e => !string.IsNullOrWhiteSpace(e))
+            .Select(e => "." + e.Trim().TrimStart('*').TrimStart('.').ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
+
         var normalized = new ValueRules(Clean(rules.Formula), Condition(rules.VisibleWhen), Condition(rules.EnabledWhen), Condition(rules.RequiredWhen),
             string.IsNullOrWhiteSpace(rules.Pattern) ? null : rules.Pattern, rules.MinItems, rules.MaxItems, Clean(rules.Earliest), Clean(rules.Latest),
-            compare is { Count: > 0 } ? compare : null, messages);
+            compare is { Count: > 0 } ? compare : null, messages,
+            extensions is { Count: > 0 } ? extensions : null, rules.MinSize, rules.MaxSize, rules.MinWidth, rules.MinHeight);
         return normalized.IsEmpty() ? null : normalized;
     }
 
@@ -256,6 +266,24 @@ public static partial class RuleValidation
                             bad = true;
                         }
                     if (!bad && ValueLogic.Date(rules.Earliest) > ValueLogic.Date(rules.Latest)) Add("'{0}': the earliest day is after the latest one.", name);
+                }
+            }
+
+            if (rules.HasFileRules())
+            {
+                if (value.Kind != "Asset") Add("'{0}': only a file value has rules about its file.", name);
+                else
+                {
+                    if (rules.Extensions is { Count: > 0 } extensions)
+                    {
+                        if (extensions.Count > MaxExtensions) Add("'{0}': at most {1} file extensions.", name, MaxExtensions);
+                        foreach (var extension in extensions)
+                            if (!FileExtension().IsMatch(extension ?? "")) Add("'{0}': '{1}' is not a file extension, such as .jpg.", name, extension ?? "");
+                    }
+                    if (rules.MinSize is < 1 || rules.MaxSize is < 1 || rules.MinSize > rules.MaxSize)
+                        Add("'{0}': a file size is above zero, and the smallest is not above the largest.", name);
+                    if (rules.MinWidth is < 1 or > MaxPixels || rules.MinHeight is < 1 or > MaxPixels)
+                        Add("'{0}': a width or height is 1 to {1} pixels.", name, MaxPixels);
                 }
             }
 

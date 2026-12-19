@@ -80,7 +80,7 @@
 <legend class="mn-sr-only">@L[State.Field.Title]</legend>
 @{
   var logic = State.Logic();
-  IReadOnlyList<Logic.RuleFinding> findings = State.HasRules ? Logic.RuleChecks.Check(logic) : [];
+  IReadOnlyList<Logic.RuleFinding> findings = State.HasRules ? Logic.RuleChecks.Check(logic, State.FactsOf) : [];
 }
 @foreach (var section in Sections)
 {
@@ -801,6 +801,8 @@
     Rendered?.Invoke();
     if (!await FocusIssuesAsync()) await FocusAskedAsync();
     await LoadMediaTextsAsync();
+    // A file picked, typed or saved since: what its rules ask about it (its type, size and pixels).
+    if (await State.LoadFileFactsAsync(Services)) StateHasChanged();
   }
 
   private async Task FocusAskedAsync()

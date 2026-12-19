@@ -142,6 +142,7 @@
     _otherIssues = [];
 
     // Required values first, without a round trip; then the server's check, which is the one that counts.
+    await _state.LoadFileFactsAsync(Services);
     var checks = new NodeChecks(_state, _mode, _group, L).Required();
     if (!checks.Ok)
     {

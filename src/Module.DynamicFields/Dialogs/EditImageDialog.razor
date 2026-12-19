@@ -411,6 +411,7 @@
     {
       // Only the image and its texts: the node is checked, by the server too, when it is saved.
       var used = Used;
+      await _state.LoadFileFactsAsync(Services);
       foreach (var check in _state.Checks())
         if (NodeChecks.OwnerKey(check.Path) is { } key && used.Contains(key)) _issues.TryAdd(check.Path, L[check.Text, check.Args]);
       if (_issues.Count == 0) Dialog.Close(new { content = _state.Typed(), files = _state.Files.Values, concepts = _state.ConceptNames });
@@ -419,6 +420,7 @@
 
     var content = _state.Content();
     var style = _state.Style();
+    await _state.LoadFileFactsAsync(Services);
     var checks = new NodeChecks(_state, FormModeView.Full, _group, L).Required();
     if (!checks.Ok)
     {

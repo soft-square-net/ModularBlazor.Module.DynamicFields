@@ -208,6 +208,40 @@ else
                 }
               </div>
             }
+            @if (r.Kind == PropertyKind.Asset)
+            {
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="@($"{id}-extensions")">@L["Allowed extensions"]</label>
+                <div class="mud-input-wrapper"><input id="@($"{id}-extensions")" class="mud-input-slot" dir="ltr" spellcheck="false" placeholder=".jpg, .png, .webp" @bind="rules.Extensions" @bind:event="oninput" /></div>
+                <div class="mud-input-helper-text">@L["Empty: any file the value accepts."]</div>
+              </div>
+              <div class="df-grid">
+                @foreach (var (name, label, size) in new[] { ("minsize", "Smallest file", rules.MinSize), ("maxsize", "Largest file", rules.MaxSize) })
+                {
+                  <div class="mud-input-control">
+                    <label class="mud-input-label" for="@($"{id}-{name}")">@L[label]</label>
+                    <div class="df-grid">
+                      <div class="mud-input-wrapper"><input id="@($"{id}-{name}")" type="number" min="0" step="any" class="mud-input-slot" @bind="size.Amount" @bind:culture="System.Globalization.CultureInfo.InvariantCulture" /></div>
+                      <select class="mud-input-slot" aria-label="@L["Unit of {0}", L[label]]" @bind="size.Unit">
+                        <option value="@SizeRow.Kilobyte">@L["KB"]</option>
+                        <option value="@SizeRow.Megabyte">@L["MB"]</option>
+                      </select>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="df-grid">
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-minwidth")">@L["Smallest width (px)"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-minwidth")" type="number" min="1" step="1" class="mud-input-slot" @bind="rules.MinWidth" /></div>
+                  <div class="mud-input-helper-text">@L["Checked on images, on the original file."]</div>
+                </div>
+                <div class="mud-input-control">
+                  <label class="mud-input-label" for="@($"{id}-minheight")">@L["Smallest height (px)"]</label>
+                  <div class="mud-input-wrapper"><input id="@($"{id}-minheight")" type="number" min="1" step="1" class="mud-input-slot" @bind="rules.MinHeight" /></div>
+                </div>
+              </div>
+            }
             @if (r.Multiple)
             {
               <div class="df-grid">
@@ -425,6 +459,14 @@ else
     if (r.Multiple && rules.MaxItems is not null) on.Add(Engine.RuleMessages.MaxItems);
     if (date && rules.Earliest.Length > 0) on.Add(Engine.RuleMessages.Earliest);
     if (date && rules.Latest.Length > 0) on.Add(Engine.RuleMessages.Latest);
+    if (r.Kind == PropertyKind.Asset)
+    {
+      if (rules.Extensions.Trim().Length > 0) on.Add(Engine.RuleMessages.FileType);
+      if (rules.MinSize.Amount is not null) on.Add(Engine.RuleMessages.FileTooSmall);
+      if (rules.MaxSize.Amount is not null) on.Add(Engine.RuleMessages.FileTooLarge);
+      if (rules.MinWidth is not null) on.Add(Engine.RuleMessages.ImageTooNarrow);
+      if (rules.MinHeight is not null) on.Add(Engine.RuleMessages.ImageTooShort);
+    }
     return on;
   }
 
@@ -439,6 +481,11 @@ else
     Engine.RuleMessages.MinItems => "When there are too few values",
     Engine.RuleMessages.MaxItems => "When there are too many values",
     Engine.RuleMessages.Earliest => "When the day is too early",
+    Engine.RuleMessages.FileType => "When the file's type isn't allowed",
+    Engine.RuleMessages.FileTooSmall => "When the file is too small",
+    Engine.RuleMessages.FileTooLarge => "When the file is too large",
+    Engine.RuleMessages.ImageTooNarrow => "When the image is too narrow",
+    Engine.RuleMessages.ImageTooShort => "When the image is too short",
     _ => "When the day is too late"
   };
 }

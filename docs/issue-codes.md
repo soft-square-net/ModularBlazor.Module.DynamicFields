@@ -66,6 +66,11 @@ with `DF_UPDATE_DOCS=1` to rewrite it):
 | `max-items` | {label} takes at most {max} values. | يقبل «{label}» {max} قيم على الأكثر. |
 | `earliest` | {label} is on or after {min}. | «{label}» في {min} أو بعده. |
 | `latest` | {label} is on or before {max}. | «{label}» في {max} أو قبله. |
+| `file-type` | {label} takes only {extensions}. | «{label}» يقبل {extensions} فقط. |
+| `file-too-small` | {label} must be at least {min}. | يجب ألا يقل حجم «{label}» عن {min}. |
+| `file-too-large` | {label} must be at most {max}. | يجب ألا يزيد حجم «{label}» على {max}. |
+| `image-too-narrow` | {label} needs at least {min} px width. | يحتاج «{label}» إلى عرض {min} بكسل على الأقل. |
+| `image-too-short` | {label} needs at least {min} px height. | يحتاج «{label}» إلى ارتفاع {min} بكسل على الأقل. |
 | `after` | {label} must be after {other}. | يجب أن يكون «{label}» بعد «{other}». |
 | `on-or-after` | {label} must be on or after {other}. | يجب أن يكون «{label}» في يوم «{other}» أو بعده. |
 | `before` | {label} must be before {other}. | يجب أن يكون «{label}» قبل «{other}». |

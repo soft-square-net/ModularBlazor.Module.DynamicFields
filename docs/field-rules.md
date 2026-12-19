@@ -19,9 +19,22 @@ renderer.
 | Number of values | *Validation*, on a list | Said under the value as it changes | `min-items`, `max-items` |
 | Earliest and latest day | *Validation*, on a date | Said under the value as it changes | `earliest`, `latest` |
 | Compared with another value | *Compared with another value*: Ends **must be after** Starts | Said under the value as it changes | `after`, `on-or-after`, `before`, `on-or-before`, `greater-than`, `at-least`, `less-than`, `at-most`, `same-as`, `different-from` |
+| Allowed extensions, file size, image width and height | *Validation*, on a file | Said under the value once Storage has described the file; blocks saving | `file-type`, `file-too-small`, `file-too-large`, `image-too-narrow`, `image-too-short`, for the files the caller describes |
 
 Lengths and number ranges are the value's own limits, as before (they can also be set on the Rules step). Every check can
 have a message of its own in English and Arabic; without one the standard message is used, in the reader's language.
+
+### Rules about files
+
+A content value holds only a file's id, so the caller of the check says what it knows of each file, beside the content:
+
+```json
+{ "root": { "...": "..." }, "files": { "6f9619ff-8b86-4d11-b42d-00c04fc964ff": { "name": "cover.jpg", "size": 204800, "width": 1600, "height": 900 } } }
+```
+
+`files` is optional on `/content/validate`, `/content/validate-node` and `/content/validate-partial` (where it covers the
+whole tree, stubs included). A file that is not described, or a fact left out, breaks no rule. Width and height are the
+original file's; an image with no size in pixels (some SVGs) passes them. 1 KB is 1024 bytes.
 
 ## Conditions
 

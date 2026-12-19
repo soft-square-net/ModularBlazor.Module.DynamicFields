@@ -21,7 +21,7 @@ public sealed class Validate : IEndpoint
 
     private static async Task<Results<Ok<ContentReport>, ProblemHttpResult>> HandleAsync(ContentTree tree, ISender sender, CancellationToken ct,
         bool publish = false) =>
-        (await sender.Send(new ValidateContentQuery(tree.Root, publish), ct)).ToOkResult();
+        (await sender.Send(new ValidateContentQuery(tree.Root, publish, tree.Files), ct)).ToOkResult();
 }
 
 /// <summary>
@@ -37,7 +37,7 @@ public sealed class ValidateNode : IEndpoint
             .WithSummary("Check one node's content and style against its field version (what the edit dialog checks).");
 
     private static async Task<Results<Ok<ContentReport>, ProblemHttpResult>> HandleAsync(NodeValues node, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new ValidateNodeQuery(node.Field, node.FieldVersion, node.Content, node.Style), ct)).ToOkResult();
+        (await sender.Send(new ValidateNodeQuery(node.Field, node.FieldVersion, node.Content, node.Style, node.Files), ct)).ToOkResult();
 }
 
 /// <summary>
@@ -57,5 +57,5 @@ public sealed class ValidatePartial : IEndpoint
 
     private static async Task<Results<Ok<PartialContentReport>, ProblemHttpResult>> HandleAsync(PartialTree tree, ISender sender, CancellationToken ct,
         bool publish = false) =>
-        (await sender.Send(new ValidatePartialQuery(tree.Root, publish), ct)).ToOkResult();
+        (await sender.Send(new ValidatePartialQuery(tree.Root, publish, tree.Files), ct)).ToOkResult();
 }

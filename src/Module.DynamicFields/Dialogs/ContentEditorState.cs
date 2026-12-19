@@ -117,6 +117,45 @@ public sealed class ContentEditorState
     /// </summary>
     public Dictionary<string, PickedFile> Files { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>What Storage says of the files whose values have rules about them, by id; a file it says nothing of is not in it.</summary>
+    public Dictionary<string, FileFacts> FileFacts { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly Dictionary<string, Task<FileFacts?>> _factsAsked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The facts of one file for <see cref="RuleChecks.Check"/>.</summary>
+    public FileFacts? FactsOf(string id) => FileFacts.GetValueOrDefault(id);
+
+    /// <summary>
+    /// Asks once about each file of a value that has rules about its file, so <see cref="Checks"/> can apply them; true
+    /// when something new was learned. Await it before the checks of a save.
+    /// </summary>
+    public async Task<bool> LoadFileFactsAsync(IServiceProvider services)
+    {
+        var wanted = new List<(string Id, Task<FileFacts?> Facts)>();
+        foreach (var rules in RuleValues)
+        {
+            if (rules.Kind != nameof(PropertyKind.Asset) || rules.Rules is not { } limits || !limits.HasFileRules()) continue;
+            if (Value(rules.Key) is not { } value) continue;
+            var pixels = limits.MinWidth is not null || limits.MinHeight is not null;
+            foreach (var id in (value.Multiple ? value.Items : [value.Text]).Select(i => i.Trim()))
+            {
+                if (!Guid.TryParse(id, out _) || FileFacts.ContainsKey(id)) continue;
+                // Asked again only for pixels a first question did not want (two values of one file).
+                var key = pixels ? id + "|px" : id;
+                if (!_factsAsked.TryGetValue(key, out var asked)) _factsAsked[key] = asked = FileLinks.FactsAsync(services, id, pixels);
+                wanted.Add((id, asked));
+            }
+        }
+        var learned = false;
+        foreach (var (id, asked) in wanted)
+            if (await asked is { } facts && !(FileFacts.TryGetValue(id, out var known) && known == facts))
+            {
+                FileFacts[id] = facts;
+                learned = true;
+            }
+        return learned;
+    }
+
     /// <summary>The keyword concept names known in this form, by id: from pickers, Media and Keywords' lookup.</summary>
     public Dictionary<string, string> ConceptNames { get; } = new(StringComparer.Ordinal);
 

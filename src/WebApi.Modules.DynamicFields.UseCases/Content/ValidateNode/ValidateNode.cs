@@ -16,8 +16,8 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate
 /// Check one node's values and style against a published field version, without its parent or children: what the
 /// edit dialog asks before it closes. 404 when the version is not published.
 /// </summary>
-public sealed record ValidateNodeQuery(string Field, int FieldVersion, JsonElement Content, JsonElement Style)
-    : IQuery<Result<ContentReport>>;
+public sealed record ValidateNodeQuery(string Field, int FieldVersion, JsonElement Content, JsonElement Style,
+    IReadOnlyDictionary<string, ContentFile>? Files = null) : IQuery<Result<ContentReport>>;
 
 public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IUserNames users, IContentValidator validator, ITenantContext tenant, EmbedPolicy? embeds = null) : IQueryHandler<ValidateNodeQuery, Result<ContentReport>>
 {
@@ -30,6 +30,7 @@ public sealed class ValidateNodeHandler(IReadRepository<FieldDefinition> fields,
         var issues = ContentRules.ValidateValues(validator, version.Snapshot, query.Content, query.Style, tenant.TenantId).ToList();
         var shown = ContentRules.Apply(version.Snapshot, query.Content);
         var node = new ContentNode(version.Snapshot.Key, version.Snapshot.Version, shown, query.Style);
+        ContentRules.CheckFiles([(node, version.Snapshot, "")], query.Files, issues);
         await LookupReferences.CheckAsync([(node, version.Snapshot, "")], lookups, issues, ct);
         await UserReferences.CheckAsync([(node, version.Snapshot, "")], users, issues, ct);
         EmbedReferences.Check([(node, version.Snapshot, "")], embeds?.Current ?? EmbedRules.Defaults, issues);
