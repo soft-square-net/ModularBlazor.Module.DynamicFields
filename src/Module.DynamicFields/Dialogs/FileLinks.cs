@@ -36,7 +36,7 @@ public static class FileLinks
         if (services.GetService<IHttpClientFactory>() is not { } factory) return default;
         try
         {
-            var http = factory.CreateClient(HttpClientNames.WebApi);
+            if (factory.CreateClient(HttpClientNames.WebApi) is not { } http) return default;
             using var response = await http.GetAsync(path);
             if (!response.IsSuccessStatusCode) return default;
             return (await response.Content.ReadFromJsonAsync<T>(), http.BaseAddress);

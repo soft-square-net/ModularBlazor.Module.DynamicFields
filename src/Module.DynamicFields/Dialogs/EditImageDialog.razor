@@ -54,7 +54,8 @@
         }
         else if (FileId is { } id)
         {
-          <ImagePreview FileId="@id" KnownUrl="@_state.Files.GetValueOrDefault(id)?.PublicUrl" Alt="@AltText" />
+          <ImagePreview FileId="@id" KnownUrl="@_state.Files.GetValueOrDefault(id)?.PublicUrl" Alt="@AltText"
+                        Ratio="@AssetAspect.Css(AssetAspect.Of(_state)?.Base)" />
           @if (_state.Files.GetValueOrDefault(id) is { } known)
           {
             <FileChip File="known" />
