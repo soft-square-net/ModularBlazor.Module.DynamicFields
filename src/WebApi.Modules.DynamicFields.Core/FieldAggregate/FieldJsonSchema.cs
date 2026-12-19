@@ -24,6 +24,13 @@ public static class FieldJsonSchema
             schema["title"] = p.Label;
             if (p.HelpText is not null) schema["description"] = p.HelpText;
             if (p.SchemaProperty is not null) schema["x-schemaOrg"] = p.SchemaProperty;
+            // "now" is not a value a validator can check, so it travels as an annotation; a literal default is "default".
+            if (p.Default is { } def)
+            {
+                if (def == FieldProperty.DefaultNow) schema["x-default"] = def;
+                else schema["default"] = DefaultValue(p.Kind, def);
+            }
+            if (p.Format is not null) schema["x-format"] = p.Format;
             if (p.Group is not null) schema["x-group"] = p.Group;
             if (FieldSchemaCompiler.Index(field.Key, p) is { } index) schema["x-index"] = index;
             properties[p.Key] = schema;
@@ -88,6 +95,15 @@ public static class FieldJsonSchema
             ["additionalProperties"] = false
         };
     }
+
+    /// <summary>A literal default as its JSON type (a number, a boolean, or a string), already checked by FieldRules.</summary>
+    private static JsonNode? DefaultValue(PropertyKind kind, string value) => kind switch
+    {
+        PropertyKind.Integer => JsonValue.Create(long.Parse(value, System.Globalization.CultureInfo.InvariantCulture)),
+        PropertyKind.Decimal => JsonValue.Create(decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture)),
+        PropertyKind.Boolean => JsonValue.Create(value == "true"),
+        _ => JsonValue.Create(value)
+    };
 
     private static JsonObject Value(FieldProperty p)
     {

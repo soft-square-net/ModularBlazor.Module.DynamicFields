@@ -574,6 +574,8 @@ public sealed partial class FieldBuilderState
         public double? Minimum { get; set; }
         public double? Maximum { get; set; }
         public string OptionsText { get; set; } = "";
+        public string? Default { get; set; }
+        public string? Format { get; set; }
         public LookupRow Lookup { get; set; } = new();
 
         /// <summary>
@@ -650,6 +652,13 @@ public sealed partial class FieldBuilderState
 
         public bool IsText => Kind is PropertyKind.Text or PropertyKind.RichText;
         public bool IsNumber => Kind is PropertyKind.Integer or PropertyKind.Decimal;
+        public bool IsDated => Kind is PropertyKind.Date or PropertyKind.DateTime;
+
+        /// <summary>The kinds that can start with a default (Asset, Keyword and Term are picked, so they cannot).</summary>
+        public bool CanHaveDefault => !Multiple && Kind is not (PropertyKind.Asset or PropertyKind.Keyword or PropertyKind.Term);
+
+        /// <summary>The formats the editor offers for this kind.</summary>
+        public IReadOnlyList<string> FormatOptions => Kind == PropertyKind.DateTime ? FieldProperty.DateTimeFormats : FieldProperty.DateFormats;
         public bool IsLookup => Kind == PropertyKind.Lookup;
 
         /// <summary>A Reference value's post kinds (field keys from <c>dynamicfields.post-kinds</c>; none: any post), as picked.</summary>
@@ -676,6 +685,8 @@ public sealed partial class FieldBuilderState
             Minimum = p.Minimum,
             Maximum = p.Maximum,
             OptionsText = string.Join("\n", p.Options ?? []),
+            Default = p.Default,
+            Format = p.Format,
             Lookup = LookupRow.From(p.Lookup),
             AcceptText = string.Join(", ", p.Accept ?? []),
             UnitIdText = p.UnitId ?? "",
@@ -728,6 +739,9 @@ public sealed partial class FieldBuilderState
             Minimum = IsNumber ? Minimum : null,
             Maximum = IsNumber ? Maximum : null,
             Options = Kind == PropertyKind.Choice ? SplitList(OptionsText) : null,
+            // Only a kind that can hold one, and only a Date or DateTime keeps its format; the rest are dropped, not sent.
+            Default = CanHaveDefault ? Blank(Default) : null,
+            Format = IsDated ? Blank(Format) : null,
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,

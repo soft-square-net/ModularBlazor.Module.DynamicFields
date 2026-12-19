@@ -138,7 +138,7 @@
       field = _fields[key] = version.Field;
     }
     if (_request?.Token != request.Token) return; // another node was selected while the field loaded
-    _state = new ContentEditorState(field, request.Content, request.Style);
+    _state = new ContentEditorState(field, request.Content, request.Style, isNew: request.Content is null);
     _loaded = _seen = Snapshot(_state);
     _styleOpen = request.Style is { ValueKind: JsonValueKind.Object } style && style.EnumerateObject().Any();
     // The mode: kept while the same field is shown (the user's switch), else the host's, the user's own, the field's default.

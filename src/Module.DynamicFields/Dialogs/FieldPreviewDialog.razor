@@ -92,7 +92,7 @@
         // What was typed, values the rules hide now too: a rule changed in the builder may show them again.
         JsonElement? content = _state is null ? null : JsonSerializer.SerializeToElement(_state.Typed());
         JsonElement? style = _state is null ? null : JsonSerializer.SerializeToElement(_state.Style());
-        _state = new ContentEditorState(snapshot, content, style);
+        _state = new ContentEditorState(snapshot, content, style, isNew: content is null);
         _signature = signature;
         _issues = [];
         _checkNote = null;
