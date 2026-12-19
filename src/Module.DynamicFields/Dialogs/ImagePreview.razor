@@ -8,7 +8,7 @@
 
 @if (_url is { } url)
 {
-  <img class="@Class" src="@url" alt="@Alt" @onerror="() => _url = null" />
+  <img class="@Class @(Ratio is null ? "" : "df-cropped")" style="@(Ratio is null ? null : $"aspect-ratio: {Ratio}")" src="@url" alt="@Alt" @onerror="() => _url = null" />
 }
 else
 {
@@ -20,6 +20,8 @@ else
   [Parameter] public string? KnownUrl { get; set; }
   [Parameter] public string Alt { get; set; } = "";
   [Parameter] public string Class { get; set; } = "df-image-preview";
+  /// <summary>A CSS ratio the picture is cut to (the node's aspect style); null: its own.</summary>
+  [Parameter] public string? Ratio { get; set; }
 
   private string? _for;
   private string? _url;

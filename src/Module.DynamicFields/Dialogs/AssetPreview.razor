@@ -1,0 +1,111 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@inject IStringLocalizer<AssetPreview> L
+
+@*
+  What an Asset value's file looks like, however its id got there (picked, typed or saved): an image or a video's first
+  frame (or its thumbnail), cut to the node's aspect ratio, with the choice of that ratio beside it. Other files show
+  nothing here (FileChip names them). A file Storage cannot answer for gets a placeholder that says so.
+*@
+
+@if (_kind == "image" || _kind == "video")
+{
+  <div class="df-asset-preview">
+    @if (_kind == "image")
+    {
+      <ImagePreview @key="FileId" FileId="@FileId" KnownUrl="@_known" Ratio="@Ratio" Alt="@Label" Class="df-asset-media" />
+    }
+    else if (_video is { } video)
+    {
+      <video class="df-asset-media @(Ratio is null ? "" : "df-cropped")" style="@(Ratio is null ? null : $"aspect-ratio: {Ratio}")"
+             src="@video" poster="@_poster" muted preload="metadata" aria-label="@Label"></video>
+    }
+    @if (Aspect is { } aspect)
+    {
+      <label class="df-asset-ratio">
+        <span class="mn-muted">@L["Aspect ratio"]</span>
+        <select class="mud-input-slot" disabled="@Disabled" value="@aspect.Base" @onchange="ChooseAsync">
+          <option value="">@L["Default"]</option>
+          @foreach (var token in aspect.Property.Values)
+          {
+            <option value="@token">@token.Replace('-', ':')</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+}
+else if (_kind == "unknown")
+{
+  <div class="df-asset-preview">
+    <span class="df-image-missing df-asset-media" aria-hidden="true">🖼</span>
+    <p class="mud-input-helper-text" role="status">@L["This file cannot be shown here: it may not exist, or you may not read it."]</p>
+  </div>
+}
+
+@code {
+  [Parameter, EditorRequired] public ContentEditorState State { get; set; } = default!;
+  [Parameter, EditorRequired] public string FileId { get; set; } = "";
+  [Parameter] public string Label { get; set; } = "";
+  /// <summary>A video's own thumbnail (a file id), shown until it plays.</summary>
+  [Parameter] public string? PosterId { get; set; }
+  [Parameter] public bool Disabled { get; set; }
+  /// <summary>The file was looked up, or the ratio chosen: what shows them has to render again.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private ContentEditorState.StyleState? Aspect => AssetAspect.Of(State);
+  private string? Ratio => AssetAspect.Css(Aspect?.Base);
+
+  private string? _for;
+  private string _kind = "";
+  private string? _known;
+  private string? _video;
+  private string? _poster;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var of = $"{FileId}|{PosterId}";
+    if (of == _for) return;
+    _for = of;
+    _kind = "";
+    _known = _video = _poster = null;
+    var id = FileId.Trim();
+    var described = false;
+    if (!State.Files.TryGetValue(id, out var file))
+    {
+      if (!Guid.TryParse(id, out _)) return;
+      file = await FileLinks.DescribeAsync(Services, id);
+      if (_for != of) return;
+      if (file is null)
+      {
+        _kind = "unknown";
+        return;
+      }
+      described = State.Files.TryAdd(id, file);
+    }
+    _known = file.PublicUrl;
+    _kind = (file.ContentType ?? "").Split('/')[0].ToLowerInvariant();
+    if (_kind == "video")
+    {
+      var video = file.PublicUrl is { Length: > 0 } url ? url : await FileLinks.PreviewAsync(Services, id);
+      var poster = await PosterAsync();
+      if (_for != of) return;
+      (_video, _poster) = (video, poster);
+    }
+    if (described) await Changed.InvokeAsync();
+  }
+
+  private async Task<string?> PosterAsync()
+  {
+    if (PosterId?.Trim() is not { Length: > 0 } poster) return null;
+    if (State.Files.GetValueOrDefault(poster)?.PublicUrl is { Length: > 0 } url) return url;
+    return Guid.TryParse(poster, out _) ? await FileLinks.PreviewAsync(Services, poster) : null;
+  }
+
+  private async Task ChooseAsync(ChangeEventArgs e)
+  {
+    if (Aspect is not { } aspect) return;
+    aspect.Base = e.Value?.ToString() ?? "";
+    await Changed.InvokeAsync();
+  }
+}

@@ -294,7 +294,12 @@
           </div>
           @if (p.Kind == PropertyKind.Asset && FileOf(value.Items[index]) is { } file)
           {
-            <FileChip File="file" />
+            <FileChip File="file" Thumbnail="false" />
+          }
+          @if (p.Kind == PropertyKind.Asset && value.Items[index].Trim().Length > 0)
+          {
+            <AssetPreview State="State" FileId="@value.Items[index]" Label="@($"{p.Label} {index + 1}")"
+                          Disabled="@(ReadOnly || locked)" Changed="@(() => { })" />
           }
         }
         <div class="df-item-actions">
@@ -383,7 +388,13 @@
         </div>
         @if (p.Kind == PropertyKind.Asset && FileOf(value.Text) is { } file)
         {
-          <FileChip File="file" />
+          <FileChip File="file" Thumbnail="@(widget == FormModeView.Player)" />
+        }
+        @if (p.Kind == PropertyKind.Asset && widget != FormModeView.Player && value.Text.Trim().Length > 0
+             && WithdrawnAsset.FromText(value.Text) is null)
+        {
+          <AssetPreview State="State" FileId="@value.Text" Label="@p.Label" PosterId="@ThumbnailOf(p)"
+                        Disabled="@(ReadOnly || locked)" Changed="@(() => { })" />
         }
         @if (widget == FormModeView.Player && Guid.TryParse(value.Text.Trim(), out _))
         {
@@ -769,6 +780,10 @@
   private Dictionary<string, PickedFile> PickedFiles => State.Files;
 
   private PickedFile? FileOf(string? id) => id is { Length: > 0 } ? PickedFiles.GetValueOrDefault(id.Trim()) : null;
+
+  /// <summary>The file of the node's thumbnail value (a video's poster), unless it is the value asking.</summary>
+  private string? ThumbnailOf(FieldProperty asking) =>
+    State.Values.FirstOrDefault(v => v.Property.SchemaProperty == "thumbnailUrl" && v.Property.Key != asking.Key && !v.Multiple)?.Text;
 
   private readonly string _uid = Guid.NewGuid().ToString("n")[..8];
 

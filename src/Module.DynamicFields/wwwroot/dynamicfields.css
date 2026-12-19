@@ -587,6 +587,14 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-image-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .df-image-side { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .df-image-preview { inline-size: 100%; block-size: 220px; object-fit: contain; border-radius: 8px; background: var(--mud-palette-background-gray); }
+/* A node's aspect ratio cuts the picture: one side is fixed, the ratio gives the other. */
+.df-image-thumb.df-cropped { block-size: auto; object-fit: cover; }
+.df-image-preview.df-cropped { inline-size: auto; max-inline-size: 100%; object-fit: cover; }
+.df-asset-preview { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-block: 4px; }
+.df-asset-media { block-size: 140px; max-inline-size: 100%; object-fit: contain; border-radius: 6px; background: var(--mud-palette-background-gray); }
+.df-asset-media.df-cropped { object-fit: cover; }
+span.df-asset-media { inline-size: 140px; }
+.df-asset-ratio { display: grid; gap: 2px; font-size: .875rem; }
 .df-image-texts { min-inline-size: 0; }
 .df-upload { cursor: pointer; }
 .df-upload:focus-within { outline: 2px solid var(--mud-palette-primary, #2563eb); outline-offset: 2px; }

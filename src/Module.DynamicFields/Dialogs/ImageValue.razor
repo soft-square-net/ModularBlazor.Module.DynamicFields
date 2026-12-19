@@ -23,7 +23,8 @@
   }
   else if (FileId is { } id)
   {
-    <ImagePreview FileId="@id" KnownUrl="@State.Files.GetValueOrDefault(id)?.PublicUrl" Alt="" Class="df-image-thumb" />
+    <ImagePreview FileId="@id" KnownUrl="@State.Files.GetValueOrDefault(id)?.PublicUrl" Alt="" Class="df-image-thumb"
+                  Ratio="@AssetAspect.Css(AssetAspect.Of(State)?.Base)" />
   }
   <dl class="df-image-summary">
     @* bdi: a text keeps its own direction, and its line stays beside its label whatever the page's direction. *@
