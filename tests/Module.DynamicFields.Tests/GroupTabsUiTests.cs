@@ -92,6 +92,18 @@ public sealed class GroupTabsUiTests : BunitContext
     }
 
     [Fact]
+    public void ATabCountsTheProblemsOfTheTextsShownWithItsImage()
+    {
+        var image = new FieldProperty { Key = "image", Label = "image", Kind = PropertyKind.Asset, SchemaProperty = "contentUrl", Accept = ["image/*"] };
+        var alt = Text("alt");
+        alt.SchemaProperty = "description";
+        var cut = Form(State(image, alt, Text("summary", "seo")), p => p
+            .Add(x => x.Issues, new Dictionary<string, string> { ["/content/image"] = "Required.", ["/content/alt"] = "Required." }));
+
+        cut.FindAll("[role=tab]")[0].QuerySelector(".df-tab-problems")!.TextContent.ShouldBe("2");
+    }
+
+    [Fact]
     public void TheValueAskedForOpensItsTab()
     {
         var cut = Form(State(Text("headline"), Text("summary", "seo")), p => p.Add(x => x.Focus, "summary"));
