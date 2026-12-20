@@ -548,7 +548,7 @@ public sealed class DisplayView : ComponentBase
             {
                 var dateOnly = p.Kind == PropertyKind.Date;
                 text = format == "relative" && _page.Now is { } now && !dateOnly ? Relative(now - at, at, culture)
-                    : format == "formatted" ? Formatted(at, node.Option("pattern"), dateOnly)
+                    : format == "formatted" ? Formatted(at, node.Option("pattern"), dateOnly, culture)
                     : format == "short" ? at.ToString(dateOnly ? "d" : "g", culture)
                     : at.ToString(dateOnly ? "D" : "f", culture);
             }
@@ -559,31 +559,24 @@ public sealed class DisplayView : ComponentBase
             b.OpenElement(_seq++, "time");
             b.AddAttribute(_seq++, "datetime", raw);
             Common(node, NodeKinds.Value, attributes);
-            if (format == "formatted")
-            {
-                // Isolated: right-to-left text around it would move the time before the date.
-                b.OpenElement(_seq++, "bdi");
-                b.AddContent(_seq++, text);
-                b.CloseElement();
-            }
-            else b.AddContent(_seq++, text);
+            b.AddContent(_seq++, text);
             b.CloseElement();
         }
 
         /// <summary>
-        /// A .NET date pattern (<c>MM/dd/yyyy hh:mm tt</c>), written with the invariant culture: the same digits, separators
-        /// and AM/PM in every language. An empty or broken pattern gives the usual one.
+        /// A .NET date pattern (<c>MM/dd/yyyy hh:mm tt</c>) in the page's language, as short and long are: month and day
+        /// names, AM/PM and the separators <c>/</c> and <c>:</c> are the culture's. An empty or broken pattern gives the usual one.
         /// </summary>
-        private static string Formatted(DateTimeOffset at, string? pattern, bool dateOnly)
+        private static string Formatted(DateTimeOffset at, string? pattern, bool dateOnly, CultureInfo culture)
         {
             var usual = dateOnly ? "MM/dd/yyyy" : "MM/dd/yyyy hh:mm tt";
             try
             {
-                return at.ToString(string.IsNullOrWhiteSpace(pattern) ? usual : pattern, CultureInfo.InvariantCulture);
+                return at.ToString(string.IsNullOrWhiteSpace(pattern) ? usual : pattern, culture);
             }
             catch (FormatException)
             {
-                return at.ToString(usual, CultureInfo.InvariantCulture);
+                return at.ToString(usual, culture);
             }
         }
 
