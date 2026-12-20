@@ -222,10 +222,10 @@ else
                     <label class="mud-input-label" for="@($"{id}-{name}")">@L[label]</label>
                     <div class="df-grid">
                       <div class="mud-input-wrapper"><input id="@($"{id}-{name}")" type="number" min="0" step="any" class="mud-input-slot" @bind="size.Amount" @bind:culture="System.Globalization.CultureInfo.InvariantCulture" /></div>
-                      <select class="mud-input-slot" aria-label="@L["Unit of {0}", L[label]]" @bind="size.Unit">
+                      <div class="mud-input-wrapper"><select class="mud-input-slot" aria-label="@L["Unit of {0}", L[label]]" @bind="size.Unit">
                         <option value="@SizeRow.Kilobyte">@L["KB"]</option>
                         <option value="@SizeRow.Megabyte">@L["MB"]</option>
-                      </select>
+                      </select></div>
                     </div>
                   </div>
                 }
