@@ -105,6 +105,15 @@ public sealed class DisplayEditor
     /// <summary>"Remove this device's tree": the device falls back again (Default's tree can't be removed).</summary>
     public bool RemoveTree(RM.Device device) => device != RM.Device.Default && _trees.Remove(device);
 
+    /// <summary>The trees as they are now (undo).</summary>
+    public IReadOnlyDictionary<RM.Device, string> Snapshot() => _trees.ToDictionary(t => t.Key, t => JsonSerializer.Serialize(t.Value, Json));
+
+    public void Restore(IReadOnlyDictionary<RM.Device, string> trees)
+    {
+        _trees.Clear();
+        foreach (var (device, tree) in trees) _trees[device] = JsonSerializer.Deserialize<DisplayNode>(tree, Json)!;
+    }
+
     // ───────────── nodes ─────────────
 
     /// <summary>The kinds that hold nested nodes (a custom kind may too).</summary>

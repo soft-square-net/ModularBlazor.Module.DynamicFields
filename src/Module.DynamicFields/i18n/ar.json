@@ -1371,5 +1371,13 @@
   "Two thirds": "ثلثان",
   "Quarter": "ربع",
   "{0} of 12 columns": "{0} من 12 عمودًا",
-  "Values narrower than a row sit side by side, in their order.": "القيم الأضيق من الصف تتجاور بحسب ترتيبها."
+  "Values narrower than a row sit side by side, in their order.": "القيم الأضيق من الصف تتجاور بحسب ترتيبها.",
+  "No problems.": "لا توجد مشكلات.",
+  "This tree is read only.": "هذه الشجرة للقراءة فقط.",
+  "Blocks": "الكتل",
+  "Details": "التفاصيل",
+  "Toolbox": "صندوق الأدوات",
+  "Problems": "المشكلات",
+  "Undo": "تراجع",
+  "Redo": "إعادة"
 }
