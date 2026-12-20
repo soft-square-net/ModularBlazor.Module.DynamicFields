@@ -94,7 +94,7 @@
     {
       var key = group!.Key;
       var selected = key == active;
-      var problems = values.Count(v => HasIssue(v.Value.Property.Key));
+      var problems = values.Sum(v => IssueCount(v.Value.Property.Key));
       <button type="button" role="tab" class="df-tab @(selected ? "df-tab-on" : "")" @key="key" id="@TabId(key)"
               aria-selected="@(selected ? "true" : "false")" aria-controls="@PanelId(key)" tabindex="@(selected ? "0" : "-1")"
               @ref="_tabRefs[key]" @onclick="() => _tab = key" @onkeydown="e => TabKeyAsync(e, key)">
@@ -758,8 +758,11 @@
   private string? FocusKey => Focus is { } focus && Only is null ? Layout.WithImage.GetValueOrDefault(focus) ?? focus : Focus;
 
   /// <summary>Whether a value's row shows an issue: its own, or one of the texts shown with an image.</summary>
-  private bool HasIssue(string key) => IssueFor($"/content/{key}") is not null
-    || (Only is null && Layout.WithImage.Any(w => w.Value == key && IssueFor($"/content/{w.Key}") is not null));
+  private bool HasIssue(string key) => IssueCount(key) > 0;
+
+  /// <summary>How many issues a value's row shows, as the summary counts them: an image's row can show several.</summary>
+  private int IssueCount(string key) => (IssueFor($"/content/{key}") is null ? 0 : 1)
+    + (Only is null ? Layout.WithImage.Count(w => w.Value == key && IssueFor($"/content/{w.Key}") is not null) : 0);
 
   /// <summary>A style's default as the select names it: "Medium (md)" for a preset token, else the token.</summary>
   private string DefaultName(string token) => StyleChoice.ValueName(token) is { } name ? $"{L[name]} ({token})" : token;
