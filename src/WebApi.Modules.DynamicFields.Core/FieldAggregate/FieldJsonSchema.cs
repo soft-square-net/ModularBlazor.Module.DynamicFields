@@ -32,6 +32,7 @@ public static class FieldJsonSchema
             }
             if (p.Format is not null) schema["x-format"] = p.Format;
             if (p.Group is not null) schema["x-group"] = p.Group;
+            if (p.Width is { } width) schema["x-width"] = width;
             if (FieldSchemaCompiler.Index(field.Key, p) is { } index) schema["x-index"] = index;
             properties[p.Key] = schema;
         }

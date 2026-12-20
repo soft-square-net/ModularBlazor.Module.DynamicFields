@@ -1365,5 +1365,11 @@
   "Edit image": "تحرير الصورة",
   "What the picture is about: who, where and when. Search engines read it.": "ما تدور حوله الصورة: من وأين ومتى. تقرؤه محركات البحث.",
   "Words the image is found by.": "كلمات يُعثر على الصورة بها.",
-  "An image with its alternative text, description, keywords, caption and credit.": "صورة مع نصها البديل ووصفها وكلماتها المفتاحية وتعليقها ومصدرها الفني."
+  "An image with its alternative text, description, keywords, caption and credit.": "صورة مع نصها البديل ووصفها وكلماتها المفتاحية وتعليقها ومصدرها الفني.",
+  "Width in the editor": "العرض في المحرر",
+  "Full row": "الصف كاملًا",
+  "Two thirds": "ثلثان",
+  "Quarter": "ربع",
+  "{0} of 12 columns": "{0} من 12 عمودًا",
+  "Values narrower than a row sit side by side, in their order.": "القيم الأضيق من الصف تتجاور بحسب ترتيبها."
 }

@@ -151,6 +151,8 @@ public sealed record ReferenceTarget(IReadOnlyList<string>? PostKinds = null, Re
 /// Date and DateTime only). It is applied once, in the editor, and never re-applied to a saved value.
 /// <see cref="Format"/>: how the editor shows and reads a Date or DateTime (one of <see cref="DateFormats"/> or
 /// <see cref="DateTimeFormats"/> for its kind). The stored value is always ISO 8601, so the format never changes what is published.
+/// <see cref="Width"/>: how many of the 12 columns of a row the value takes in the editor, so short values sit side by
+/// side; null: the whole row. It arranges the editor only, never what is published.
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -178,8 +180,12 @@ public sealed record FieldProperty(
     ValueRules? Rules = null,
     string? TermScheme = null,
     string? Default = null,
-    string? Format = null)
+    string? Format = null,
+    int? Width = null)
 {
+    /// <summary>The columns of the editor's row (<see cref="Width"/> null: the whole row).</summary>
+    public const int RowColumns = 12;
+
     /// <summary>The default keyword for the current date and time, resolved when a new value is created.</summary>
     public const string DefaultNow = "now";
 

@@ -86,6 +86,7 @@
 {
   var shownValues = section.Values.Where(v => logic.IsVisible(v.Value.Property.Key)).ToList();
   if (shownValues.Count == 0) { continue; }
+  var arranged = shownValues.Any(v => v.Value.Property.Width is not null);
   @if (section.Group is { } group)
   {
     <h3 class="mud-typography mud-typography-subtitle2 df-group">@L[group.Label]</h3>
@@ -94,13 +95,14 @@
       <p class="mud-typography mud-typography-body2 mn-muted df-group-help">@L[groupHelp]</p>
     }
   }
+<div class="@(arranged ? "df-arranged" : null)">
 @foreach (var (value, widget) in shownValues)
 {
   var p = value.Property;
   var id = $"df-{_uid}-{p.Key}";
   var focused = p.Key == FocusKey;
   var locked = logic.IsDisabled(p.Key);
-  <div class="mud-input-control df-value @(HasIssue(p.Key) ? "mud-input-error" : "") @(focused ? "df-value--focus" : "")" @key="value"
+  <div class="mud-input-control df-value @(HasIssue(p.Key) ? "mud-input-error" : "") @(focused ? "df-value--focus" : "") @WidthClass(p)" style="@WidthStyle(p)" @key="value"
        tabindex="@(focused ? "-1" : null)" role="@(focused ? "group" : null)" aria-label="@(focused ? p.Label : null)" @ref="_rows[p.Key]" id="@($"{id}-row")">
     <ValueLock Lockable="@(p.Rules?.EnabledWhen is not null)" Locked="@locked">
     @if (logic.IsCalculated(p.Key))
@@ -457,6 +459,7 @@
     }
   </div>
 }
+</div>
 }
 
 @if (State.Styles.Count > 0 && ShowStyle)
@@ -850,6 +853,17 @@
     IssueFor($"/content/{p.Key}") is not null || Help(p) is { Length: > 0 } ? $"{id}-msg" : null;
 
   /// <summary>As <see cref="Described(FieldProperty, string)"/>, with the note about the text Media supplies (MD2).</summary>
+  /// <summary>A value narrower than the row (<see cref="FieldProperty.Width"/>): dynamicfields.css sizes it from --df-span.</summary>
+  private static string? WidthClass(FieldProperty p) => p.Width switch
+  {
+    null => null,
+    <= 4 => "df-value--sized df-value--narrow",
+    _ => "df-value--sized"
+  };
+
+  private static string? WidthStyle(FieldProperty p) =>
+    p.Width is { } width ? "--df-span:" + width.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+
   private string? Described(ContentEditorState.ValueState value, string id) =>
     string.Join(" ", new[] { Described(value.Property, id), MediaNoteId(value, id) }.OfType<string>()) is { Length: > 0 } ids ? ids : null;
 

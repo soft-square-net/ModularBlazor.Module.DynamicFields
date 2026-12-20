@@ -400,6 +400,19 @@
                         </div>
                       </div>
                     }
+                    <div class="mud-input-control">
+                      <label class="mud-input-label" for="@($"{id}-width")">@L["Width in the editor"]</label>
+                      <div class="mud-input-wrapper mud-input-wrapper--select">
+                        <select id="@($"{id}-width")" class="mud-input-slot" @bind="r.Width" aria-describedby="@($"{id}-width-help")">
+                          <option value="">@L["Full row"]</option>
+                          @foreach (var (columns, name) in Widths(r.Width))
+                          {
+                            <option value="@columns">@name</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="mud-input-helper-text" id="@($"{id}-width-help")">@L["Values narrower than a row sit side by side, in their order."]</div>
+                    </div>
                     <div class="df-checks">
                       <label class="mn-check"><input type="checkbox" @bind="r.Required" disabled="@r.Rules.Calculated" /> @L["Required"]</label>
                       <label class="mn-check"><input type="checkbox" @bind="r.Multiple" /> @L["A list (several values)"]</label>
@@ -1302,6 +1315,14 @@
     string.Concat(type.Select((c, i) => i > 0 && char.IsUpper(c) && !char.IsUpper(type[i - 1]) ? $" {char.ToLowerInvariant(c)}" : c.ToString()));
 
   private string KindLabel(PropertyKind kind) => L[FieldBuilderState.KindName(kind)];
+
+  /// <summary>The widths offered, in columns of 12, and one set in the JSON tab that is none of them.</summary>
+  private IEnumerable<(int Columns, string Name)> Widths(int? current)
+  {
+    List<(int, string)> widths = [(8, L["Two thirds"]), (6, L["Half"]), (4, L["Third"]), (3, L["Quarter"])];
+    if (current is { } w && w < 12 && widths.All(x => x.Item1 != w)) widths.Add((w, L["{0} of 12 columns", w]));
+    return widths;
+  }
 
   // ------------------------------------------------------------------ preview window
 

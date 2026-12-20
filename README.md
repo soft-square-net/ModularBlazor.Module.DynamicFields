@@ -110,8 +110,11 @@ overlays key on it). A tree has at most 500 nodes and 12 levels, as in the Conte
 Every call needs a signed-in caller in a tenant (`X-Tenant` header or the token's tenant). The setting
 `DynamicFields:MaxPageSize` (default 100) caps the page size; change it on the Host Modules page.
 
-### schema.org catalog and starter library
+A value may also have a `width`: how many of the 12 columns of a row it takes in the content editor (1 to 12; none or
+12: the whole row), so short values sit side by side in their order. The editor sizes it by its own width, not the
+window's. It arranges the editor only; published pages are laid out by displays.
 
+### schema.org catalog and starter library
 The builder works from a curated part of schema.org (`SchemaOrgCatalog` in Core): CreativeWork and the subtypes an
 editorial site publishes (articles and news, media, pages and galleries, quotations, reviews and fact checks, how-tos
 and recipes, books, ...), each with the properties search engines and AI read. Every property suggests a value kind

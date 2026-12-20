@@ -168,6 +168,14 @@
 .df-file-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; flex: none; }
 .df-file-icon { font-size: 1.25rem; flex: none; }
 .df-file-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Values narrower than a row (their Width, of 12 columns) sit side by side. Sized by the editor's own width, not the
+   window's (it is often in a dialog or a side panel): under 640px thirds and quarters take half, under 400px all take
+   the whole row. A percentage basis minus a large multiple of it picks the step, so no container queries are needed. */
+.df-arranged { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 16px; }
+.df-arranged > .df-value { flex: 0 0 100%; min-inline-size: 0; }
+.df-arranged > .df-value--sized { flex-basis: clamp(calc((100% + 16px) * var(--df-span) / 12 - 16.5px), (400px - 100%) * 999, 100%); }
+.df-arranged > .df-value--narrow { flex-basis: clamp(clamp(calc((100% + 16px) * var(--df-span) / 12 - 16.5px), (640px - 100%) * 999, calc(50% - 8.5px)), (400px - 100%) * 999, 100%); }
+
 .df-group { margin: 16px 0 4px; padding-top: 8px; border-top: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3)); }
 .df-group:first-of-type { border-top: 0; padding-top: 0; }
 .df-group-help { margin: 0 0 8px; }

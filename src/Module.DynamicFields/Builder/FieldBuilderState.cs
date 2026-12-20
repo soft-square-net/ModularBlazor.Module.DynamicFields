@@ -576,6 +576,9 @@ public sealed partial class FieldBuilderState
         public string OptionsText { get; set; } = "";
         public string? Default { get; set; }
         public string? Format { get; set; }
+
+        /// <summary>The columns of 12 the value takes in the editor's row; null: the whole row.</summary>
+        public int? Width { get; set; }
         public LookupRow Lookup { get; set; } = new();
 
         /// <summary>
@@ -687,6 +690,7 @@ public sealed partial class FieldBuilderState
             OptionsText = string.Join("\n", p.Options ?? []),
             Default = p.Default,
             Format = p.Format,
+            Width = p.Width,
             Lookup = LookupRow.From(p.Lookup),
             AcceptText = string.Join(", ", p.Accept ?? []),
             UnitIdText = p.UnitId ?? "",
@@ -742,6 +746,7 @@ public sealed partial class FieldBuilderState
             // Only a kind that can hold one, and only a Date or DateTime keeps its format; the rest are dropped, not sent.
             Default = CanHaveDefault ? Blank(Default) : null,
             Format = IsDated ? Blank(Format) : null,
+            Width = Width,
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,
