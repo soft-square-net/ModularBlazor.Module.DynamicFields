@@ -30,6 +30,10 @@
   groups, each with its widget (a text line or area, a slider, a switch, radio buttons, buttons, ...), and whether the
   style shows. Values the mode leaves out keep what they hold; a required one that is empty is named above the form with
   a button to the whole form (ModeChanged).
+  Value groups: when two or more of a root field's groups have something to show, each is a tab (one group, or none:
+  no tabs). Every panel stays rendered, so typed text, rich text and players keep their state; a tab counts its problems,
+  and the tab of the value to focus (a problem after Save, or Focus) opens first. A group whose values are all hidden by
+  their conditions has no tab. The tabs sit outside the fieldset, so a read-only form can still be browsed.
   Focus names a value to open on (a canvas double-click in the Content Designer): its row is outlined and takes the
   focus once it shows, so the keyboard and screen readers start there. ReadOnly shows the values without letting them
   change (one disabled fieldset around the values and the style: inputs, pickers and lookups alike).
@@ -76,20 +80,48 @@
   <p class="mn-error df-issue-summary" role="alert" id="df-@(_uid)-summary" tabindex="-1">@L["Fix {0} value(s) before saving.", Issues.Count]</p>
 }
 
-<fieldset class="df-form-set" disabled="@ReadOnly">
-<legend class="mn-sr-only">@L[State.Field.Title]</legend>
 @{
   var logic = State.Logic();
   IReadOnlyList<Logic.RuleFinding> findings = State.HasRules ? Logic.RuleChecks.Check(logic, State.FactsOf) : [];
+  var sections = ShownSections(logic);
+  var tabbed = IsTabbed(sections);
+  var active = ActiveTab(sections);
 }
-@foreach (var section in Sections)
+@if (tabbed)
 {
-  var shownValues = section.Values.Where(v => logic.IsVisible(v.Value.Property.Key)).ToList();
-  if (shownValues.Count == 0) { continue; }
+  <div class="df-tabs df-form-tabs" role="tablist" aria-label="@L["Groups of values"]">
+    @foreach (var (group, values) in sections)
+    {
+      var key = group!.Key;
+      var selected = key == active;
+      var problems = values.Count(v => HasIssue(v.Value.Property.Key));
+      <button type="button" role="tab" class="df-tab @(selected ? "df-tab-on" : "")" @key="key" id="@TabId(key)"
+              aria-selected="@(selected ? "true" : "false")" aria-controls="@PanelId(key)" tabindex="@(selected ? "0" : "-1")"
+              @ref="_tabRefs[key]" @onclick="() => _tab = key" @onkeydown="e => TabKeyAsync(e, key)">
+        @L[group.Label]
+        @if (problems > 0)
+        {
+          <span class="df-tab-problems" aria-hidden="true">@problems</span>
+          <span class="mn-sr-only">@L["{0} value(s) to fix", problems]</span>
+        }
+      </button>
+    }
+  </div>
+}
+
+<fieldset class="df-form-set" disabled="@ReadOnly">
+<legend class="mn-sr-only">@L[State.Field.Title]</legend>
+@foreach (var (group, shownValues) in sections)
+{
   var arranged = shownValues.Any(v => v.Value.Property.Width is not null);
-  @if (section.Group is { } group)
+<div @key="group?.Key ?? string.Empty" id="@(tabbed ? PanelId(group!.Key) : null)" role="@(tabbed ? "tabpanel" : null)"
+     aria-labelledby="@(tabbed ? TabId(group!.Key) : null)" hidden="@(tabbed && group!.Key != active)">
+  @if (group is not null)
   {
-    <h3 class="mud-typography mud-typography-subtitle2 df-group">@L[group.Label]</h3>
+    if (!tabbed)
+    {
+      <h3 class="mud-typography mud-typography-subtitle2 df-group">@L[group.Label]</h3>
+    }
     @if (group.Description is { Length: > 0 } groupHelp)
     {
       <p class="mud-typography mud-typography-body2 mn-muted df-group-help">@L[groupHelp]</p>
@@ -460,6 +492,7 @@
   </div>
 }
 </div>
+</div>
 }
 
 @if (State.Styles.Count > 0 && ShowStyle)
@@ -528,7 +561,7 @@
 
   /// <summary>
   /// Only this value group of a root field (e.g. "seo"), without the style: what one section (SEO) edits. The other
-  /// values stay in the state as they were. Null: every value, under its group's heading when the field has groups.
+  /// values stay in the state as they were. Null: every value, its groups as tabs when there are two or more.
   /// </summary>
   [Parameter] public string? Group { get; set; }
 
@@ -638,6 +671,7 @@
   protected override async Task OnParametersSetAsync()
   {
     if (!string.IsNullOrWhiteSpace(Culture)) State.Language = Culture.Trim();
+    OpenTabForFocus();
     var post = string.IsNullOrWhiteSpace(PostId) ? null : PostId.Trim();
     var at = post is null ? null : $"{post}|{Culture}";
     if (at == _suggestedFor) return;
@@ -871,7 +905,7 @@
   public IReadOnlyList<string> IssueTargets()
   {
     var targets = new List<string>();
-    foreach (var (_, values) in Sections)
+    foreach (var (_, values) in ShownSections(State.Logic()))
       foreach (var (value, _) in values)
         if (HasIssue(value.Property.Key)) targets.Add($"df-{_uid}-{value.Property.Key}-row");
     if (ShowStyle)
@@ -884,15 +918,95 @@
   /// <summary>After a new set of issues (FocusOnIssues): focuses the first one; true when it did.</summary>
   private async Task<bool> FocusIssuesAsync()
   {
+    if (_issueTarget is { } waiting)
+    {
+      // Its tab has opened since: the row can take the focus now.
+      _issueTarget = null;
+      await FocusAsync(waiting);
+      return true;
+    }
     if (!FocusOnIssues || ReferenceEquals(_focusedIssues, Issues) && ReferenceEquals(_focusedOther, OtherIssues)) return false;
     _focusedIssues = Issues;
     _focusedOther = OtherIssues;
     if (IssueTargets() is not [var first, ..]) return false;
+    var sections = ShownSections(State.Logic());
+    var tab = IsTabbed(sections)
+      ? sections.FirstOrDefault(s => s.Values.Any(v => $"df-{_uid}-{v.Value.Property.Key}-row" == first)).Group?.Key
+      : null;
+    if (tab is not null && tab != ActiveTab(sections))
+    {
+      _tab = tab;
+      _issueTarget = first;
+      StateHasChanged();
+      return true;
+    }
     await FocusAsync(first);
     return true;
   }
 
   private IReadOnlyList<string>? _focusedOther;
+
+  private string? _issueTarget;
+
+  // ───────────── Value groups as tabs ─────────────
+
+  private string? _tab;
+  private string? _tabFocus;
+  private ContentEditorState? _tabState;
+  private readonly Dictionary<string, ElementReference> _tabRefs = new(StringComparer.Ordinal);
+
+  private static bool Rtl => System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+
+  private string TabId(string group) => $"df-{_uid}-tab-{group}";
+
+  private string PanelId(string group) => $"df-{_uid}-panel-{group}";
+
+  /// <summary>The sections with something to show as the values are now: a value its condition hides is not shown.</summary>
+  private List<(PropertyGroup? Group, List<(ContentEditorState.ValueState Value, string? Widget)> Values)> ShownSections(Logic.LogicState logic) =>
+    [.. Sections.Select(s => (s.Group, Values: s.Values.Where(v => logic.IsVisible(v.Value.Property.Key)).ToList()))
+      .Where(s => s.Values.Count > 0)];
+
+  private static bool IsTabbed(List<(PropertyGroup? Group, List<(ContentEditorState.ValueState Value, string? Widget)> Values)> sections) =>
+    sections.Count > 1 && sections.All(s => s.Group is not null);
+
+  /// <summary>The chosen tab while it is shown, else the first.</summary>
+  private string? ActiveTab(List<(PropertyGroup? Group, List<(ContentEditorState.ValueState Value, string? Widget)> Values)> sections) =>
+    sections.Any(s => s.Group?.Key == _tab) ? _tab : sections.FirstOrDefault().Group?.Key;
+
+  /// <summary>Another node starts on its first tab; a value asked for (once each) opens its tab before it takes the focus.</summary>
+  private void OpenTabForFocus()
+  {
+    if (!ReferenceEquals(_tabState, State))
+    {
+      _tabState = State;
+      _tab = null;
+      _tabFocus = null;
+    }
+    if (FocusKey is not { } focus || focus == _tabFocus) return;
+    _tabFocus = focus;
+    if (Sections.FirstOrDefault(s => s.Values.Any(v => v.Value.Property.Key == focus)).Group?.Key is { } group) _tab = group;
+  }
+
+  /// <summary>Arrow keys move between the tabs (mirrored right to left), Home and End go to the first and last.</summary>
+  private async Task TabKeyAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e, string current)
+  {
+    var keys = ShownSections(State.Logic()).Select(s => s.Group!.Key).ToList();
+    var index = keys.IndexOf(current);
+    var forward = Rtl ? "ArrowLeft" : "ArrowRight";
+    var back = Rtl ? "ArrowRight" : "ArrowLeft";
+    var next = e.Key switch
+    {
+      _ when e.Key == forward => (index + 1) % keys.Count,
+      _ when e.Key == back => (index - 1 + keys.Count) % keys.Count,
+      "Home" => 0,
+      "End" => keys.Count - 1,
+      _ => -1
+    };
+    if (next < 0 || !_tabRefs.TryGetValue(keys[next], out var button)) return;
+    _tab = keys[next];
+    try { await button.FocusAsync(); }
+    catch (Exception x) when (x is Microsoft.JSInterop.JSException or InvalidOperationException) { } // no browser: the tab is open all the same
+  }
 
   /// <summary>The value that keeps the video's ad breaks, when the field has one.</summary>
   private ContentEditorState.ValueState? AdPlanValue() =>

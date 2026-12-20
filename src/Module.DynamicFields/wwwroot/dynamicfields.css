@@ -51,6 +51,12 @@
 .df-tab:hover { color: var(--mud-palette-text-primary); }
 .df-tab:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
 .df-tab-on, .df-tab-on:hover { background: var(--mud-palette-primary); color: var(--mud-palette-primary-contrast, #fff); }
+/* The editor's value groups: a narrow panel scrolls the row sideways; a tab counts its values to fix. */
+.df-form-tabs { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; }
+.df-form-tabs .df-tab { flex: 0 0 auto; white-space: nowrap; }
+.df-form-tabs .df-tab:focus-visible { outline-offset: -2px; }
+.df-tab-problems { display: inline-block; min-width: 1.5em; margin-inline-start: 6px; padding: 0 5px; border-radius: 999px;
+  background: var(--mud-palette-error, #f44336); color: #fff; font-size: 0.75rem; line-height: 1.5em; text-align: center; }
 
 /* The section bar: each section with its count; done (✓) or needing attention (!). */
 .df-rail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
