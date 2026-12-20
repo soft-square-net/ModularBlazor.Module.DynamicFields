@@ -117,7 +117,7 @@ window's. It arranges the editor only; published pages are laid out by displays.
 The **Displays** tab is a docked designer (MudDock): Displays and Outline at the start, the live Preview over Problems,
 Properties and Details at the end, and a Toolbox on the end strip. Its panes are dock panels of the studio
 `dynamicfields.display`, so another module can add one; the browser keeps the arrangement. A host without dock panels
-shows the same parts stacked.
+shows the same parts stacked. The Preview is a design canvas (MudCanvas): click to select, drag Toolbox items or nodes to place, move and nest them, double-click a text to edit it, Delete, Alt+arrows, Ctrl+D, Ctrl+Z and Ctrl+Y.
 
 ### schema.org catalog and starter library
 The builder works from a curated part of schema.org (`SchemaOrgCatalog` in Core): CreativeWork and the subtypes an

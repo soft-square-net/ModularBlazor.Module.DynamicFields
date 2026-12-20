@@ -29,6 +29,9 @@ public static class DisplayDock
 
     public static Func<string, RenderFragment>? Source { get; set; }
 
+    /// <summary>The preview pane drew: the tab keeps its design canvas in step.</summary>
+    public static Func<Task>? Rendered { get; set; }
+
     public static event Action? Changed;
 
     public static void Refresh() => Changed?.Invoke();

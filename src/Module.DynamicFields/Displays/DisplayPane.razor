@@ -4,13 +4,18 @@
 <div class="df-pane">
   @if (DisplayDock.Source is { } source)
   {
-    @source(PanelKey[(PanelKey.IndexOf(':') + 1)..])
+    @source(Local)
   }
 </div>
 
 @code {
   /// <summary>The contribution id, "{module}:{pane}".</summary>
   [Parameter] public string PanelKey { get; set; } = "";
+
+  private string Local => PanelKey[(PanelKey.IndexOf(':') + 1)..];
+
+  protected override Task OnAfterRenderAsync(bool firstRender) =>
+    Local == "preview" && DisplayDock.Rendered is { } rendered ? rendered() : Task.CompletedTask;
 
   protected override void OnInitialized() => DisplayDock.Changed += OnChanged;
 

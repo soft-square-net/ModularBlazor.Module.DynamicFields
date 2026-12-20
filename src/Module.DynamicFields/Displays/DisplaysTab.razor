@@ -340,6 +340,7 @@ else
 
   private void Touched()
   {
+    Remember();
     _edits++;
     StateHasChanged();
   }
@@ -576,6 +577,7 @@ else
   {
     _panels = (Services.GetService(typeof(IStudioPanels)) as IStudioPanels)?.For(DisplayDock.Studio) ?? [];
     DisplayDock.Source = Pane;
+    DisplayDock.Rendered = SyncCanvasAsync;
   }
 
   private RenderFragment Pane(string id) => id switch
@@ -595,7 +597,9 @@ else
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
+    if (_rememberedFor is null || !ReferenceEquals(_rememberedFor, _editor)) Remember(); // a display just opened
     DisplayDock.Refresh(); // the panes are roots of their own: they follow this component's state
+    if (_panels.Count == 0) await SyncCanvasAsync();
     if (_dock is not null || _mounting || _disposed || _panels.Count == 0) return;
     _mounting = true;
     var definitions = _panels.Select(p => new
@@ -642,7 +646,213 @@ else
   {
     _disposed = true;
     if (DisplayDock.Source == (Func<string, RenderFragment>)Pane) DisplayDock.Source = null;
+    if (DisplayDock.Rendered == (Func<Task>)SyncCanvasAsync) DisplayDock.Rendered = null;
+    await DisposeCanvasAsync();
+    _self?.Dispose();
     await DisposeDockAsync();
+  }
+
+  // ───────────── the design canvas ─────────────
+
+  private ElementReference _canvasHost;
+  private Microsoft.JSInterop.IJSObjectReference? _canvas;
+  private DotNetObjectReference<DisplaysTab>? _self;
+  private string? _canvasElement;
+  private string? _canvasState;
+  private bool _syncing;
+
+  private string DesignLabel(string kind) => NodeKindCatalog.BuiltIn.FirstOrDefault(k => k.Name == kind) is { } k ? L[k.Label] : kind;
+
+  /// <summary>Makes the MudCanvas over the preview's markup (adopt mode), and keeps its frame and selection in step.</summary>
+  private async Task SyncCanvasAsync()
+  {
+    if (_syncing || _disposed) return;
+    _syncing = true;
+    try
+    {
+      if (_loading || _field is null || _editor is null)
+      {
+        await DisposeCanvasAsync();
+        return;
+      }
+      if (_canvasHost.Id is null || await MudTail.GetAsync() is not { } runtime) return;
+      var device = _device switch { RM.Device.Mobile => "mobile", RM.Device.Tablet => "tablet", RM.Device.Amp => "amp", _ => "desktop" };
+      var direction = _language == "ar" ? "rtl" : "ltr";
+      if (_canvas is null || _canvasElement != _canvasHost.Id)
+      {
+        await DisposeCanvasAsync();
+        _self ??= DotNetObjectReference.Create(this);
+        _canvas = await runtime.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>("create", "canvas", _canvasHost,
+          new { adopt = true, device, dir = direction, lang = _language }, _self);
+        _canvasElement = _canvasHost.Id;
+      }
+      var state = $"{device}|{direction}|{_selected?.Id}|{_edits}";
+      if (state == _canvasState) return;
+      _canvasState = state;
+      await _canvas.InvokeVoidAsync("setDevice", device);
+      await _canvas.InvokeVoidAsync("setDirection", direction, _language);
+      await _canvas.InvokeVoidAsync("refresh");
+      await _canvas.InvokeVoidAsync("select", _selected?.Id);
+    }
+    catch (Microsoft.JSInterop.JSException) { _canvasState = null; } // the pane went away meanwhile
+    finally { _syncing = false; }
+  }
+
+  private async Task DisposeCanvasAsync()
+  {
+    var canvas = _canvas;
+    _canvas = null;
+    _canvasElement = _canvasState = null;
+    if (canvas is null) return;
+    try
+    {
+      await canvas.InvokeVoidAsync("dispose");
+      await canvas.DisposeAsync();
+    }
+    catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    catch (Microsoft.JSInterop.JSException) { }
+  }
+
+  /// <summary>One gesture on the canvas: select, drop, delete, reorder, edit a text, undo, redo, duplicate.</summary>
+  [JSInvokable]
+  public async Task OnMudEvent(string name, System.Text.Json.JsonElement payload)
+  {
+    if (_editor is not { } ed || _field is null) return;
+    string? Text(string key) => payload.ValueKind == System.Text.Json.JsonValueKind.Object && payload.TryGetProperty(key, out var v)
+      && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+    var source = ed.SourceOf(_device);
+    if (name == "select")
+    {
+      Select(ed.Find(source, Text("id")));
+      StateHasChanged();
+      return;
+    }
+    if (name == "command" && Text("name") == "undo") { Undo(); return; }
+    if (name == "command" && Text("name") == "redo") { Redo(); return; }
+    if (name is not ("drop" or "delete" or "move" or "edit" or "command")) return;
+    if (_revision > 0 || !ed.HasTree(_device) || ed.Tree(_device) is not { } tree)
+    {
+      await MudTail.ToastAsync(_revision > 0 ? L["Revision {0}, as published. Copy it into the draft to change it.", _revision]
+        : L["{0} has no tree of its own: it uses the {1} tree.", DeviceLabel(_device), DeviceLabel(source)], "info");
+      return;
+    }
+    var node = ed.Find(_device, Text("id"));
+    switch (name)
+    {
+      case "drop":
+        Drop(ed, tree, Text("kind") == "new" ? null : node, Text("key"), ed.Find(_device, Text("targetId")) ?? tree, Text("position"));
+        break;
+      case "delete":
+        if (node is not null && DisplayEditor.ParentOf(tree, node) is { } holder && ed.Remove(_device, node)) { Select(holder); Touched(); }
+        break;
+      case "move":
+        if (node is not null && payload.TryGetProperty("by", out var by) && ed.Move(_device, node, by.GetInt32())) Touched();
+        break;
+      case "edit":
+        if (node is { Kind: "text" } && Text("text") is { } words)
+        {
+          node.Text = new Dictionary<string, string>(node.Text ?? new Dictionary<string, string>()) { [_language] = words.Trim() };
+          Touched();
+        }
+        break;
+      case "command":
+        if (Text("name") == "duplicate" && node is not null) Duplicate(ed, tree, node);
+        break;
+    }
+  }
+
+  /// <summary>A node dragged on the canvas (<paramref name="dragged"/>) or a Toolbox item (<paramref name="item"/>) dropped by a target.</summary>
+  private void Drop(DisplayEditor ed, DisplayNode tree, DisplayNode? dragged, string? item, DisplayNode target, string? position)
+  {
+    var inside = position == "inside" && DisplayEditor.MayNest(target.Kind);
+    var parent = inside ? target : DisplayEditor.ParentOf(tree, target) ?? tree;
+    var index = inside || ReferenceEquals(parent, target) ? int.MaxValue / 2
+      : parent.Children!.ToList().IndexOf(target) + (position == "after" ? 1 : 0);
+    if (dragged is null)
+    {
+      if (item is null || DisplayEditor.Count(tree) >= DisplayEditor.MaxNodes) return;
+      var (kind, property) = item.Split(':', 2) is [var k, var p] ? (k, (string?)p) : (item, null);
+      dragged = ed.Add(_device, parent, kind, property, ShownAs(kind, property));
+    }
+    else if (ReferenceEquals(dragged, target)) return;
+    if (!ed.MoveTo(_device, dragged, parent, index)) return;
+    Select(dragged);
+    Touched();
+  }
+
+  private void Duplicate(DisplayEditor ed, DisplayNode tree, DisplayNode node)
+  {
+    if (DisplayEditor.ParentOf(tree, node) is not { } parent || DisplayEditor.Count(tree) + DisplayEditor.Walk(node).Count() > DisplayEditor.MaxNodes) return;
+    DisplayNode Copy(DisplayNode from, DisplayNode into)
+    {
+      var copy = ed.Add(_device, into, from.Kind!, from.Property, from.As);
+      var id = copy.Id;
+      var json = System.Text.Json.JsonSerializer.Serialize(from, CopyJson);
+      var filled = System.Text.Json.JsonSerializer.Deserialize<DisplayNode>(json, CopyJson)!;
+      filled.Id = id;
+      filled.Children = null;
+      var list = into.Children!.ToList();
+      list[list.IndexOf(copy)] = filled;
+      into.Children = list;
+      foreach (var child in from.Children ?? []) Copy(child, filled);
+      return filled;
+    }
+    var made = Copy(node, parent);
+    ed.MoveTo(_device, made, parent, parent.Children!.ToList().IndexOf(node) + 1);
+    Select(made);
+    Touched();
+  }
+
+  private static readonly System.Text.Json.JsonSerializerOptions CopyJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+  private string? ShownAs(string kind, string? property) =>
+    kind == "value" && _field?.Property(property) is { } p
+      ? p.Key == soft.square.net.DynamicFields.Rendering.SeoRoles.TitleOf(_field)?.Key ? "heading" : NodeKindCatalog.AsFor(p.Kind)[0]
+      : null;
+
+  // ───────────── undo and redo ─────────────
+
+  private readonly Stack<IReadOnlyDictionary<RM.Device, string>> _undo = new();
+  private readonly Stack<IReadOnlyDictionary<RM.Device, string>> _redo = new();
+  private IReadOnlyDictionary<RM.Device, string>? _remembered;
+  private DisplayEditor? _rememberedFor;
+
+  private static bool Same(IReadOnlyDictionary<RM.Device, string> a, IReadOnlyDictionary<RM.Device, string> b) =>
+    a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var other) && other == t.Value);
+
+  /// <summary>Starts over for a newly opened display; after a change, keeps what was there before.</summary>
+  private void Remember()
+  {
+    if (_editor is not { } ed || _revision > 0) return;
+    var now = ed.Snapshot();
+    if (!ReferenceEquals(_rememberedFor, ed))
+    {
+      _undo.Clear();
+      _redo.Clear();
+      _rememberedFor = ed;
+    }
+    else if (_remembered is { } before && !Same(before, now))
+    {
+      _undo.Push(before);
+      _redo.Clear();
+    }
+    _remembered = now;
+  }
+
+  private void Undo() => Travel(_undo, _redo);
+
+  private void Redo() => Travel(_redo, _undo);
+
+  private void Travel(Stack<IReadOnlyDictionary<RM.Device, string>> from, Stack<IReadOnlyDictionary<RM.Device, string>> to)
+  {
+    if (_editor is not { } ed || _revision > 0 || !from.TryPop(out var trees)) return;
+    var selected = _selected?.Id;
+    to.Push(ed.Snapshot());
+    ed.Restore(trees);
+    _remembered = trees;
+    _selected = ed.Find(ed.SourceOf(_device), selected);
+    _edits++;
+    StateHasChanged();
   }
 
   // ───────────── the panes ─────────────
@@ -784,6 +994,10 @@ else
         {
           <p class="mud-typography mud-typography-body2 mn-muted">@L["Revision {0}, as published. Copy it into the draft to change it.", _revision]</p>
         }
+      <span class="df-history">
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(readOnly || _undo.Count == 0)" title="Ctrl+Z" @onclick="Undo">@L["Undo"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(readOnly || _redo.Count == 0)" title="Ctrl+Y" @onclick="Redo">@L["Redo"]</button>
+      </span>
       <div class="df-tabs df-devices" role="tablist" aria-label="@L["Device"]">
         @foreach (var device in VisibleDevices)
         {
@@ -965,10 +1179,17 @@ else
             </div>
           }
           @if (_postNote is not null) { <p class="mud-typography mud-typography-body2 mn-muted">@_postNote</p> }
-          <div class="df-preview-stage">
-            <div class="df-preview-frame df-preview-@(_device.ToString().ToLowerInvariant())" lang="@_language" dir="@(_language == "ar" ? "rtl" : "ltr")">
-              <FieldDisplay @key="PreviewKey" Content="PreviewRoot" Display="@ed.Key" Device="_device" Culture="@_language" Mode="_mode"
-                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" />
+          <div class="df-preview-stage mud-canvas df-canvas" @ref="_canvasHost">
+            <div class="mud-canvas__viewport">
+              <div class="mud-canvas__frame">
+                <div class="mud-canvas__content">
+                  <div class="df-preview-frame" lang="@_language" dir="@(_language == "ar" ? "rtl" : "ltr")">
+                    <FieldDisplay @key="PreviewKey" Content="PreviewRoot" Display="@ed.Key" Device="_device" Culture="@_language" Mode="_mode"
+                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" Design="true" DesignLabel="DesignLabel" />
+                  </div>
+                </div>
+              </div>
+              <div class="mud-canvas__overlay"></div>
             </div>
           </div>
     </div>
@@ -1000,7 +1221,7 @@ else
         @foreach (var kind in NodeKindCatalog.BuiltIn.Where(k => k.Name != "value"))
         {
           var k = kind;
-          <button type="button" class="mud-button-root mud-button-outlined mud-button-small df-toolbox-item" disabled="@(readOnly || !ed.HasTree(_device))" @onclick="() => AddNode(k.Name, null)">@L[k.Label]</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small df-toolbox-item" draggable="true" data-block-new="@k.Name" disabled="@(readOnly || !ed.HasTree(_device))" @onclick="() => AddNode(k.Name, null)">@L[k.Label]</button>
         }
       </div>
       <h3 class="df-dock-title">@L["Values"]</h3>
@@ -1008,7 +1229,7 @@ else
         @foreach (var property in _field.Properties)
         {
           var v = property;
-          <button type="button" class="mud-button-root mud-button-outlined mud-button-small df-toolbox-item" disabled="@(readOnly || !ed.HasTree(_device))" @onclick='() => AddNode("value", v.Key)'>@v.Label</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small df-toolbox-item" draggable="true" data-block-new="@($"value:{v.Key}")" disabled="@(readOnly || !ed.HasTree(_device))" @onclick='() => AddNode("value", v.Key)'>@v.Label</button>
         }
       </div>
     </div>

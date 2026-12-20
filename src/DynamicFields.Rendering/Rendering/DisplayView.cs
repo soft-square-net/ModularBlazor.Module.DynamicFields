@@ -73,6 +73,15 @@ public sealed class DisplayView : ComponentBase
     /// <summary>Previews and the studio: empty values with <c>placeholder</c> show ‹label›, and what is left out says so.</summary>
     [Parameter] public bool Preview { get; set; }
 
+    /// <summary>
+    /// A design canvas (the display designer): each node of the display itself is marked as a block (<c>data-block-id</c>,
+    /// its kind, whether it holds others), empty values show ‹label›, and nodes without an element of their own get one.
+    /// </summary>
+    [Parameter] public bool Design { get; set; }
+
+    /// <summary>With <see cref="Design"/>: the name shown for a node kind (the canvas's selection chip).</summary>
+    [Parameter] public Func<string, string>? DesignLabel { get; set; }
+
     /// <summary>Use the library's starter displays when the tenant has none of a key (default yes).</summary>
     [Parameter] public bool UseStarterDisplays { get; set; } = true;
 
@@ -129,6 +138,8 @@ public sealed class DisplayView : ComponentBase
     {
         private int _seq;
         private int _inLink;
+        private int _childDepth; // inside a child content's own display: its nodes are not the designed ones
+        private bool Designing => view.Design && _childDepth == 0;
         private readonly string _culture = view.Culture ?? CultureInfo.CurrentUICulture.Name;
         private readonly RenderSources _sources = view.Sources ?? RenderSources.Empty;
         private readonly PageInfo _page = view.Page ?? new PageInfo();
@@ -237,10 +248,13 @@ public sealed class DisplayView : ComponentBase
                     Value(node, scope);
                     break;
                 case NodeKinds.Children:
-                    Children(node, scope);
+                    if (Designing) Box(node, () => Children(node, scope));
+                    else Children(node, scope);
                     break;
                 case NodeKinds.Text:
-                    if (Values.Localized(node.Text, _culture) is { Length: > 0 } words)
+                    var words = Values.Localized(node.Text, _culture);
+                    if (Designing && words is not { Length: > 0 }) words = "…";
+                    if (words is { Length: > 0 })
                     {
                         b.OpenElement(_seq++, "span");
                         Common(node, node.Kind);
@@ -249,9 +263,19 @@ public sealed class DisplayView : ComponentBase
                     }
                     break;
                 default:
-                    Custom(node, scope);
+                    if (Designing) Box(node, () => Custom(node, scope));
+                    else Custom(node, scope);
                     break;
             }
+        }
+
+        /// <summary>On a design canvas: an element around a node that has none of its own.</summary>
+        private void Box(DisplayNode node, Action content)
+        {
+            b.OpenElement(_seq++, "div");
+            Common(node, node.Kind ?? NodeKinds.Stack);
+            content();
+            b.CloseElement();
         }
 
         private void Nested(DisplayNode node, Scope scope)
@@ -265,6 +289,16 @@ public sealed class DisplayView : ComponentBase
             attributes["data-df-node"] = kind;
             if (node.Id is { Length: > 0 } id) attributes["data-df-id"] = id;
             Tokens.Add(attributes, node.Tokens, _amp);
+            if (Designing && node.Id is { Length: > 0 } block)
+            {
+                var holds = kind is NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media or NodeKinds.Link;
+                attributes["data-block-id"] = block;
+                attributes["data-block-type"] = kind;
+                if (view.DesignLabel is { } label) attributes["data-block-label"] = label(kind);
+                if (holds) attributes["data-container"] = "true";
+                if (holds && node.Nodes is not { Count: > 0 }) attributes["data-empty"] = "true";
+                if (kind == NodeKinds.Text) attributes["data-has-text"] = "true";
+            }
             b.AddMultipleAttributes(_seq++, attributes);
         }
 
@@ -281,7 +315,7 @@ public sealed class DisplayView : ComponentBase
             var value = Values.Get(scope.Content.Content, p.Key);
             if (!Values.Has(value) || value.ValueKind == JsonValueKind.False)
             {
-                if (view.Preview && node.Placeholder == true)
+                if ((view.Preview && node.Placeholder == true) || Designing)
                 {
                     b.OpenElement(_seq++, "span");
                     Common(node, NodeKinds.Value, new() { ["data-df-placeholder"] = "" });
@@ -943,7 +977,9 @@ public sealed class DisplayView : ComponentBase
                 if (field.IsContainer && !transparent && Values.Text(Values.Get(child.Content, "anchor")) is { Length: > 0 } anchor) attributes["id"] = anchor;
                 Tokens.Add(attributes, child.Style, _amp);
                 b.AddMultipleAttributes(_seq++, attributes);
+                _childDepth++;
                 Node(tree, inner);
+                _childDepth--;
                 b.CloseElement();
             }
         }

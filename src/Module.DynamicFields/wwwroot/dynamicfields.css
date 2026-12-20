@@ -624,3 +624,13 @@ span.df-asset-media { inline-size: 72px; block-size: 72px; align-self: center; }
 .df-pane .df-dock-preview { min-height: 100%; }
 .df-pane .df-dock-outline, .df-pane .df-dock-properties { max-height: none; overflow: visible; }
 .df-toolbox-items { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 6px 12px; }
+
+/* The preview as a design canvas (MudCanvas, adopt mode). */
+.df-canvas { min-height: 420px; flex: 1; padding: 0; }
+.df-canvas [data-empty] { min-height: 36px; outline: 1px dashed var(--mud-palette-lines-default, rgba(127,127,127,.5)); }
+.df-toolbox-item[draggable="true"] { cursor: grab; }
+.df-history { display: inline-flex; gap: 4px; }
+/* The desktop frame fits its pane (Ctrl+wheel still zooms); phones and tablets keep their real width. */
+.df-canvas .mud-canvas__frame[data-device="desktop"] { width: 100%; min-width: 0; }
+.df-canvas img { max-width: 100%; height: auto; }
+.df-canvas .mud-canvas__handle { display: none; } /* spans and heights are style tokens here, set in Properties */
