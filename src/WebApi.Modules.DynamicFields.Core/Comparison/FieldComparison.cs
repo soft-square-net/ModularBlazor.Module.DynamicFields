@@ -32,7 +32,8 @@ public static class FieldComparison
         ["reference"] = ChangeArea.Validation,
         ["embed"] = ChangeArea.Validation,
         ["rules"] = ChangeArea.Validation,
-        ["group"] = ChangeArea.Group
+        ["group"] = ChangeArea.Group,
+        ["width"] = ChangeArea.Widget
     };
 
     private static readonly string[] BasicAspects = ["title", "description", "schemaType", "canBeRoot", "urlPrefix", "editorDialog", "dialect"];

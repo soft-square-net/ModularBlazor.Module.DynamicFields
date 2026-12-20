@@ -410,11 +410,14 @@ public static partial class FieldRules
 
         var format = CheckFormat(p, key);
         var defaultValue = CheckDefault(p, key, options);
+        if (p.Width is < 1 or > FieldProperty.RowColumns)
+            throw new DomainException($"Property '{key}': its width is 1 to {FieldProperty.RowColumns} columns, or none for the whole row.");
+        var width = p.Width == FieldProperty.RowColumns ? null : p.Width;
 
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
             UnitId = unitId, Widget = widget, Picker = picker, Reference = reference, Embed = embed, TermScheme = termScheme,
-            Default = defaultValue, Format = format };
+            Default = defaultValue, Format = format, Width = width };
     }
 
     /// <summary>
