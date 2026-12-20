@@ -613,3 +613,14 @@ span.df-asset-media { inline-size: 72px; block-size: 72px; align-self: center; }
 .df-chip-remove { padding: 0 2px; border: 0; background: none; color: inherit; line-height: 1; cursor: pointer; }
 .df-chips-typed { flex: 1 1 10rem; }
 @media (max-width: 640px) { .df-image-edit { grid-template-columns: minmax(0, 1fr); } }
+
+/* The docked display designer: a toolbar over a MudDock workspace, each pane scrolling by itself. */
+.df-designer { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.df-display-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 8px; }
+.df-dock-host { position: relative; height: calc(100vh - 390px); min-height: 480px; }
+.df-dock-host > .mud-dock { height: 100%; }
+.df-pane { height: 100%; overflow: auto; padding: 8px; }
+.df-pane .df-displays-list { position: static; box-shadow: none; padding: 0; }
+.df-pane .df-dock-preview { min-height: 100%; }
+.df-pane .df-dock-outline, .df-pane .df-dock-properties { max-height: none; overflow: visible; }
+.df-toolbox-items { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 6px 12px; }

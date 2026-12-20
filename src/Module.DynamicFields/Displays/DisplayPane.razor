@@ -1,0 +1,20 @@
+@implements IDisposable
+@* One pane of the display designer, mounted by the dock: the part of the Displays tab its id names. *@
+
+<div class="df-pane">
+  @if (DisplayDock.Source is { } source)
+  {
+    @source(PanelKey[(PanelKey.IndexOf(':') + 1)..])
+  }
+</div>
+
+@code {
+  /// <summary>The contribution id, "{module}:{pane}".</summary>
+  [Parameter] public string PanelKey { get; set; } = "";
+
+  protected override void OnInitialized() => DisplayDock.Changed += OnChanged;
+
+  private void OnChanged() => InvokeAsync(StateHasChanged);
+
+  public void Dispose() => DisplayDock.Changed -= OnChanged;
+}
