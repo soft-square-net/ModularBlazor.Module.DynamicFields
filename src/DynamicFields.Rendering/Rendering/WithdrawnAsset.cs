@@ -87,6 +87,9 @@ public sealed record WithdrawnAsset(string Reason, DateTimeOffset? At, string? M
             "1:1" => (1, 1),
             "3:4" => (3, 4),
             "1.91:1" => (191, 100),
+            "3:2" => (3, 2),
+            "21:9" => (21, 9),
+            "9:16" => (9, 16),
             _ => ((int, int)?)null
         };
         if (ratio is { } r) return Width is { } w ? (w, (int)Math.Round(w * (double)r.Item2 / r.Item1)) : (r.Item1 * 100, r.Item2 * 100);

@@ -37,7 +37,7 @@ public static class NodeKindCatalog
         "text" or "excerpt" => [("lines", null)],
         "rating" => [("max", null)],
         "date" => [("format", ["short", "long", "relative"])],
-        "image" => [("aspect", ["16:9", "4:3", "3:2", "1:1", "3:4", "1.91:1"]), ("sizes", null)],
+        "image" => [("aspect", ["16:9", "4:3", "3:2", "21:9", "1:1", "3:4", "9:16", "1.91:1"]), ("sizes", null)],
         _ => []
     };
 

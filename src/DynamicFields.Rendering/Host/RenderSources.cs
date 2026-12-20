@@ -11,7 +11,8 @@ namespace soft.square.net.DynamicFields.Rendering.Host;
 /// <summary>One size of a crop, in pixels.</summary>
 public sealed record ImageSize(int Width, int Height);
 
-/// <summary>One crop of an image (<c>original</c>, <c>16:9</c>, <c>4:3</c>, <c>1:1</c>, <c>1.91:1</c>, <c>3:4</c>) and the sizes Storage serves it at.</summary>
+/// <summary>One crop of an image (<c>original</c>, <c>16:9</c>, <c>4:3</c>, <c>1:1</c>, <c>1.91:1</c>, <c>3:4</c>, <c>3:2</c>,
+/// <c>21:9</c>, <c>9:16</c>) and the sizes Storage serves it at.</summary>
 public sealed record ImageCrop(string Name, double Ratio, IReadOnlyList<ImageSize> Sizes);
 
 /// <summary>
