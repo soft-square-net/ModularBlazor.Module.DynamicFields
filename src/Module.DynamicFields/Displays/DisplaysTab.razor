@@ -1,5 +1,9 @@
 @inherits DynamicFieldsPageBase
 @inject IModuleDialogs ModuleDialogs
+@implements IAsyncDisposable
+@using soft.square.net.ModularBlazor.Abstractions.Shell
+@using soft.square.net.Share.All
+@using Microsoft.JSInterop
 @using System.Text.Json
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using System.Net.Http.Json
@@ -15,330 +19,29 @@
   draft the next revision (permission dynamicfields.displays). Earlier revisions can be looked at and copied back.
 *@
 
-<div class="df-displays">
-  <aside class="df-displays-list mud-paper mud-elevation-1 mn-card" aria-label="@L["Displays of this field"]">
-    <h2 class="mud-typography mud-typography-subtitle1">@L["Displays"] <span class="mn-muted df-count">@_list.Count</span></h2>
-    <p class="mud-typography mud-typography-body2 mn-muted">@L["Templates that show this field's content: a card in a list, a teaser, the full page."]</p>
-    @if (_list.Count == 0 && !_loading)
-    {
-      <p class="mud-typography mud-typography-body2 mn-muted">@L["None yet: pages use the starter display of a key when there is one, else the starter layout."]</p>
-    }
-    <ul class="df-display-items">
-      @foreach (var item in _list)
-      {
-        var d = item;
-        var on = _editor?.Key == d.Key;
-        <li @key="d.Key">
-          <button type="button" class="df-display-item @(on ? "is-selected" : "")" aria-current="@(on ? "true" : null)" @onclick="() => OpenAsync(d.Key)">
-            <strong>@TitleOf(d.Title, d.Key)</strong>
-            <code>@d.Key</code>
-            <span class="df-display-meta">
-              @if (d.LatestRevision == 0) { <span class="mn-chip">@L["draft only"]</span> }
-              else { <span class="mn-chip">@L["revision {0}", d.LatestRevision]</span> }
-              @if (d.HasDraftChanges && d.LatestRevision > 0) { <span class="mn-chip">@L["draft to publish"]</span> }
-              @if (d.FitsLatestVersion == false) { <span class="mn-chip df-warn" title="@L["The newest field version has values this display doesn't fit: new content falls back to the starter layout until a revision fits it."]">@L["to fix"]</span> }
-            </span>
-          </button>
-        </li>
-      }
-      @if (_editor is { } open && _list.All(d => d.Key != open.Key))
-      {
-        <li><span class="df-display-item is-selected"><strong>@TitleOf(open.Title, open.Key)</strong> <code>@open.Key</code> <span class="mn-chip df-warn">@L["not saved"]</span></span></li>
-      }
-    </ul>
-
-    <details class="df-new-display" open="@_newOpen">
-      <summary @onclick="() => _newOpen = !_newOpen" @onclick:preventDefault>@L["＋ New display"]</summary>
-      <div class="mud-input-control">
-        <label class="mud-input-label" for="nd-key">@L["Key *"]</label>
-        <div class="mud-input-wrapper"><input id="nd-key" class="mud-input-slot" dir="ltr" maxlength="64" placeholder="card" list="nd-keys" @bind="_newKey" @bind:event="oninput" /></div>
-        <datalist id="nd-keys">@foreach (var k in (string[])["card", "teaser", "list-item", "full", "default"]) { <option value="@k"></option> }</datalist>
-        <div class="mud-input-helper-text">@L["Lowercase words joined by \"-\": card, list-item, full. Places and post kinds name it; it never changes."]</div>
-      </div>
-      <div class="mud-input-control">
-        <label class="mud-input-label" for="nd-from">@L["Start from"]</label>
-        <div class="mud-input-wrapper mud-input-wrapper--select">
-          <select id="nd-from" class="mud-input-slot" @bind="_newFrom">
-            <option value="">@L["The field's starter layout"]</option>
-            @foreach (var s in Starters)
-            {
-              <option value="@($"{s.Field}|{s.Key}")">@L["Copy of the starter display {0}", $"{s.Key} ({s.Field})"]</option>
-            }
-          </select>
-        </div>
-        <div class="mud-input-helper-text">@L["A starter display is copied: the copy is this tenant's to change, and the starter never changes."]</div>
-      </div>
-      <div class="mn-row-actions">
-        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(_field is null || !IsKey(_newKey))" @onclick="NewDisplay">@L["Add"]</button>
-      </div>
-      @if (_newKey.Length > 0 && !IsKey(_newKey))
-      {
-        <p class="mud-input-helper-text mn-error" role="alert">@L["A display key is lowercase letters and digits, words joined by \"-\", not used by another display of this field."]</p>
-      }
-    </details>
-  </aside>
-
-  <div class="df-displays-main">
-    @if (_loading)
-    {
-      <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
-    }
-    else if (_field is null)
-    {
-      <section class="mud-paper mud-elevation-1 mn-card">
-        <p class="mud-typography mud-typography-body2">@L["Publish the field first: displays are checked against its published versions."]</p>
-      </section>
-    }
-    else if (_editor is not { } ed)
-    {
-      <section class="mud-paper mud-elevation-1 mn-card">
-        <p class="mud-typography mud-typography-body2 mn-muted">@L["Choose a display, or add one: from the field's starter layout or as a copy of a starter display."]</p>
-      </section>
-    }
-    else
-    {
-      var readOnly = _revision > 0;
-      <section class="mud-paper mud-elevation-1 mn-card df-display-head">
-        <div class="df-display-title">
-          @foreach (var lang in Languages)
-          {
-            var l = lang;
-            <div class="mud-input-control">
-              <label class="mud-input-label" for="@($"dt-{l}")">@(l == "ar" ? L["Title (Arabic)"] : L["Title (English)"])</label>
-              <div class="mud-input-wrapper"><input id="@($"dt-{l}")" class="mud-input-slot" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="120" disabled="@readOnly"
-                     value="@ed.Title.GetValueOrDefault(l)" @onchange="e => SetTitle(l, e.Value)" /></div>
-            </div>
-          }
-          <div class="mud-input-control">
-            <label class="mud-input-label" for="dt-fits">@L["Fits field versions"]</label>
-            <div class="mud-input-wrapper"><input id="dt-fits" class="mud-input-slot" dir="ltr" maxlength="20" disabled="@readOnly" placeholder="@($"^{_field.Version}")"
-                   value="@ed.Fits" @onchange="e => SetFits(e.Value)" /></div>
-            <div class="mud-input-helper-text">@FitsText(ed.Fits)</div>
-          </div>
-        </div>
-        <details class="df-display-library" open="@(ed.Description.Count > 0 || ed.Tags.Count > 0 || ed.PreviewAssetId is not null)">
-          <summary class="mud-typography mud-typography-subtitle2">@DfIcons.Svg("library") @L["Template library"]</summary>
-          <p class="mud-typography mud-typography-body2 mn-muted">@L["How the designer's template library shows this display. All optional; versioned with each revision."]</p>
-          @foreach (var lang in Languages)
-          {
-            var l = lang;
-            <div class="mud-input-control">
-              <label class="mud-input-label" for="@($"dd-{l}")">@(l == "ar" ? L["Description (Arabic)"] : L["Description (English)"])</label>
-              <div class="mud-input-wrapper"><textarea id="@($"dd-{l}")" class="mud-input-slot" rows="2" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="300" disabled="@readOnly"
-                     value="@ed.Description.GetValueOrDefault(l)" @onchange="e => SetDescription(l, e.Value)"></textarea></div>
-            </div>
-          }
-          <div class="mud-input-control">
-            <label class="mud-input-label" for="dd-tags">@L["Tags"]</label>
-            <div class="mud-input-wrapper"><input id="dd-tags" class="mud-input-slot" dir="auto" maxlength="500" disabled="@readOnly"
-                   value="@string.Join("، ", ed.Tags)" @onchange="e => SetTags(e.Value)" /></div>
-            <div class="mud-input-helper-text">@L["Separate tags with commas, e.g. مقال-طويل، صورة"]</div>
-          </div>
-          <div class="mud-input-control">
-            <span class="mud-input-label">@L["Preview image"]</span>
-            <div class="mn-row-actions">
-              @if (ed.PreviewAssetId is { } preview)
-              {
-                <code dir="ltr">@preview</code>
-                <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@readOnly" @onclick="() => SetPreview(null)">
-                  @DfIcons.Svg("x") @L["Remove"]</button>
-              }
-              else { <span class="mn-muted">@L["None: the library draws a live preview."]</span> }
-              @if (ModuleDialogs.FindProvider(PickerCapabilities.Asset) is not null)
-              {
-                <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@readOnly" @onclick="PickPreviewAsync">
-                  @DfIcons.Svg("image") @L["Choose an image…"]</button>
-              }
-            </div>
-          </div>
-        </details>
-        <div class="df-display-status">
-          <code>@ed.Key</code>
-          @if (_detail is { } det)
-          {
-            <span>· @(det.LatestRevision == 0 ? L["never published"] : L["published: revision {0}, fits {1}", det.LatestRevision, det.Revisions.LastOrDefault()?.Fits ?? "?"])</span>
-          }
-          else { <span>· @L["not saved yet"]</span> }
-          @if (Dirty) { <span class="mn-chip df-warn">@L["unsaved changes"]</span> }
-          else if (_detail is { HasDraftChanges: true, LatestRevision: > 0 }) { <span class="mn-chip">@L["draft to publish"]</span> }
-          @if (Summary?.FitsLatestVersion == false)
-          {
-            <span class="mn-chip df-warn">@L["doesn't fit field version {0}", _latestVersion]</span>
-          }
-        </div>
-        <div class="mn-actions df-display-actions">
-          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || readOnly || (_detail is not null && !Dirty))" @onclick="SaveAsync">@L["Save draft"]</button>
-          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || readOnly || (_detail is not null && !Dirty && !_detail.HasDraftChanges))"
-                  title="@L["Needs the dynamicfields.displays permission. A published revision applies everywhere at once."]" @onclick="PublishAsync">@(Dirty || _detail is null ? L["Save and publish"] : L["Publish revision {0}", (_detail?.LatestRevision ?? 0) + 1])</button>
-          @if (_detail is { Revisions.Count: > 0 } withRevisions)
-          {
-            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-revision-pick">
-              <select class="mud-input-slot" aria-label="@L["Revision"]" value="@_revision" @onchange="e => ShowRevisionAsync(int.TryParse(e.Value?.ToString(), out var n) ? n : 0)">
-                <option value="0">@L["Draft"]</option>
-                @foreach (var r in withRevisions.Revisions.OrderByDescending(r => r.Number))
-                {
-                  <option value="@r.Number">@L["Revision {0} · {1} · fits {2}", r.Number, When(r.PublishedAt), r.Fits]</option>
-                }
-              </select>
-            </div>
-          }
-          @if (readOnly)
-          {
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="RestoreRevision">@L["Copy into the draft"]</button>
-          }
-          @if (_detail is { LatestRevision: > 0 })
-          {
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CompareRevisionsAsync"
-                    title="@L["Opens a window with two revisions (or the draft) side by side: what changed, and the JSON"]">@L["Compare revisions"]</button>
-          }
-          @if (_detail is not null && !readOnly)
-          {
-            @if (Dirty)
-            {
-              <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Busy" @onclick="UndoChangesAsync"
-                      title="@L["Back to the saved draft"]">@L["Undo changes"]</button>
-            }
-            @if (_confirmDelete)
-            {
-              <span class="df-confirm" role="alert">@L["Delete display {0} and its revisions?", ed.Key]
-                <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" disabled="@Busy" @onclick="DeleteAsync">@L["Delete"]</button>
-                <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirmDelete = false">@L["Cancel"]</button>
-              </span>
-            }
-            else
-            {
-              <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _confirmDelete = true">@L["Delete"]</button>
-            }
-          }
-          else if (_detail is null)
-          {
-            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="Discard">@L["Discard"]</button>
-          }
-        </div>
-        @if (readOnly)
-        {
-          <p class="mud-typography mud-typography-body2 mn-muted">@L["Revision {0}, as published. Copy it into the draft to change it.", _revision]</p>
-        }
-        @if (GeneralIssues.Count > 0)
-        {
-          <ul class="df-issues" role="alert" aria-label="@L["What the API found"]">
-            @foreach (var issue in GeneralIssues)
-            {
-              var i = issue;
-              <li class="@(i.Warning == true ? "df-issue--warning" : "df-issue--error")">
-                @if (DisplayEditor.DeviceOf(i.Path) is { } at && ed.NodeOf(at, i.Path) is { } target)
-                {
-                  <button type="button" class="df-link-button" @onclick="() => GoTo(at, target)">@DeviceLabel(at)</button>
-                }
-                @i.Message
-              </li>
-            }
-          </ul>
-        }
-      </section>
-
-      <div class="df-tabs df-devices" role="tablist" aria-label="@L["Device"]">
-        @foreach (var device in VisibleDevices)
-        {
-          var dv = device;
-          var own = ed.HasTree(dv);
-          var count = IssueCount(dv);
-          <button type="button" role="tab" aria-selected="@(_device == dv ? "true" : "false")" class="df-tab @(_device == dv ? "df-tab-on" : "")"
-                  title="@(own ? L["Has its own tree"] : L["Uses the {0} tree", DeviceLabel(ed.SourceOf(dv))])" @onclick="() => SwitchDevice(dv)">
-            @DeviceLabel(dv)
-            @if (dv != RM.Device.Default) { <span class="df-device-mark" aria-hidden="true">@(own ? "●" : "○")</span> }
-            @if (count > 0) { <span class="df-tree__badge df-tree__badge--error">@count</span> }
-          </button>
-        }
-      </div>
-      <div class="df-device-bar">
-        @if (_device == RM.Device.Default)
-        {
-          <span class="mn-muted">@L["Every device uses this tree unless it has its own."]</span>
-        }
-        else if (!ed.HasTree(_device))
-        {
-          <span class="mn-muted">@L["{0} has no tree of its own: it uses the {1} tree.", DeviceLabel(_device), DeviceLabel(ed.SourceOf(_device))]</span>
-          @if (!readOnly)
-          {
-            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CopyDefault">@L["Copy the Default tree into this device"]</button>
-          }
-        }
-        else
-        {
-          <span class="mn-muted">@(_device == RM.Device.Amp ? L["AMP's own tree: only nodes that have an AMP component."] : L["{0} has its own tree; it replaces the fallback completely.", DeviceLabel(_device)])</span>
-          @if (!readOnly)
-          {
-            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="RemoveDeviceTree">@L["Remove this device's tree"]</button>
-          }
-        }
-      </div>
-
+<div class="df-designer">
+@if (_panels.Count > 0)
+{
+  @ToolbarView
+  <div class="df-dock-host" @ref="_host"></div>
+}
+else
+{
+  @* A host without dock panels: the same panes, stacked. *@
+  <div class="df-displays">
+    @ListPane
+    <div class="df-displays-main">
+      @ToolbarView
+      @DetailsPane
+      @ProblemsPane
       <div class="df-display-dock">
-        <section class="df-dock-panel df-dock-outline" aria-label="@L["Outline"]">
-          <h3 class="df-dock-title">@L["Outline"]</h3>
-          @if (ed.HasTree(_device))
-          {
-            <DisplayOutline Editor="ed" Field="_field" Device="_device" ReadOnly="readOnly" Issues="NodeIssues(_device)"
-                            Selected="_selected" SelectedChanged="Select" Changed="Touched" />
-          }
-          else if (ed.Tree(ed.SourceOf(_device)) is not null)
-          {
-            <DisplayOutline Editor="ed" Field="_field" Device="ed.SourceOf(_device)" ReadOnly="true" Issues="NodeIssues(ed.SourceOf(_device))" Selected="_selected" SelectedChanged="Select" />
-          }
-        </section>
-
-        <section class="df-dock-panel df-dock-preview" aria-label="@L["Preview"]">
-          <div class="df-dock-title df-preview-bar">
-            <span>@L["Preview"] <span class="df-live" aria-hidden="true">@L["Live"]</span></span>
-            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
-              <select class="mud-input-slot" aria-label="@L["Preview language"]" @bind="_language">
-                <option value="en">English</option>
-                <option value="ar">العربية</option>
-              </select>
-            </div>
-            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
-              <select class="mud-input-slot" aria-label="@L["Shown as"]" @bind="_mode">
-                <option value="@RenderMode.List">@L["In a list"]</option>
-                <option value="@RenderMode.Page">@L["As the page"]</option>
-              </select>
-            </div>
-            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
-              <select class="mud-input-slot" aria-label="@L["Preview content"]" value="@(_post is null ? "sample" : "post")" @onchange="e => PreviewSource(e.Value)">
-                <option value="sample">@L["Sample content"]</option>
-                <option value="post">@(_post is null ? L["A post…"] : L["Post {0}", _postId])</option>
-              </select>
-            </div>
-          </div>
-          @if (_choosePost)
-          {
-            <div class="df-post-pick">
-              <div class="mud-input-wrapper mud-input-wrapper--dense">
-                <input class="mud-input-slot" type="number" min="1" aria-label="@L["Post id"]" placeholder="@L["Post id"]" @bind="_postId" />
-              </div>
-              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(_postId is null || Busy)" @onclick="LoadPostAsync">@L["Show"]</button>
-              <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _choosePost = false">@L["Cancel"]</button>
-              <span class="mn-muted">@L["A post from the Content module (its own values, in its original language)."]</span>
-            </div>
-          }
-          @if (_postNote is not null) { <p class="mud-typography mud-typography-body2 mn-muted">@_postNote</p> }
-          <div class="df-preview-stage">
-            <div class="df-preview-frame df-preview-@(_device.ToString().ToLowerInvariant())" lang="@_language" dir="@(_language == "ar" ? "rtl" : "ltr")">
-              <FieldDisplay @key="PreviewKey" Content="PreviewRoot" Display="@ed.Key" Device="_device" Culture="@_language" Mode="_mode"
-                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" />
-            </div>
-          </div>
-        </section>
-
-        <section class="df-dock-panel df-dock-properties" aria-label="@L["Properties"]">
-          @{ var tree = ed.Tree(ed.SourceOf(_device)); }
-          <NodeProperties Node="_selected" Field="_field" ReadOnly="@(readOnly || !ed.HasTree(_device))" Changed="Touched"
-                          Path="@(_selected is null ? null : ed.PathOf(ed.SourceOf(_device), _selected))" Issues="_issues"
-                          IsRoot="@(tree is not null && ReferenceEquals(tree, _selected))" />
-        </section>
+        @OutlinePane
+        @PreviewPane
+        @PropertiesPane
       </div>
-    }
+    </div>
   </div>
+}
 </div>
 
 @code {
@@ -637,6 +340,7 @@
 
   private void Touched()
   {
+    Remember();
     _edits++;
     StateHasChanged();
   }
@@ -854,5 +558,680 @@
     "full" => "كامل",
     "default" => "افتراضي",
     _ => key
+  };
+
+  // ───────────── the docked designer ─────────────
+
+  /// <summary>Where the browser keeps the designer's arrangement (per language: the dock saves the tabs' titles).</summary>
+  private static string LayoutKey => "dynamicfields.display.layout.v1." + System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+  [Inject] private IServiceProvider Services { get; set; } = default!;
+
+  private IReadOnlyList<ShellContribution> _panels = [];
+  private ElementReference _host;
+  private Microsoft.JSInterop.IJSObjectReference? _dock;
+  private bool _mounting;
+  private bool _disposed;
+
+  protected override void OnInitialized()
+  {
+    _panels = (Services.GetService(typeof(IStudioPanels)) as IStudioPanels)?.For(DisplayDock.Studio) ?? [];
+    DisplayDock.Source = Pane;
+    DisplayDock.Rendered = SyncCanvasAsync;
+  }
+
+  private RenderFragment Pane(string id) => id switch
+  {
+    "displays" => ListPane,
+    "outline" => OutlinePane,
+    "toolbox" => ToolboxPane,
+    "preview" => PreviewPane,
+    "properties" => PropertiesPane,
+    "details" => DetailsPane,
+    _ => ProblemsPane
+  };
+
+  private string EmptyText => _loading ? L["Loading…"]
+    : _field is null ? L["Publish the field first: displays are checked against its published versions."]
+    : L["Choose a display, or add one: from the field's starter layout or as a copy of a starter display."];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_rememberedFor is null || !ReferenceEquals(_rememberedFor, _editor)) Remember(); // a display just opened
+    DisplayDock.Refresh(); // the panes are roots of their own: they follow this component's state
+    if (_panels.Count == 0) await SyncCanvasAsync();
+    if (_dock is not null || _mounting || _disposed || _panels.Count == 0) return;
+    _mounting = true;
+    var definitions = _panels.Select(p => new
+    {
+      key = p.Id,
+      title = p.LocalTitle,
+      document = p.Document,
+      component = DisplayDock.RootComponent,
+    }).ToList();
+    _dock = await MudTail.GetAsync() is { } runtime
+      ? await runtime.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>("create", "dock", _host,
+          new { storageKey = LayoutKey, layout = DisplayDock.DefaultLayout(_panels), definitions })
+      : null;
+    _mounting = false;
+    if (_disposed) await DisposeDockAsync();
+  }
+
+  private void AddNode(string kind, string? property)
+  {
+    if (_revision > 0 || _field is null || _editor is not { } ed || !ed.HasTree(_device) || ed.Tree(_device) is not { } tree) return;
+    string? shownAs = null;
+    if (kind == "value" && _field.Property(property) is { } p)
+      shownAs = p.Key == soft.square.net.DynamicFields.Rendering.SeoRoles.TitleOf(_field)?.Key ? "heading" : NodeKindCatalog.AsFor(p.Kind)[0];
+    var node = ed.Add(_device, _selected ?? tree, kind, property, shownAs);
+    Touched();
+    Select(node);
+  }
+
+  private async ValueTask DisposeDockAsync()
+  {
+    var dock = _dock;
+    _dock = null;
+    if (dock is null) return;
+    try
+    {
+      await dock.InvokeVoidAsync("dispose");
+      await dock.DisposeAsync();
+    }
+    catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    catch (Microsoft.JSInterop.JSException) { } // the page is already gone
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    _disposed = true;
+    if (DisplayDock.Source == (Func<string, RenderFragment>)Pane) DisplayDock.Source = null;
+    if (DisplayDock.Rendered == (Func<Task>)SyncCanvasAsync) DisplayDock.Rendered = null;
+    await DisposeCanvasAsync();
+    _self?.Dispose();
+    await DisposeDockAsync();
+  }
+
+  // ───────────── the design canvas ─────────────
+
+  private ElementReference _canvasHost;
+  private Microsoft.JSInterop.IJSObjectReference? _canvas;
+  private DotNetObjectReference<DisplaysTab>? _self;
+  private string? _canvasElement;
+  private string? _canvasState;
+  private bool _syncing;
+
+  private string DesignLabel(string kind) => NodeKindCatalog.BuiltIn.FirstOrDefault(k => k.Name == kind) is { } k ? L[k.Label] : kind;
+
+  /// <summary>Makes the MudCanvas over the preview's markup (adopt mode), and keeps its frame and selection in step.</summary>
+  private async Task SyncCanvasAsync()
+  {
+    if (_syncing || _disposed) return;
+    _syncing = true;
+    try
+    {
+      if (_loading || _field is null || _editor is null)
+      {
+        await DisposeCanvasAsync();
+        return;
+      }
+      if (_canvasHost.Id is null || await MudTail.GetAsync() is not { } runtime) return;
+      var device = _device switch { RM.Device.Mobile => "mobile", RM.Device.Tablet => "tablet", RM.Device.Amp => "amp", _ => "desktop" };
+      var direction = _language == "ar" ? "rtl" : "ltr";
+      if (_canvas is null || _canvasElement != _canvasHost.Id)
+      {
+        await DisposeCanvasAsync();
+        _self ??= DotNetObjectReference.Create(this);
+        _canvas = await runtime.InvokeAsync<Microsoft.JSInterop.IJSObjectReference>("create", "canvas", _canvasHost,
+          new { adopt = true, device, dir = direction, lang = _language }, _self);
+        _canvasElement = _canvasHost.Id;
+      }
+      var state = $"{device}|{direction}|{_selected?.Id}|{_edits}";
+      if (state == _canvasState) return;
+      _canvasState = state;
+      await _canvas.InvokeVoidAsync("setDevice", device);
+      await _canvas.InvokeVoidAsync("setDirection", direction, _language);
+      await _canvas.InvokeVoidAsync("refresh");
+      await _canvas.InvokeVoidAsync("select", _selected?.Id);
+    }
+    catch (Microsoft.JSInterop.JSException) { _canvasState = null; } // the pane went away meanwhile
+    finally { _syncing = false; }
+  }
+
+  private async Task DisposeCanvasAsync()
+  {
+    var canvas = _canvas;
+    _canvas = null;
+    _canvasElement = _canvasState = null;
+    if (canvas is null) return;
+    try
+    {
+      await canvas.InvokeVoidAsync("dispose");
+      await canvas.DisposeAsync();
+    }
+    catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    catch (Microsoft.JSInterop.JSException) { }
+  }
+
+  /// <summary>One gesture on the canvas: select, drop, delete, reorder, edit a text, undo, redo, duplicate.</summary>
+  [JSInvokable]
+  public async Task OnMudEvent(string name, System.Text.Json.JsonElement payload)
+  {
+    if (_editor is not { } ed || _field is null) return;
+    string? Text(string key) => payload.ValueKind == System.Text.Json.JsonValueKind.Object && payload.TryGetProperty(key, out var v)
+      && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+    var source = ed.SourceOf(_device);
+    if (name == "select")
+    {
+      Select(ed.Find(source, Text("id")));
+      StateHasChanged();
+      return;
+    }
+    if (name == "command" && Text("name") == "undo") { Undo(); return; }
+    if (name == "command" && Text("name") == "redo") { Redo(); return; }
+    if (name is not ("drop" or "delete" or "move" or "edit" or "command")) return;
+    if (_revision > 0 || !ed.HasTree(_device) || ed.Tree(_device) is not { } tree)
+    {
+      await MudTail.ToastAsync(_revision > 0 ? L["Revision {0}, as published. Copy it into the draft to change it.", _revision]
+        : L["{0} has no tree of its own: it uses the {1} tree.", DeviceLabel(_device), DeviceLabel(source)], "info");
+      return;
+    }
+    var node = ed.Find(_device, Text("id"));
+    switch (name)
+    {
+      case "drop":
+        Drop(ed, tree, Text("kind") == "new" ? null : node, Text("key"), ed.Find(_device, Text("targetId")) ?? tree, Text("position"));
+        break;
+      case "delete":
+        if (node is not null && DisplayEditor.ParentOf(tree, node) is { } holder && ed.Remove(_device, node)) { Select(holder); Touched(); }
+        break;
+      case "move":
+        if (node is not null && payload.TryGetProperty("by", out var by) && ed.Move(_device, node, by.GetInt32())) Touched();
+        break;
+      case "edit":
+        if (node is { Kind: "text" } && Text("text") is { } words)
+        {
+          node.Text = new Dictionary<string, string>(node.Text ?? new Dictionary<string, string>()) { [_language] = words.Trim() };
+          Touched();
+        }
+        break;
+      case "command":
+        if (Text("name") == "duplicate" && node is not null) Duplicate(ed, tree, node);
+        break;
+    }
+  }
+
+  /// <summary>A node dragged on the canvas (<paramref name="dragged"/>) or a Toolbox item (<paramref name="item"/>) dropped by a target.</summary>
+  private void Drop(DisplayEditor ed, DisplayNode tree, DisplayNode? dragged, string? item, DisplayNode target, string? position)
+  {
+    var inside = position == "inside" && DisplayEditor.MayNest(target.Kind);
+    var parent = inside ? target : DisplayEditor.ParentOf(tree, target) ?? tree;
+    var index = inside || ReferenceEquals(parent, target) ? int.MaxValue / 2
+      : parent.Children!.ToList().IndexOf(target) + (position == "after" ? 1 : 0);
+    if (dragged is null)
+    {
+      if (item is null || DisplayEditor.Count(tree) >= DisplayEditor.MaxNodes) return;
+      var (kind, property) = item.Split(':', 2) is [var k, var p] ? (k, (string?)p) : (item, null);
+      dragged = ed.Add(_device, parent, kind, property, ShownAs(kind, property));
+    }
+    else if (ReferenceEquals(dragged, target)) return;
+    if (!ed.MoveTo(_device, dragged, parent, index)) return;
+    Select(dragged);
+    Touched();
+  }
+
+  private void Duplicate(DisplayEditor ed, DisplayNode tree, DisplayNode node)
+  {
+    if (DisplayEditor.ParentOf(tree, node) is not { } parent || DisplayEditor.Count(tree) + DisplayEditor.Walk(node).Count() > DisplayEditor.MaxNodes) return;
+    DisplayNode Copy(DisplayNode from, DisplayNode into)
+    {
+      var copy = ed.Add(_device, into, from.Kind!, from.Property, from.As);
+      var id = copy.Id;
+      var json = System.Text.Json.JsonSerializer.Serialize(from, CopyJson);
+      var filled = System.Text.Json.JsonSerializer.Deserialize<DisplayNode>(json, CopyJson)!;
+      filled.Id = id;
+      filled.Children = null;
+      var list = into.Children!.ToList();
+      list[list.IndexOf(copy)] = filled;
+      into.Children = list;
+      foreach (var child in from.Children ?? []) Copy(child, filled);
+      return filled;
+    }
+    var made = Copy(node, parent);
+    ed.MoveTo(_device, made, parent, parent.Children!.ToList().IndexOf(node) + 1);
+    Select(made);
+    Touched();
+  }
+
+  private static readonly System.Text.Json.JsonSerializerOptions CopyJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+  private string? ShownAs(string kind, string? property) =>
+    kind == "value" && _field?.Property(property) is { } p
+      ? p.Key == soft.square.net.DynamicFields.Rendering.SeoRoles.TitleOf(_field)?.Key ? "heading" : NodeKindCatalog.AsFor(p.Kind)[0]
+      : null;
+
+  // ───────────── undo and redo ─────────────
+
+  private readonly Stack<IReadOnlyDictionary<RM.Device, string>> _undo = new();
+  private readonly Stack<IReadOnlyDictionary<RM.Device, string>> _redo = new();
+  private IReadOnlyDictionary<RM.Device, string>? _remembered;
+  private DisplayEditor? _rememberedFor;
+
+  private static bool Same(IReadOnlyDictionary<RM.Device, string> a, IReadOnlyDictionary<RM.Device, string> b) =>
+    a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var other) && other == t.Value);
+
+  /// <summary>Starts over for a newly opened display; after a change, keeps what was there before.</summary>
+  private void Remember()
+  {
+    if (_editor is not { } ed || _revision > 0) return;
+    var now = ed.Snapshot();
+    if (!ReferenceEquals(_rememberedFor, ed))
+    {
+      _undo.Clear();
+      _redo.Clear();
+      _rememberedFor = ed;
+    }
+    else if (_remembered is { } before && !Same(before, now))
+    {
+      _undo.Push(before);
+      _redo.Clear();
+    }
+    _remembered = now;
+  }
+
+  private void Undo() => Travel(_undo, _redo);
+
+  private void Redo() => Travel(_redo, _undo);
+
+  private void Travel(Stack<IReadOnlyDictionary<RM.Device, string>> from, Stack<IReadOnlyDictionary<RM.Device, string>> to)
+  {
+    if (_editor is not { } ed || _revision > 0 || !from.TryPop(out var trees)) return;
+    var selected = _selected?.Id;
+    to.Push(ed.Snapshot());
+    ed.Restore(trees);
+    _remembered = trees;
+    _selected = ed.Find(ed.SourceOf(_device), selected);
+    _edits++;
+    StateHasChanged();
+  }
+
+  // ───────────── the panes ─────────────
+
+  private RenderFragment ListPane => __builder =>
+  {
+    <aside class="df-displays-list mud-paper mud-elevation-1 mn-card" aria-label="@L["Displays of this field"]">
+    <h2 class="mud-typography mud-typography-subtitle1">@L["Displays"] <span class="mn-muted df-count">@_list.Count</span></h2>
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Templates that show this field's content: a card in a list, a teaser, the full page."]</p>
+    @if (_list.Count == 0 && !_loading)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["None yet: pages use the starter display of a key when there is one, else the starter layout."]</p>
+    }
+    <ul class="df-display-items">
+      @foreach (var item in _list)
+      {
+        var d = item;
+        var on = _editor?.Key == d.Key;
+        <li @key="d.Key">
+          <button type="button" class="df-display-item @(on ? "is-selected" : "")" aria-current="@(on ? "true" : null)" @onclick="() => OpenAsync(d.Key)">
+            <strong>@TitleOf(d.Title, d.Key)</strong>
+            <code>@d.Key</code>
+            <span class="df-display-meta">
+              @if (d.LatestRevision == 0) { <span class="mn-chip">@L["draft only"]</span> }
+              else { <span class="mn-chip">@L["revision {0}", d.LatestRevision]</span> }
+              @if (d.HasDraftChanges && d.LatestRevision > 0) { <span class="mn-chip">@L["draft to publish"]</span> }
+              @if (d.FitsLatestVersion == false) { <span class="mn-chip df-warn" title="@L["The newest field version has values this display doesn't fit: new content falls back to the starter layout until a revision fits it."]">@L["to fix"]</span> }
+            </span>
+          </button>
+        </li>
+      }
+      @if (_editor is { } open && _list.All(d => d.Key != open.Key))
+      {
+        <li><span class="df-display-item is-selected"><strong>@TitleOf(open.Title, open.Key)</strong> <code>@open.Key</code> <span class="mn-chip df-warn">@L["not saved"]</span></span></li>
+      }
+    </ul>
+
+    <details class="df-new-display" open="@_newOpen">
+      <summary @onclick="() => _newOpen = !_newOpen" @onclick:preventDefault>@L["＋ New display"]</summary>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="nd-key">@L["Key *"]</label>
+        <div class="mud-input-wrapper"><input id="nd-key" class="mud-input-slot" dir="ltr" maxlength="64" placeholder="card" list="nd-keys" @bind="_newKey" @bind:event="oninput" /></div>
+        <datalist id="nd-keys">@foreach (var k in (string[])["card", "teaser", "list-item", "full", "default"]) { <option value="@k"></option> }</datalist>
+        <div class="mud-input-helper-text">@L["Lowercase words joined by \"-\": card, list-item, full. Places and post kinds name it; it never changes."]</div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="nd-from">@L["Start from"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--select">
+          <select id="nd-from" class="mud-input-slot" @bind="_newFrom">
+            <option value="">@L["The field's starter layout"]</option>
+            @foreach (var s in Starters)
+            {
+              <option value="@($"{s.Field}|{s.Key}")">@L["Copy of the starter display {0}", $"{s.Key} ({s.Field})"]</option>
+            }
+          </select>
+        </div>
+        <div class="mud-input-helper-text">@L["A starter display is copied: the copy is this tenant's to change, and the starter never changes."]</div>
+      </div>
+      <div class="mn-row-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(_field is null || !IsKey(_newKey))" @onclick="NewDisplay">@L["Add"]</button>
+      </div>
+      @if (_newKey.Length > 0 && !IsKey(_newKey))
+      {
+        <p class="mud-input-helper-text mn-error" role="alert">@L["A display key is lowercase letters and digits, words joined by \"-\", not used by another display of this field."]</p>
+      }
+    </details>
+</aside>
+  };
+
+  private RenderFragment ToolbarView => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { return; }
+    var readOnly = _revision > 0;
+    <div class="df-display-bar mud-paper mud-elevation-1 mn-card">
+      <div class="df-display-status">
+          <code>@ed.Key</code>
+          @if (_detail is { } det)
+          {
+            <span>· @(det.LatestRevision == 0 ? L["never published"] : L["published: revision {0}, fits {1}", det.LatestRevision, det.Revisions.LastOrDefault()?.Fits ?? "?"])</span>
+          }
+          else { <span>· @L["not saved yet"]</span> }
+          @if (Dirty) { <span class="mn-chip df-warn">@L["unsaved changes"]</span> }
+          else if (_detail is { HasDraftChanges: true, LatestRevision: > 0 }) { <span class="mn-chip">@L["draft to publish"]</span> }
+          @if (Summary?.FitsLatestVersion == false)
+          {
+            <span class="mn-chip df-warn">@L["doesn't fit field version {0}", _latestVersion]</span>
+          }
+        </div>
+        <div class="mn-actions df-display-actions">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || readOnly || (_detail is not null && !Dirty))" @onclick="SaveAsync">@L["Save draft"]</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || readOnly || (_detail is not null && !Dirty && !_detail.HasDraftChanges))"
+                  title="@L["Needs the dynamicfields.displays permission. A published revision applies everywhere at once."]" @onclick="PublishAsync">@(Dirty || _detail is null ? L["Save and publish"] : L["Publish revision {0}", (_detail?.LatestRevision ?? 0) + 1])</button>
+          @if (_detail is { Revisions.Count: > 0 } withRevisions)
+          {
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select df-revision-pick">
+              <select class="mud-input-slot" aria-label="@L["Revision"]" value="@_revision" @onchange="e => ShowRevisionAsync(int.TryParse(e.Value?.ToString(), out var n) ? n : 0)">
+                <option value="0">@L["Draft"]</option>
+                @foreach (var r in withRevisions.Revisions.OrderByDescending(r => r.Number))
+                {
+                  <option value="@r.Number">@L["Revision {0} · {1} · fits {2}", r.Number, When(r.PublishedAt), r.Fits]</option>
+                }
+              </select>
+            </div>
+          }
+          @if (readOnly)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="RestoreRevision">@L["Copy into the draft"]</button>
+          }
+          @if (_detail is { LatestRevision: > 0 })
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CompareRevisionsAsync"
+                    title="@L["Opens a window with two revisions (or the draft) side by side: what changed, and the JSON"]">@L["Compare revisions"]</button>
+          }
+          @if (_detail is not null && !readOnly)
+          {
+            @if (Dirty)
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@Busy" @onclick="UndoChangesAsync"
+                      title="@L["Back to the saved draft"]">@L["Undo changes"]</button>
+            }
+            @if (_confirmDelete)
+            {
+              <span class="df-confirm" role="alert">@L["Delete display {0} and its revisions?", ed.Key]
+                <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-small" disabled="@Busy" @onclick="DeleteAsync">@L["Delete"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirmDelete = false">@L["Cancel"]</button>
+              </span>
+            }
+            else
+            {
+              <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _confirmDelete = true">@L["Delete"]</button>
+            }
+          }
+          else if (_detail is null)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="Discard">@L["Discard"]</button>
+          }
+        </div>
+        @if (readOnly)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["Revision {0}, as published. Copy it into the draft to change it.", _revision]</p>
+        }
+      <span class="df-history">
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(readOnly || _undo.Count == 0)" title="Ctrl+Z" @onclick="Undo">@L["Undo"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(readOnly || _redo.Count == 0)" title="Ctrl+Y" @onclick="Redo">@L["Redo"]</button>
+      </span>
+      <div class="df-tabs df-devices" role="tablist" aria-label="@L["Device"]">
+        @foreach (var device in VisibleDevices)
+        {
+          var dv = device;
+          var own = ed.HasTree(dv);
+          var count = IssueCount(dv);
+          <button type="button" role="tab" aria-selected="@(_device == dv ? "true" : "false")" class="df-tab @(_device == dv ? "df-tab-on" : "")"
+                  title="@(own ? L["Has its own tree"] : L["Uses the {0} tree", DeviceLabel(ed.SourceOf(dv))])" @onclick="() => SwitchDevice(dv)">
+            @DeviceLabel(dv)
+            @if (dv != RM.Device.Default) { <span class="df-device-mark" aria-hidden="true">@(own ? "●" : "○")</span> }
+            @if (count > 0) { <span class="df-tree__badge df-tree__badge--error">@count</span> }
+          </button>
+        }
+      </div>
+      <div class="df-device-bar">
+        @if (_device == RM.Device.Default)
+        {
+          <span class="mn-muted">@L["Every device uses this tree unless it has its own."]</span>
+        }
+        else if (!ed.HasTree(_device))
+        {
+          <span class="mn-muted">@L["{0} has no tree of its own: it uses the {1} tree.", DeviceLabel(_device), DeviceLabel(ed.SourceOf(_device))]</span>
+          @if (!readOnly)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="CopyDefault">@L["Copy the Default tree into this device"]</button>
+          }
+        }
+        else
+        {
+          <span class="mn-muted">@(_device == RM.Device.Amp ? L["AMP's own tree: only nodes that have an AMP component."] : L["{0} has its own tree; it replaces the fallback completely.", DeviceLabel(_device)])</span>
+          @if (!readOnly)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="RemoveDeviceTree">@L["Remove this device's tree"]</button>
+          }
+        }
+      </div>
+    </div>
+  };
+
+  private RenderFragment DetailsPane => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
+    var readOnly = _revision > 0;
+    <div class="df-display-head">
+      <div class="df-display-title">
+          @foreach (var lang in Languages)
+          {
+            var l = lang;
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dt-{l}")">@(l == "ar" ? L["Title (Arabic)"] : L["Title (English)"])</label>
+              <div class="mud-input-wrapper"><input id="@($"dt-{l}")" class="mud-input-slot" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="120" disabled="@readOnly"
+                     value="@ed.Title.GetValueOrDefault(l)" @onchange="e => SetTitle(l, e.Value)" /></div>
+            </div>
+          }
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="dt-fits">@L["Fits field versions"]</label>
+            <div class="mud-input-wrapper"><input id="dt-fits" class="mud-input-slot" dir="ltr" maxlength="20" disabled="@readOnly" placeholder="@($"^{_field.Version}")"
+                   value="@ed.Fits" @onchange="e => SetFits(e.Value)" /></div>
+            <div class="mud-input-helper-text">@FitsText(ed.Fits)</div>
+          </div>
+        </div>
+      <details class="df-display-library" open="@(ed.Description.Count > 0 || ed.Tags.Count > 0 || ed.PreviewAssetId is not null)">
+          <summary class="mud-typography mud-typography-subtitle2">@DfIcons.Svg("library") @L["Template library"]</summary>
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["How the designer's template library shows this display. All optional; versioned with each revision."]</p>
+          @foreach (var lang in Languages)
+          {
+            var l = lang;
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dd-{l}")">@(l == "ar" ? L["Description (Arabic)"] : L["Description (English)"])</label>
+              <div class="mud-input-wrapper"><textarea id="@($"dd-{l}")" class="mud-input-slot" rows="2" dir="@(l == "ar" ? "rtl" : "ltr")" maxlength="300" disabled="@readOnly"
+                     value="@ed.Description.GetValueOrDefault(l)" @onchange="e => SetDescription(l, e.Value)"></textarea></div>
+            </div>
+          }
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="dd-tags">@L["Tags"]</label>
+            <div class="mud-input-wrapper"><input id="dd-tags" class="mud-input-slot" dir="auto" maxlength="500" disabled="@readOnly"
+                   value="@string.Join("، ", ed.Tags)" @onchange="e => SetTags(e.Value)" /></div>
+            <div class="mud-input-helper-text">@L["Separate tags with commas, e.g. مقال-طويل، صورة"]</div>
+          </div>
+          <div class="mud-input-control">
+            <span class="mud-input-label">@L["Preview image"]</span>
+            <div class="mn-row-actions">
+              @if (ed.PreviewAssetId is { } preview)
+              {
+                <code dir="ltr">@preview</code>
+                <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@readOnly" @onclick="() => SetPreview(null)">
+                  @DfIcons.Svg("x") @L["Remove"]</button>
+              }
+              else { <span class="mn-muted">@L["None: the library draws a live preview."]</span> }
+              @if (ModuleDialogs.FindProvider(PickerCapabilities.Asset) is not null)
+              {
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-small" disabled="@readOnly" @onclick="PickPreviewAsync">
+                  @DfIcons.Svg("image") @L["Choose an image…"]</button>
+              }
+            </div>
+          </div>
+        </details>
+    </div>
+  };
+
+  private RenderFragment ProblemsPane => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
+    var readOnly = _revision > 0;
+    if (GeneralIssues.Count == 0) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@L["No problems."]</p> return; }
+    <div>
+      @if (GeneralIssues.Count > 0)
+        {
+          <ul class="df-issues" role="alert" aria-label="@L["What the API found"]">
+            @foreach (var issue in GeneralIssues)
+            {
+              var i = issue;
+              <li class="@(i.Warning == true ? "df-issue--warning" : "df-issue--error")">
+                @if (DisplayEditor.DeviceOf(i.Path) is { } at && ed.NodeOf(at, i.Path) is { } target)
+                {
+                  <button type="button" class="df-link-button" @onclick="() => GoTo(at, target)">@DeviceLabel(at)</button>
+                }
+                @i.Message
+              </li>
+            }
+          </ul>
+        }
+    </div>
+  };
+
+  private RenderFragment OutlinePane => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
+    var readOnly = _revision > 0;
+    <div class="df-dock-outline">
+
+          @if (ed.HasTree(_device))
+          {
+            <DisplayOutline Editor="ed" Field="_field" Device="_device" ReadOnly="readOnly" Issues="NodeIssues(_device)"
+                            Selected="_selected" SelectedChanged="Select" Changed="Touched" />
+          }
+          else if (ed.Tree(ed.SourceOf(_device)) is not null)
+          {
+            <DisplayOutline Editor="ed" Field="_field" Device="ed.SourceOf(_device)" ReadOnly="true" Issues="NodeIssues(ed.SourceOf(_device))" Selected="_selected" SelectedChanged="Select" />
+          }
+    </div>
+  };
+
+  private RenderFragment PreviewPane => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
+    var readOnly = _revision > 0;
+    <div class="df-dock-panel df-dock-preview">
+          <div class="df-dock-title df-preview-bar">
+            <span>@L["Preview"] <span class="df-live" aria-hidden="true">@L["Live"]</span></span>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["Preview language"]" @bind="_language">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+            </div>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["Shown as"]" @bind="_mode">
+                <option value="@RenderMode.List">@L["In a list"]</option>
+                <option value="@RenderMode.Page">@L["As the page"]</option>
+              </select>
+            </div>
+            <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select">
+              <select class="mud-input-slot" aria-label="@L["Preview content"]" value="@(_post is null ? "sample" : "post")" @onchange="e => PreviewSource(e.Value)">
+                <option value="sample">@L["Sample content"]</option>
+                <option value="post">@(_post is null ? L["A post…"] : L["Post {0}", _postId])</option>
+              </select>
+            </div>
+          </div>
+          @if (_choosePost)
+          {
+            <div class="df-post-pick">
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input class="mud-input-slot" type="number" min="1" aria-label="@L["Post id"]" placeholder="@L["Post id"]" @bind="_postId" />
+              </div>
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(_postId is null || Busy)" @onclick="LoadPostAsync">@L["Show"]</button>
+              <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _choosePost = false">@L["Cancel"]</button>
+              <span class="mn-muted">@L["A post from the Content module (its own values, in its original language)."]</span>
+            </div>
+          }
+          @if (_postNote is not null) { <p class="mud-typography mud-typography-body2 mn-muted">@_postNote</p> }
+          <div class="df-preview-stage mud-canvas df-canvas" @ref="_canvasHost">
+            <div class="mud-canvas__viewport">
+              <div class="mud-canvas__frame">
+                <div class="mud-canvas__content">
+                  <div class="df-preview-frame" lang="@_language" dir="@(_language == "ar" ? "rtl" : "ltr")">
+                    <FieldDisplay @key="PreviewKey" Content="PreviewRoot" Display="@ed.Key" Device="_device" Culture="@_language" Mode="_mode"
+                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" Design="true" DesignLabel="DesignLabel" />
+                  </div>
+                </div>
+              </div>
+              <div class="mud-canvas__overlay"></div>
+            </div>
+          </div>
+    </div>
+  };
+
+  private RenderFragment PropertiesPane => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
+    var readOnly = _revision > 0;
+    <div class="df-dock-panel df-dock-properties">
+          @{ var tree = ed.Tree(ed.SourceOf(_device)); }
+          <NodeProperties Node="_selected" Field="_field" ReadOnly="@(readOnly || !ed.HasTree(_device))" Changed="Touched"
+                          Path="@(_selected is null ? null : ed.PathOf(ed.SourceOf(_device), _selected))" Issues="_issues"
+                          IsRoot="@(tree is not null && ReferenceEquals(tree, _selected))" />
+    </div>
+  };
+
+  private RenderFragment ToolboxPane => __builder =>
+  {
+    if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
+    var readOnly = _revision > 0;
+    <div class="df-toolbox">
+      @if (readOnly || !ed.HasTree(_device))
+      {
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["This tree is read only."]</p>
+      }
+      <h3 class="df-dock-title">@L["Blocks"]</h3>
+      <div class="df-toolbox-items">
+        @foreach (var kind in NodeKindCatalog.BuiltIn.Where(k => k.Name != "value"))
+        {
+          var k = kind;
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small df-toolbox-item" draggable="true" data-block-new="@k.Name" disabled="@(readOnly || !ed.HasTree(_device))" @onclick="() => AddNode(k.Name, null)">@L[k.Label]</button>
+        }
+      </div>
+      <h3 class="df-dock-title">@L["Values"]</h3>
+      <div class="df-toolbox-items">
+        @foreach (var property in _field.Properties)
+        {
+          var v = property;
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small df-toolbox-item" draggable="true" data-block-new="@($"value:{v.Key}")" disabled="@(readOnly || !ed.HasTree(_device))" @onclick='() => AddNode("value", v.Key)'>@v.Label</button>
+        }
+      </div>
+    </div>
   };
 }
