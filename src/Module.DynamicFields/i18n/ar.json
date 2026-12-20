@@ -767,6 +767,8 @@
   "{0}: a file type is a content type (image/png), a family (image/*) or an extension (.pdf): '{1}'.": "{0}: نوع الملف هو نوع محتوى (image/png) أو عائلة (image/*) أو امتداد (.pdf): '{1}'.",
   "{0} value(s) need a fix before saving. First: {1}": "{0} من القيم تحتاج إلى تصحيح قبل الحفظ. الأولى: {1}",
   "Fix {0} value(s) before saving.": "صحّح {0} من القيم قبل الحفظ.",
+  "Groups of values": "مجموعات القيم",
+  "{0} value(s) to fix": "{0} من القيم تحتاج إلى تصحيح",
   "Check the values": "التحقق من القيم",
   "Every value passes the browser's checks.": "كل القيم تجتاز فحوص المتصفح.",
   "{0} value(s) to fix, {1} of them not in this form.": "{0} من القيم تحتاج إلى تصحيح، منها {1} ليست في هذا النموذج.",
