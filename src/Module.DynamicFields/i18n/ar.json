@@ -1382,5 +1382,5 @@
   "Redo": "إعادة",
   "Pattern": "النمط",
   "short, long, relative (\"2 hours ago\") or formatted (your own pattern).": "short (قصير) أو long (طويل) أو relative (نسبي: «منذ ساعتين») أو formatted (بنمط تكتبه أنت).",
-  "A .NET date pattern, the same in every language; empty: MM/dd/yyyy hh:mm tt.": "نمط تاريخ .NET، وهو نفسه في كل اللغات؛ فارغ: MM/dd/yyyy hh:mm tt."
+  "A .NET date pattern, in the page's language; empty: MM/dd/yyyy hh:mm tt.": "نمط تاريخ .NET، بلغة الصفحة؛ فارغ: MM/dd/yyyy hh:mm tt."
 }
