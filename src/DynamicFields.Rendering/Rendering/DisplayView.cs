@@ -548,6 +548,7 @@ public sealed class DisplayView : ComponentBase
             {
                 var dateOnly = p.Kind == PropertyKind.Date;
                 text = format == "relative" && _page.Now is { } now && !dateOnly ? Relative(now - at, at, culture)
+                    : format == "formatted" ? Formatted(at, node.Option("pattern"), dateOnly)
                     : format == "short" ? at.ToString(dateOnly ? "d" : "g", culture)
                     : at.ToString(dateOnly ? "D" : "f", culture);
             }
@@ -558,8 +559,32 @@ public sealed class DisplayView : ComponentBase
             b.OpenElement(_seq++, "time");
             b.AddAttribute(_seq++, "datetime", raw);
             Common(node, NodeKinds.Value, attributes);
-            b.AddContent(_seq++, text);
+            if (format == "formatted")
+            {
+                // Isolated: right-to-left text around it would move the time before the date.
+                b.OpenElement(_seq++, "bdi");
+                b.AddContent(_seq++, text);
+                b.CloseElement();
+            }
+            else b.AddContent(_seq++, text);
             b.CloseElement();
+        }
+
+        /// <summary>
+        /// A .NET date pattern (<c>MM/dd/yyyy hh:mm tt</c>), written with the invariant culture: the same digits, separators
+        /// and AM/PM in every language. An empty or broken pattern gives the usual one.
+        /// </summary>
+        private static string Formatted(DateTimeOffset at, string? pattern, bool dateOnly)
+        {
+            var usual = dateOnly ? "MM/dd/yyyy" : "MM/dd/yyyy hh:mm tt";
+            try
+            {
+                return at.ToString(string.IsNullOrWhiteSpace(pattern) ? usual : pattern, CultureInfo.InvariantCulture);
+            }
+            catch (FormatException)
+            {
+                return at.ToString(usual, CultureInfo.InvariantCulture);
+            }
         }
 
         private static string Relative(TimeSpan ago, DateTimeOffset at, CultureInfo culture)

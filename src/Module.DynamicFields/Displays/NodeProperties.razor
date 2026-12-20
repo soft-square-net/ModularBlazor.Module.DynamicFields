@@ -82,7 +82,7 @@ else
 
       var options = NodeKindCatalog.OptionsFor(node.As);
       <PropCategory Title="@L["Options"]" Note="@node.As">
-        @foreach (var option in options)
+        @foreach (var option in options.Where(o => o.Name != "pattern" || DisplayEditor.Option(node, "format") == "formatted"))
         {
           var o = option;
           <PropRow Name="@OptionLabel(o.Name)" For="@($"np-o-{o.Name}")" Issue="@IssueAt("options")" Description="@OptionHelp(o.Name)">
@@ -97,6 +97,7 @@ else
             else
             {
               <input id="@($"np-o-{o.Name}")" class="df-pg__input" dir="ltr" disabled="@ReadOnly" value="@(DisplayEditor.Option(node, o.Name) ?? "")"
+                     placeholder="@(o.Name == "pattern" ? "MM/dd/yyyy hh:mm tt" : null)"
                      @onchange="e => Change(() => DisplayEditor.SetOption(node, o.Name, e.Value?.ToString()))" />
             }
           </PropRow>
@@ -416,6 +417,7 @@ else
     "lines" => "Lines",
     "max" => "Out of",
     "format" => "Format",
+    "pattern" => "Pattern",
     "aspect" => "Crop",
     "sizes" => "Sizes",
     _ => name
@@ -425,7 +427,8 @@ else
   {
     "lines" => "Cut the text to this many lines.",
     "max" => "The rating's highest value (5 when empty).",
-    "format" => "short, long or relative (\"2 hours ago\").",
+    "format" => "short, long, relative (\"2 hours ago\") or formatted (your own pattern).",
+    "pattern" => "A .NET date pattern, the same in every language; empty: MM/dd/yyyy hh:mm tt.",
     "aspect" => "The image's crop (16:9, 4:3, 1:1, ...); empty: the node's or the content's aspect token.",
     "sizes" => "The image's sizes attribute; empty: from its width.",
     _ => name
