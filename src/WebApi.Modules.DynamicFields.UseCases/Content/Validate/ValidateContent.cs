@@ -17,7 +17,8 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate
 /// <para>A withdrawn file's placeholder (MD3, <see cref="WithdrawnAssets"/>) is a valid value: a warning, or with
 /// <paramref name="Publish"/> (the check before a publish) an issue, since an editor must replace it first.</para>
 /// </summary>
-public sealed record ValidateContentQuery(ContentNode Root, bool Publish = false) : IQuery<Result<ContentReport>>;
+public sealed record ValidateContentQuery(ContentNode Root, bool Publish = false,
+    IReadOnlyDictionary<string, ContentFile>? Files = null) : IQuery<Result<ContentReport>>;
 
 public sealed class ValidateContentHandler(IReadRepository<FieldDefinition> fields, ILookupClient lookups, IUserNames users, IContentValidator validator, ITenantContext tenant, EmbedPolicy? embeds = null) : IQueryHandler<ValidateContentQuery, Result<ContentReport>>
 {
@@ -30,6 +31,7 @@ public sealed class ValidateContentHandler(IReadRepository<FieldDefinition> fiel
         // The owners and the withdrawn files are asked about what the values' rules leave: not about hidden values.
         var shown = ContentRules.Apply(query.Root, resolve);
         var nodes = LookupReferences.Nodes(shown, resolve).ToList();
+        ContentRules.CheckFiles(nodes, query.Files, issues);
         await LookupReferences.CheckAsync(nodes, lookups, issues, ct);
         await UserReferences.CheckAsync(nodes, users, issues, ct);
         EmbedReferences.Check(nodes, embeds?.Current ?? EmbedRules.Defaults, issues);

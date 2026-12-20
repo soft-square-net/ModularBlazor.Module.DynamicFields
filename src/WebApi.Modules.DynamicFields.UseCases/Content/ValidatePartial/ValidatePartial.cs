@@ -21,12 +21,13 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.UseCases.Content.Validate
 /// <item>The tree rules (root, allowed children and their versions, counts, node ids, the node and depth limits) run
 /// over the whole tree, with the engine the module uses. Each node's own values (content and style) are checked once
 /// per hash, engine and language: a node already checked reuses its issues, the others are checked and kept.</item>
-/// <item>The reference checks after the engine (lookups, users, embeds, withdrawn files) run over the whole tree as
+/// <item>The checks after the engine (the values' rules about files, lookups, users, embeds, withdrawn files) run over the whole tree as
 /// they do for a full check: they ask the owners, whose answers change over time.</item>
 /// </list>
 /// So the answer has the same issues and warnings as a full check of the same tree; only their order may differ.
 /// </summary>
-public sealed record ValidatePartialQuery(PartialNode Root, bool Publish = false) : IQuery<Result<PartialContentReport>>;
+public sealed record ValidatePartialQuery(PartialNode Root, bool Publish = false,
+    IReadOnlyDictionary<string, ContentFile>? Files = null) : IQuery<Result<PartialContentReport>>;
 
 public sealed class ValidatePartialHandler(
     IReadRepository<FieldDefinition> fields, ILookupClient lookups, IUserNames users, IContentValidator validator, ITenantContext tenant,
@@ -80,6 +81,8 @@ public sealed class ValidatePartialHandler(
         // As a full check does: the owners are asked about the whole tree, as the values' rules leave it.
         var shown = ContentRules.Apply(root, resolve);
         var references = LookupReferences.Nodes(shown, resolve).ToList();
+        // Not kept per hash: the files behind an unchanged node's ids may have changed.
+        ContentRules.CheckFiles(references, query.Files, issues);
         await LookupReferences.CheckAsync(references, lookups, issues, ct);
         await UserReferences.CheckAsync(references, users, issues, ct);
         EmbedReferences.Check(references, embeds?.Current ?? EmbedRules.Defaults, issues);

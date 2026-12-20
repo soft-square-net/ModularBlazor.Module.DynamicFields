@@ -14,11 +14,21 @@ public sealed record ContentNode(
     IReadOnlyList<ContentNode>? Children = null,
     string? NodeId = null);
 
-/// <summary>The body of <c>POST /content/validate</c>: the tree's root node (the post).</summary>
-public sealed record ContentTree(ContentNode Root);
+/// <summary>
+/// The body of <c>POST /content/validate</c>: the tree's root node (the post), and, for the values' rules about files,
+/// what the caller knows of the files its Asset values name, by file id.
+/// </summary>
+public sealed record ContentTree(ContentNode Root, IReadOnlyDictionary<string, ContentFile>? Files = null);
+
+/// <summary>
+/// What the caller knows of a file an Asset value names (DynamicFields only has its id): its name, size in bytes and, for
+/// an image, size in pixels. Storage gives them. A file not sent, or a fact left out, breaks no rule.
+/// </summary>
+public sealed record ContentFile(string? Name = null, long? Size = null, int? Width = null, int? Height = null);
 
 /// <summary>The body of <c>POST /content/validate-node</c>: one node's values, without its place in a tree.</summary>
-public sealed record NodeValues(string Field, int FieldVersion, JsonElement Content, JsonElement Style);
+public sealed record NodeValues(string Field, int FieldVersion, JsonElement Content, JsonElement Style,
+    IReadOnlyDictionary<string, ContentFile>? Files = null);
 
 /// <summary>
 /// One problem, at a JSON Pointer into the submitted tree (<c>/children/1/content/caption</c>). <see cref="Message"/>

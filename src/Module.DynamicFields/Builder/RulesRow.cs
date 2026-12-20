@@ -28,6 +28,14 @@ public sealed class RulesRow
     public string Earliest { get; set; } = "";
     public string Latest { get; set; } = "";
 
+    /// <summary>The extensions a file value takes, as they are typed: <c>.jpg, .png</c>.</summary>
+    public string Extensions { get; set; } = "";
+
+    public SizeRow MinSize { get; } = new();
+    public SizeRow MaxSize { get; } = new();
+    public int? MinWidth { get; set; }
+    public int? MinHeight { get; set; }
+
     public List<ComparisonRow> Comparisons { get; } = [];
 
     /// <summary>The field's own words per rule (<see cref="Engine.RuleMessages"/>) and language.</summary>
@@ -49,6 +57,11 @@ public sealed class RulesRow
         row.MaxItems = rules.MaxItems;
         row.Earliest = rules.Earliest ?? "";
         row.Latest = rules.Latest ?? "";
+        row.Extensions = string.Join(", ", rules.Extensions ?? []);
+        row.MinSize.Load(rules.MinSize);
+        row.MaxSize.Load(rules.MaxSize);
+        row.MinWidth = rules.MinWidth;
+        row.MinHeight = rules.MinHeight;
         row.Comparisons.AddRange((rules.Compare ?? []).Select(c => new ComparisonRow
         {
             Op = c.Op, Other = c.Other, Message = MessageRow.From(c.Message)
@@ -75,6 +88,12 @@ public sealed class RulesRow
                 multiple ? MinItems : null, multiple ? MaxItems : null,
                 date ? Earliest : null, date ? Latest : null,
                 ComparisonModels(), messages);
+        if (kind == "Asset" && !Calculated)
+            rules = rules with
+            {
+                Extensions = Extensions.Split([',', ' ', ';', '\u060C'], StringSplitOptions.RemoveEmptyEntries),
+                MinSize = MinSize.ToModel(), MaxSize = MaxSize.ToModel(), MinWidth = MinWidth, MinHeight = MinHeight
+            };
         var normalized = Engine.RuleValidation.Normalize(rules);
         // A calculation switched on with no formula yet is still a rule: the check asks for the formula.
         if (Calculated && string.IsNullOrWhiteSpace(Formula)) normalized = (normalized ?? new Engine.ValueRules()) with { Formula = "" };
@@ -83,6 +102,25 @@ public sealed class RulesRow
 
     private List<Engine.ValueComparison>? ComparisonModels() =>
         Comparisons.Count == 0 ? null : [.. Comparisons.Select(c => new Engine.ValueComparison(c.Op, c.Other, c.Message.ToModel()))];
+}
+
+/// <summary>A file size as it is typed: a number of KB or MB, kept by the rules in bytes.</summary>
+public sealed class SizeRow
+{
+    public const long Kilobyte = 1024, Megabyte = 1024 * 1024;
+
+    public decimal? Amount { get; set; }
+    public long Unit { get; set; } = Kilobyte;
+
+    internal void Load(long? bytes)
+    {
+        Unit = bytes is >= Megabyte ? Megabyte : Kilobyte;
+        Amount = bytes is { } value ? decimal.Round((decimal)value / Unit, 4) / 1.0000m : null;
+    }
+
+    public long? ToModel() => Amount is { } amount
+        ? (long)Math.Round(Math.Clamp(amount, -1_000_000_000m, 1_000_000_000m) * Unit, MidpointRounding.AwayFromZero)
+        : null;
 }
 
 /// <summary>A condition as it is edited: off (the rule is not set), or all or any of its tests.</summary>

@@ -42,6 +42,14 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.FieldAggregate;
 /// <c>required</c>, <c>minLength</c>, <c>pattern</c>, ...) and language (<c>en</c>, <c>ar</c>). <c>{label}</c> and the
 /// rule's other placeholders (<c>{min}</c>, <c>{max}</c>) are filled in.
 /// </param>
+/// <param name="Extensions">
+/// The file name extensions an Asset value takes, each with its dot (<c>.jpg</c>). This and the other file rules are
+/// checked when the file's facts are known (<see cref="FileFacts"/>); a file nothing is known about passes.
+/// </param>
+/// <param name="MinSize">The smallest file, in bytes.</param>
+/// <param name="MaxSize">The largest file, in bytes.</param>
+/// <param name="MinWidth">The narrowest image, in pixels; a file without a size in pixels passes.</param>
+/// <param name="MinHeight">The lowest image, in pixels; a file without a size in pixels passes.</param>
 public sealed record ValueRules(
     string? Formula = null,
     ValueCondition? VisibleWhen = null,
@@ -53,12 +61,27 @@ public sealed record ValueRules(
     string? Earliest = null,
     string? Latest = null,
     IReadOnlyList<ValueComparison>? Compare = null,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? Messages = null)
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? Messages = null,
+    IReadOnlyList<string>? Extensions = null,
+    long? MinSize = null,
+    long? MaxSize = null,
+    int? MinWidth = null,
+    int? MinHeight = null)
 {
+    /// <summary>Whether a rule asks something of the file itself.</summary>
+    public bool HasFileRules() => Extensions is { Count: > 0 } || MinSize is not null || MaxSize is not null
+        || MinWidth is not null || MinHeight is not null;
+
     /// <summary>Whether no rule is set.</summary>
     public bool IsEmpty() => Formula is null && VisibleWhen is null && EnabledWhen is null && RequiredWhen is null && Pattern is null
-        && MinItems is null && MaxItems is null && Earliest is null && Latest is null && Compare is not { Count: > 0 } && Messages is not { Count: > 0 };
+        && MinItems is null && MaxItems is null && Earliest is null && Latest is null && Compare is not { Count: > 0 } && Messages is not { Count: > 0 } && !HasFileRules();
 }
+
+/// <summary>
+/// What is known of a file an Asset value names (a value holds only its id): its name, its size in bytes and, for an
+/// image, its size in pixels. What is unknown is null and no rule about it applies.
+/// </summary>
+public sealed record FileFacts(string? Name = null, long? Size = null, int? Width = null, int? Height = null);
 
 /// <summary>How the tests of a condition combine: all of them hold, or any one does.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ConditionMatch>))]

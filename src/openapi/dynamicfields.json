@@ -1736,6 +1736,38 @@
         "type": "string",
         "default": "All"
       },
+      "ContentFile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ContentIssue": {
         "required": [
           "path",
@@ -1859,6 +1891,15 @@
         "properties": {
           "root": {
             "$ref": "#/components/schemas/ContentNode"
+          },
+          "files": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContentFile"
+            }
           }
         }
       },
@@ -4333,6 +4374,15 @@
           },
           "style": {
             "$ref": "#/components/schemas/JsonElement"
+          },
+          "files": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContentFile"
+            }
           }
         }
       },
@@ -4424,6 +4474,15 @@
         "properties": {
           "root": {
             "$ref": "#/components/schemas/PartialNode"
+          },
+          "files": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContentFile"
+            }
           }
         }
       },
@@ -5894,6 +5953,43 @@
                 "type": "string"
               }
             }
+          },
+          "extensions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "minSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "maxSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "minWidth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minHeight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

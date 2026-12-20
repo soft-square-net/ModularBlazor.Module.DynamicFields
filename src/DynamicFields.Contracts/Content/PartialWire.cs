@@ -28,6 +28,9 @@ public sealed record PartialNode(
 /// </summary>
 public sealed record PartialTree(PartialNode Root)
 {
+    /// <summary>The files the whole tree names, stubs included, as <see cref="ContentTree.Files"/>.</summary>
+    public IReadOnlyDictionary<string, ContentFile>? Files { get; init; }
+
     /// <summary>The whole tree in full (what primes DynamicFields' store when it knows none of it).</summary>
     public static PartialTree Full(ContentNode root) => Against(root, []);
 

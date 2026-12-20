@@ -80,6 +80,45 @@ public static class ContentRules
     }
 
     /// <summary>
+    /// What the values' rules about files find, for the files the caller told of. Apart from the other rules because it
+    /// depends on more than the content: a file replaced under the same id changes the answer. <paramref name="nodes"/>
+    /// are the tree as <see cref="Apply(ContentNode, Func{string, int, FieldSnapshot?})"/> leaves it.
+    /// </summary>
+    public static void CheckFiles(IEnumerable<(ContentNode Node, FieldSnapshot Field, string At)> nodes,
+        IReadOnlyDictionary<string, ContentFile>? files, List<ContentIssue> issues)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        ArgumentNullException.ThrowIfNull(issues);
+        if (files is not { Count: > 0 }) return;
+        var byId = new Dictionary<string, ContentFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, file) in files)
+            if (file is not null) byId[id] = file;
+        var culture = CultureInfo.CurrentUICulture;
+        foreach (var (node, field, at) in nodes)
+        {
+            if (node.Content.ValueKind != JsonValueKind.Object) continue;
+            foreach (var value in FieldLogic.ValuesOf(field.Properties))
+            {
+                if (value.Kind != nameof(PropertyKind.Asset) || value.Rules is not { } rules || !rules.HasFileRules()) continue;
+                if (!node.Content.TryGetProperty(value.Key, out var content)) continue;
+                var list = content.ValueKind == JsonValueKind.Array;
+                var items = list ? [.. content.EnumerateArray()] : new[] { content };
+                var found = new List<RuleFinding>();
+                for (var i = 0; i < items.Length; i++)
+                    if (items[i].ValueKind == JsonValueKind.String && byId.TryGetValue(items[i].GetString()!.Trim(), out var file))
+                        RuleChecks.CheckFile(value, rules, list ? i : null, new(file.Name, file.Size, file.Width, file.Height), found);
+                foreach (var finding in found)
+                {
+                    var path = $"{at}/content/{finding.Key.Replace("~", "~0").Replace("/", "~1")}{(finding.Item is { } item ? "/" + item.ToString(CultureInfo.InvariantCulture) : "")}";
+                    var issue = IssueCodes.Find(finding.Code)!.At(path, [.. finding.Args.Select(a => (a.Key, (object?)a.Value))]);
+                    var own = RuleMessages.For(value, finding.Code, finding.Args, culture);
+                    issues.Add(own is null ? issue : issue with { Message = own });
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// The rules' part of one node's answer, at <paramref name="path"/>: drops what the engine says about values that are
     /// hidden (or asks of values that can't be edited now), puts the field's own words on the rest, and adds what the rules find.
     /// </summary>

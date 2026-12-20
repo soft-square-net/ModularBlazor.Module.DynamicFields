@@ -39,7 +39,7 @@ public static class ContentChecks
     {
         var found = new List<ContentCheck>();
         var logic = state.HasRules ? state.Logic() : null;
-        var findings = logic is null ? [] : RuleChecks.Check(logic);
+        var findings = logic is null ? [] : RuleChecks.Check(logic, state.FactsOf);
         foreach (var value in state.Values)
         {
             var key = value.Property.Key;
@@ -70,7 +70,7 @@ public static class ContentChecks
         if ((RuleMessages.Of(finding.Message, finding.Args, culture) ?? RuleMessages.For(value, finding.Code, finding.Args, culture)) is { } own)
             return new(at, AsTemplate(own)) { Code = finding.Code };
         var text = RuleCodes.Texts[finding.Code].Replace("{label}", "{0}", StringComparison.Ordinal);
-        foreach (var name in new[] { "min", "max", "other" })
+        foreach (var name in new[] { "min", "max", "other", "extensions" })
             if (finding.Args.TryGetValue(name, out var argument))
                 return new(at, text.Replace("{" + name + "}", "{1}", StringComparison.Ordinal), value.Label, argument) { Code = finding.Code };
         return new(at, text, value.Label) { Code = finding.Code };

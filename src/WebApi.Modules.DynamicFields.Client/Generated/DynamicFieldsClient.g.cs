@@ -4329,6 +4329,33 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ContentFile
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string? Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("size")]
+        public long? Size { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("width")]
+        public int? Width { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("height")]
+        public int? Height { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ContentIssue
     {
 
@@ -4449,6 +4476,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("root")]
         [System.ComponentModel.DataAnnotations.Required]
         public ContentNode Root { get; set; } = new ContentNode();
+
+        [System.Text.Json.Serialization.JsonPropertyName("files")]
+        public System.Collections.Generic.IDictionary<string, ContentFile>? Files { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -6581,6 +6611,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.ComponentModel.DataAnnotations.Required]
         public JsonElement Style { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("files")]
+        public System.Collections.Generic.IDictionary<string, ContentFile>? Files { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -6668,6 +6701,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("root")]
         [System.ComponentModel.DataAnnotations.Required]
         public PartialNode Root { get; set; } = new PartialNode();
+
+        [System.Text.Json.Serialization.JsonPropertyName("files")]
+        public System.Collections.Generic.IDictionary<string, ContentFile>? Files { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -8150,6 +8186,21 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("messages")]
         public System.Collections.Generic.IDictionary<string, System.Collections.Generic.IDictionary<string, string>>? Messages { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("extensions")]
+        public System.Collections.Generic.IReadOnlyList<string>? Extensions { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("minSize")]
+        public long? MinSize { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("maxSize")]
+        public long? MaxSize { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("minWidth")]
+        public int? MinWidth { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("minHeight")]
+        public int? MinHeight { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

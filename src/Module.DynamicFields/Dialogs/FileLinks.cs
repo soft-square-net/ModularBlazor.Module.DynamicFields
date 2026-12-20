@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
 using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.DynamicFields.Rendering.Logic;
 using soft.square.net.ModularBlazor.Abstractions;
 
 namespace soft.square.net.Module.DynamicFields.Dialogs;
@@ -15,6 +16,22 @@ public static class FileLinks
     private sealed record Details(Item? Item);
 
     private sealed record Item(string? Name, long? Size, string? ContentType);
+
+    /// <summary>Storage's <c>GET items/{id}/image</c>: an image's size in pixels.</summary>
+    private sealed record Image(int Width, int Height);
+
+    /// <summary>
+    /// What the rules about files ask of one: its name and size, and, with <paramref name="pixels"/>, an image's size in
+    /// pixels. Null when Storage does not say (no Storage, no right, no such file): no rule is then applied here.
+    /// </summary>
+    public static async Task<FileFacts?> FactsAsync(IServiceProvider services, string fileId, bool pixels)
+    {
+        if (await DescribeAsync(services, fileId) is not { } file) return null;
+        var image = pixels && file.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true
+            ? (await GetAsync<Image>(services, $"api/storage/items/{Uri.EscapeDataString(fileId)}/image")).Body
+            : null;
+        return new(file.Name, file.Size, image?.Width, image?.Height);
+    }
 
     /// <summary>Storage's short-lived address of a file the user may read; null without Storage or the right.</summary>
     public static async Task<string?> PreviewAsync(IServiceProvider services, string fileId)

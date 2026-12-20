@@ -211,6 +211,7 @@
     _issues = [];
     _otherIssues = [];
 
+    await _state.LoadFileFactsAsync(Services);
     var checks = new NodeChecks(_state, _mode, null, L).Required();
     if (!checks.Ok)
     {

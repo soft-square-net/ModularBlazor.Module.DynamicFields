@@ -417,6 +417,11 @@ public static class RuleCodes
     public const string AtMost = "at-most";
     public const string SameAs = "same-as";
     public const string DifferentFrom = "different-from";
+    public const string FileType = "file-type";
+    public const string FileTooSmall = "file-too-small";
+    public const string FileTooLarge = "file-too-large";
+    public const string ImageTooNarrow = "image-too-narrow";
+    public const string ImageTooShort = "image-too-short";
 
     /// <summary>The standard English message of each code, with <c>{label}</c>, <c>{other}</c>, <c>{min}</c> and <c>{max}</c>.</summary>
     public static IReadOnlyDictionary<string, string> Texts { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -436,7 +441,12 @@ public static class RuleCodes
         [LessThan] = "{label} must be less than {other}.",
         [AtMost] = "{label} must be at most {other}.",
         [SameAs] = "{label} must be the same as {other}.",
-        [DifferentFrom] = "{label} must be different from {other}."
+        [DifferentFrom] = "{label} must be different from {other}.",
+        [FileType] = "{label} takes only {extensions}.",
+        [FileTooSmall] = "{label} must be at least {min}.",
+        [FileTooLarge] = "{label} must be at most {max}.",
+        [ImageTooNarrow] = "{label} needs at least {min} px width.",
+        [ImageTooShort] = "{label} needs at least {min} px height."
     };
 }
 
@@ -464,7 +474,7 @@ public static class RuleChecks
     }
 
     /// <summary>Every problem the rules find in the values that show and can be edited, in the field's order.</summary>
-    public static IReadOnlyList<RuleFinding> Check(LogicState state)
+    public static IReadOnlyList<RuleFinding> Check(LogicState state, Func<string, FileFacts?>? files = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         var found = new List<RuleFinding>();
@@ -492,6 +502,11 @@ public static class RuleChecks
                 if (rules.MinItems is { } min && count < min) found.Add(new(value.Key, null, RuleCodes.MinItems, Args(value, ("min", Text(min)))));
                 if (rules.MaxItems is { } max && count > max) found.Add(new(value.Key, null, RuleCodes.MaxItems, Args(value, ("max", Text(max)))));
             }
+
+            if (files is not null && value.Kind == "Asset" && rules.HasFileRules())
+                foreach (var (index, item) in items)
+                    if (item.ValueKind == JsonValueKind.String && item.GetString()!.Trim() is { Length: > 0 } id && files(id) is { } facts)
+                        CheckFile(value, rules, index, facts, found);
 
             if (rules.Pattern is { } pattern && value.Kind is "Text" or "Url" && PatternFor(pattern) is { } regex)
                 foreach (var (index, item) in items)
@@ -584,6 +599,37 @@ public static class RuleChecks
         return ValueLogic.Date(text);
     }
 
+    /// <summary>The file rules one file breaks; a fact that is unknown breaks none.</summary>
+    public static void CheckFile(LogicValue value, ValueRules rules, int? item, FileFacts file, ICollection<RuleFinding> found)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(found);
+        void Add(string code, string name, string argument) => found.Add(new(value.Key, item, code, Args(value, (name, argument))));
+
+        if (rules.Extensions is { Count: > 0 } extensions && !string.IsNullOrWhiteSpace(file.Name)
+            && !extensions.Any(e => file.Name.Trim().EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+            Add(RuleCodes.FileType, "extensions", string.Join(", ", extensions));
+        if (file.Size is { } size)
+        {
+            if (rules.MinSize is { } smallest && size < smallest) Add(RuleCodes.FileTooSmall, "min", SizeText(smallest));
+            if (rules.MaxSize is { } largest && size > largest) Add(RuleCodes.FileTooLarge, "max", SizeText(largest));
+        }
+        if (file.Width is > 0 and var width && rules.MinWidth is { } narrowest && width < narrowest)
+            Add(RuleCodes.ImageTooNarrow, "min", Text(narrowest));
+        if (file.Height is > 0 and var height && rules.MinHeight is { } lowest && height < lowest)
+            Add(RuleCodes.ImageTooShort, "min", Text(lowest));
+    }
+
+    /// <summary>A size in bytes as it reads: <c>500 B</c>, <c>200 KB</c>, <c>1.5 MB</c> (1 KB is 1024 bytes).</summary>
+    public static string SizeText(long bytes) => bytes switch
+    {
+        < 1024 => bytes.ToString(CultureInfo.InvariantCulture) + " B",
+        < 1024 * 1024 => (bytes / 1024m).ToString("0.##", CultureInfo.InvariantCulture) + " KB",
+        _ => (bytes / (1024m * 1024m)).ToString("0.##", CultureInfo.InvariantCulture) + " MB"
+    };
+
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
     private static Dictionary<string, string> Args(LogicValue value, params (string Name, string Value)[] more)
@@ -607,10 +653,16 @@ public static class RuleMessages
     public const string MaxItems = "maxItems";
     public const string Earliest = "earliest";
     public const string Latest = "latest";
+    public const string FileType = "fileType";
+    public const string FileTooSmall = "minSize";
+    public const string FileTooLarge = "maxSize";
+    public const string ImageTooNarrow = "minWidth";
+    public const string ImageTooShort = "minHeight";
 
     /// <summary>Every rule a value can have its own message for.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [Required, MinLength, MaxLength, Minimum, Maximum, Pattern, MinItems, MaxItems, Earliest, Latest];
+        [Required, MinLength, MaxLength, Minimum, Maximum, Pattern, MinItems, MaxItems, Earliest, Latest,
+            FileType, FileTooSmall, FileTooLarge, ImageTooNarrow, ImageTooShort];
 
     /// <summary>The rule an issue code belongs to, or null when the code takes no message of the field's.</summary>
     public static string? RuleOf(string? code) => code switch
@@ -625,6 +677,11 @@ public static class RuleMessages
         "max-items" or "too-many-values" => MaxItems,
         "earliest" => Earliest,
         "latest" => Latest,
+        "file-type" => FileType,
+        "file-too-small" => FileTooSmall,
+        "file-too-large" => FileTooLarge,
+        "image-too-narrow" => ImageTooNarrow,
+        "image-too-short" => ImageTooShort,
         _ => null
     };
 

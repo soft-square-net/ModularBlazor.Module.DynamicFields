@@ -71,6 +71,11 @@ public static class IssueCodes
     public static readonly IssueCode MaxItems = Rule(RuleCodes.MaxItems);
     public static readonly IssueCode Earliest = Rule(RuleCodes.Earliest);
     public static readonly IssueCode Latest = Rule(RuleCodes.Latest);
+    public static readonly IssueCode FileType = Rule(RuleCodes.FileType);
+    public static readonly IssueCode FileTooSmall = Rule(RuleCodes.FileTooSmall);
+    public static readonly IssueCode FileTooLarge = Rule(RuleCodes.FileTooLarge);
+    public static readonly IssueCode ImageTooNarrow = Rule(RuleCodes.ImageTooNarrow);
+    public static readonly IssueCode ImageTooShort = Rule(RuleCodes.ImageTooShort);
     public static readonly IssueCode After = Rule(RuleCodes.After);
     public static readonly IssueCode OnOrAfter = Rule(RuleCodes.OnOrAfter);
     public static readonly IssueCode Before = Rule(RuleCodes.Before);
