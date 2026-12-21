@@ -45,4 +45,8 @@
     <Copy SourceFiles="@(_ClientModuleFile)" DestinationFolder="$(TargetDir)client-module" SkipUnchangedFiles="true" />
   </Target>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="soft.square.net.Module.DynamicFields.Tests" />
+  </ItemGroup>
+
 </Project>

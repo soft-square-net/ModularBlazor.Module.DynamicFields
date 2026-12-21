@@ -10,7 +10,10 @@ namespace soft.square.net.Module.DynamicFields.Dialogs;
 /// <summary>What Storage says of a file an editor shows: its address (an img or video element sends no access token) and name.</summary>
 public static class FileLinks
 {
-    private sealed record Link(string? Url);
+    private sealed record Link(string? Url, DateTimeOffset? ExpiresAt = null);
+
+    /// <summary>A short-lived address of a file and when Storage stops answering it (null: not said).</summary>
+    public sealed record Preview(string Url, DateTimeOffset? ExpiresAt);
 
     /// <summary>Storage's <c>GET items/{id}</c>: the item with its path and versions.</summary>
     private sealed record Details(Item? Item);
@@ -34,11 +37,33 @@ public static class FileLinks
     }
 
     /// <summary>Storage's short-lived address of a file the user may read; null without Storage or the right.</summary>
-    public static async Task<string?> PreviewAsync(IServiceProvider services, string fileId)
+    public static async Task<string?> PreviewAsync(IServiceProvider services, string fileId) =>
+        (await PreviewLinkAsync(services, fileId))?.Url;
+
+    /// <summary>
+    /// The same, with its expiry: a page that stays open for longer than Storage's link lifetime
+    /// (<c>Storage:DownloadLinkLifetime</c>, 10 minutes by default) asks again before then (<see cref="RefreshIn"/>).
+    /// </summary>
+    public static async Task<Preview?> PreviewLinkAsync(IServiceProvider services, string fileId)
     {
         var (link, root) = await GetAsync<Link>(services, $"api/storage/items/{Uri.EscapeDataString(fileId)}/link?inline=true");
         if (link?.Url is not { Length: > 0 } url) return null;
-        return root is not null ? new Uri(root, url).ToString() : url;
+        return new Preview(root is not null ? new Uri(root, url).ToString() : url, link.ExpiresAt);
+    }
+
+    /// <summary>How long before a link expires it is asked again.</summary>
+    internal static readonly TimeSpan Margin = TimeSpan.FromMinutes(1);
+
+    /// <summary>The least and most a link is kept, whatever its expiry says (the browser's clock may be off, the answer may carry none).</summary>
+    internal static readonly TimeSpan Shortest = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan Longest = TimeSpan.FromMinutes(8);
+
+    /// <summary>When to ask for a new link to a file shown now: shortly before <paramref name="expiresAt"/>, within <see cref="Shortest"/> and <see cref="Longest"/>.</summary>
+    internal static TimeSpan RefreshIn(DateTimeOffset? expiresAt, DateTimeOffset now)
+    {
+        if (expiresAt is not { } expires) return Longest;
+        var left = expires - now - Margin;
+        return left < Shortest ? Shortest : left > Longest ? Longest : left;
     }
 
     /// <summary>A saved file's name, size and type, to show it by; null without Storage, the right or such a file.</summary>
