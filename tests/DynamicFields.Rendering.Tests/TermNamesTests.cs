@@ -37,6 +37,23 @@ public sealed class TermNamesTests
     }
 
     [Fact]
+    public void A_term_the_host_could_not_name_is_not_named_after_a_concept_with_its_id()
+    {
+        var page = Page(TestData.Sources("en") with
+        {
+            Concepts = new Dictionary<string, RenderConcept> { ["3"] = new("Trains") },
+            Terms = new Dictionary<string, RenderConcept>() // the term was deleted, or Taxonomies did not answer
+        }, Device.Default);
+
+        page.Head!.Title.ShouldBe("Metro opens"); // {section} stays empty
+        page.Head.Meta("article:section").ShouldBeNull();
+        page.Head.JsonLd!["articleSection"].ShouldBeNull();
+        // The keyword is still named, once: not again as the section's chip.
+        page.Head.Meta("article:tag").ShouldBe("Trains");
+        System.Text.RegularExpressions.Regex.Matches(page.Html, ">Trains</li>").Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void A_host_that_gives_terms_among_the_concepts_still_has_them_named()
     {
         var page = Page(TestData.Sources("en") with
