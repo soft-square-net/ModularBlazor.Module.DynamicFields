@@ -99,7 +99,8 @@ public sealed record RenderSources
 
     /// <summary>
     /// Taxonomy terms, by id, apart from concepts: both are numbered from 1, so one id can name one of each, and in one
-    /// map a term would be shown under the concept's name.
+    /// map a term would be shown under the concept's name. A host that gives this map, even an empty one, has its terms
+    /// named from it alone: a term the host could not name stays unnamed.
     /// </summary>
     public IReadOnlyDictionary<string, RenderConcept>? Terms { get; init; }
 
@@ -140,8 +141,11 @@ public sealed record RenderSources
         url is { Length: > 1 } && url[0] == '/' && url[1] != '/' && AssetOrigin is { Length: > 0 } origin ? origin.TrimEnd('/') + url : url;
     public RenderEmbed? Embed(string? url) => url is null ? null : Embeds?.GetValueOrDefault(url);
     public RenderConcept? Concept(string? id) => id is null ? null : Concepts?.GetValueOrDefault(id);
-    /// <summary>What a Term value's id names: from <see cref="Terms"/>, else from <see cref="Concepts"/>.</summary>
-    public RenderConcept? Term(string? id) => id is null ? null : Terms?.GetValueOrDefault(id) ?? Concept(id);
+    /// <summary>
+    /// What a Term value's id names: from <see cref="Terms"/> when the host gives them, else (an older host, which keeps
+    /// terms among the concepts) from <see cref="Concepts"/>.
+    /// </summary>
+    public RenderConcept? Term(string? id) => id is null ? null : Terms is { } terms ? terms.GetValueOrDefault(id) : Concept(id);
     /// <summary>What an id of a Keyword or Term value names.</summary>
     internal RenderConcept? Named(Model.PropertyKind kind, string? id) => kind == Model.PropertyKind.Term ? Term(id) : Concept(id);
     public RenderPerson? User(string? id) => id is null ? null : Users?.GetValueOrDefault(id);
