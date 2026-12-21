@@ -1,4 +1,3 @@
-@using System.Net.Http.Json
 @using System.Text.Json
 @using Microsoft.Extensions.DependencyInjection
 @using Microsoft.JSInterop
@@ -7,25 +6,28 @@
 @inject MudTailRuntime MudTail
 @inject IModuleDialogs ModuleDialogs
 @inject IServiceProvider Services
+@inject IJSRuntime Js
 @inject IStringLocalizer<VideoValue> L
 
 @*
   A video value with the "player" widget: MudTail's video player (its "video" plugin, from UI.MudTail) on the chosen
   file, and "Ad breaks…", which opens the video editor in a dialog. Without the plugin (an older host, or offline) the
-  browser's own player shows. The file's address is Storage's short-lived link when the picker gave none.
+  browser's own player shows. The file's address is Storage's short-lived link when the picker gave none: it is asked
+  for again before it expires (RenewingLink), but never while the video plays: a paused video gets the new address
+  at the time it stopped at, and a video that fails to load gets it and goes on.
 *@
 
-<div class="df-video">
+<div class="df-video" data-df-video="@_id">
   <div @ref="_host"></div>
-  @if (_url is { } url && !_hasPlayer)
+  @if (_plainSrc is { } url && !_hasPlayer)
   {
-    <video class="df-video-plain" src="@url" controls preload="metadata" aria-label="@Label"></video>
+    <video class="df-video-plain" src="@url" @onerror="FailedAsync" controls preload="metadata" aria-label="@Label"></video>
   }
   @if (_unavailable)
   {
     <p class="mud-input-helper-text" role="status">@L["The video cannot be shown here: you may not be able to read this file."]</p>
   }
-  @if (CanEditPlan && _url is not null)
+  @if (CanEditPlan && _link?.Url is not null)
   {
     <div class="df-item-actions">
       <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="EditPlanAsync">@L["Ad breaks…"]</button>
@@ -50,13 +52,18 @@
 
   private ElementReference _host;
   private IJSObjectReference? _player;
-  private string? _url;
+  private RenewingLink? _link;
+  private IJSObjectReference? _element;
+  private readonly string _id = Guid.NewGuid().ToString("N");
+  /// <summary>What the browser's own player was given: set once, so that a render never reloads it (a new link goes in by <see cref="SwapAsync"/>).</summary>
+  private string? _plainSrc;
   private string? _shownPlan;
   private bool _hasPlayer;
   private bool _unavailable;
   private bool _disposed;
 
-  private sealed record Link(string? Url);
+  /// <summary>MudTail's player <c>getState()</c>.</summary>
+  private sealed record PlayerState(double Time, bool Paused, bool InAd);
   private sealed record PlanResult(string? Plan);
 
   private static int Breaks(string? plan) => VideoAdPlanSummary.Breaks(plan);
@@ -65,9 +72,11 @@
   {
     if (firstRender)
     {
-      _url = KnownUrl is { Length: > 0 } known ? known : await LinkAsync();
+      _link = new RenewingLink(Services, work => InvokeAsync(work), SwapAsync, PlayingAsync);
+      await _link.StartAsync(FileId, KnownUrl);
       if (_disposed) return;
-      _unavailable = _url is null;
+      _plainSrc = _link.Url;
+      _unavailable = _link.Url is null;
       await ShowAsync();
       StateHasChanged();
     }
@@ -77,36 +86,86 @@
     }
   }
 
-  /// <summary>Storage's short-lived address of the file (a video element sends no access token); null without one.</summary>
-  private async Task<string?> LinkAsync()
+  /// <summary>The video element on show (MudTail's own, or the plain one), found by the id of this component's root.</summary>
+  private async Task<IJSObjectReference?> VideoElementAsync()
   {
-    if (Services.GetService<IHttpClientFactory>() is not { } factory) return null;
+    if (_element is not null) return _element;
     try
     {
-      var http = factory.CreateClient(HttpClientNames.WebApi);
-      using var response = await http.GetAsync($"api/storage/items/{Uri.EscapeDataString(FileId)}/link?inline=true");
-      if (!response.IsSuccessStatusCode) return null;
-      var link = await response.Content.ReadFromJsonAsync<Link>();
-      if (link?.Url is not { Length: > 0 } url) return null;
-      return http.BaseAddress is { } root ? new Uri(root, url).ToString() : url;
+      return _element = await Js.InvokeAsync<IJSObjectReference?>("document.querySelector", $"[data-df-video='{_id}'] video");
     }
-    catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException or TaskCanceledException)
+    catch (Exception e) when (e is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
     {
       return null;
+    }
+  }
+
+  private async Task<T?> ReadAsync<T>(IJSObjectReference video, string property) =>
+    await Js.InvokeAsync<T>("Reflect.get", video, property);
+
+  /// <summary>A video that is playing (or showing an ad) is left alone: its link is renewed after it stops.</summary>
+  private async Task<bool> PlayingAsync()
+  {
+    try
+    {
+      if (_player is { } player) return await player.InvokeAsync<PlayerState>("getState") is { Paused: false } or { InAd: true };
+      return await VideoElementAsync() is { } video && !await ReadAsync<bool>(video, "paused");
+    }
+    catch (Exception e) when (e is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+    {
+      return false;
+    }
+  }
+
+  /// <summary>The browser could not load the video (its link is dead): a new one is asked for and the video goes on from where it was.</summary>
+  private async Task FailedAsync()
+  {
+    if (_link is null || !await _link.RenewAfterFailureAsync()) return;
+    await SwapAsync(resume: true);
+  }
+
+  private Task SwapAsync() => SwapAsync(resume: false);
+
+  /// <summary>
+  /// Puts the renewed link in the video, at the time it was at (a paused video stays paused; one that failed while
+  /// playing plays on). A player that has not loaded its file yet (it does so when it comes into view) gets it whole.
+  /// </summary>
+  private async Task SwapAsync(bool resume)
+  {
+    if (_link?.Url is not { } url) return;
+    try
+    {
+      if (await VideoElementAsync() is not { } video) return;
+      if (string.IsNullOrEmpty(await ReadAsync<string>(video, "src")))
+      {
+        if (_player is { } waiting) await waiting.InvokeVoidAsync("setSource", new { src = url, adPlan = ParsePlan(Plan) });
+        return;
+      }
+      var time = await ReadAsync<double>(video, "currentTime");
+      var playing = resume && !await ReadAsync<bool>(video, "paused");
+      await Js.InvokeVoidAsync("Reflect.set", video, "src", url);
+      await Js.InvokeVoidAsync("Reflect.set", video, "currentTime", time); // before the metadata: the browser starts there
+      if (playing) await video.InvokeVoidAsync("play");
+    }
+    catch (Exception e) when (e is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+    {
+      // the page is going away, or the element is: the next renewal tries again
     }
   }
 
   private async Task ShowAsync()
   {
     _shownPlan = Plan;
-    if (_url is null) return;
+    if (_link?.Url is not { } url) return;
     try
     {
+      _element = null; // the element of the player before is gone
       if (await MudTail.GetAsync() is not { } runtime) return;
       await DisposePlayerAsync();
       await runtime.InvokeVoidAsync("ensurePlugin", "video");
       _player = await runtime.InvokeAsync<IJSObjectReference>("create", "video-player", _host,
-        new { src = _url, title = Label, adPlan = ParsePlan(Plan), tracking = false });
+        new { src = url, title = Label, adPlan = ParsePlan(Plan), tracking = false });
+      _element = null; // found again: the plain video is gone, this one is the player's
       _hasPlayer = true;
     }
     catch (Exception e) when (e is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
@@ -131,7 +190,7 @@
 
   private async Task EditPlanAsync()
   {
-    var result = await ModuleDialogs.ShowAsync(EditorDialog, new { video = _url, plan = Plan, title = Label });
+    var result = await ModuleDialogs.ShowAsync(EditorDialog, new { video = _link?.Url, plan = Plan, title = Label });
     if (result.Canceled || result.As<PlanResult>()?.Plan is not { Length: > 0 } plan) return;
     await PlanChanged.InvokeAsync(plan);
   }
@@ -153,6 +212,12 @@
   public async ValueTask DisposeAsync()
   {
     _disposed = true;
+    _link?.Dispose();
     await DisposePlayerAsync();
+    if (_element is { } element)
+    {
+      _element = null;
+      try { await element.DisposeAsync(); } catch (Exception e) when (e is JSDisconnectedException or InvalidOperationException) { }
+    }
   }
 }
