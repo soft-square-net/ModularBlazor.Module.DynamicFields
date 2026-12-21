@@ -1,4 +1,5 @@
 @using Microsoft.Extensions.DependencyInjection
+@implements IDisposable
 @inject IServiceProvider Services
 @inject IStringLocalizer<AssetPreview> L
 
@@ -15,10 +16,11 @@
     {
       <ImagePreview @key="FileId" FileId="@FileId" KnownUrl="@_known" Ratio="@Ratio" Alt="@Label" Class="df-asset-media" />
     }
-    else if (_video is { } video)
+    else if (_video?.Url is { } video)
     {
+      @* A short-lived link is asked for again before it expires (RenewingLink); the first frame is no playback, so the new address just replaces the old. *@
       <video class="df-asset-media @(Ratio is null ? "" : "df-cropped")" style="@(Ratio is null ? null : $"aspect-ratio: {Ratio}")"
-             src="@video" poster="@_poster" muted preload="metadata" aria-label="@Label"></video>
+             src="@video" poster="@_poster?.Url" muted preload="metadata" aria-label="@Label" @onerror="VideoFailedAsync"></video>
     }
     @if (Aspect is { } aspect)
     {
@@ -59,8 +61,14 @@ else if (_kind == "unknown")
   private string? _for;
   private string _kind = "";
   private string? _known;
-  private string? _video;
-  private string? _poster;
+  private RenewingLink? _video;
+  private RenewingLink? _poster;
+
+  public void Dispose()
+  {
+    _video?.Dispose();
+    _poster?.Dispose();
+  }
 
   protected override async Task OnParametersSetAsync()
   {
@@ -68,7 +76,10 @@ else if (_kind == "unknown")
     if (of == _for) return;
     _for = of;
     _kind = "";
-    _known = _video = _poster = null;
+    _known = null;
+    _video?.Dispose();
+    _poster?.Dispose();
+    _video = _poster = null;
     var id = FileId.Trim();
     var described = false;
     if (!State.Files.TryGetValue(id, out var file))
@@ -87,19 +98,31 @@ else if (_kind == "unknown")
     _kind = (file.ContentType ?? "").Split('/')[0].ToLowerInvariant();
     if (_kind == "video")
     {
-      var video = file.PublicUrl is { Length: > 0 } url ? url : await FileLinks.PreviewAsync(Services, id);
-      var poster = await PosterAsync();
-      if (_for != of) return;
+      var video = new RenewingLink(Services, work => InvokeAsync(work), () => { StateHasChanged(); return Task.CompletedTask; });
+      var poster = new RenewingLink(Services, work => InvokeAsync(work), () => { StateHasChanged(); return Task.CompletedTask; });
+      await video.StartAsync(id, file.PublicUrl);
+      await StartPosterAsync(poster);
+      if (_for != of)
+      {
+        video.Dispose();
+        poster.Dispose();
+        return;
+      }
       (_video, _poster) = (video, poster);
     }
     if (described) await Changed.InvokeAsync();
   }
 
-  private async Task<string?> PosterAsync()
+  private async Task StartPosterAsync(RenewingLink poster)
   {
-    if (PosterId?.Trim() is not { Length: > 0 } poster) return null;
-    if (State.Files.GetValueOrDefault(poster)?.PublicUrl is { Length: > 0 } url) return url;
-    return Guid.TryParse(poster, out _) ? await FileLinks.PreviewAsync(Services, poster) : null;
+    if (PosterId?.Trim() is not { Length: > 0 } id) return;
+    await poster.StartAsync(id, State.Files.GetValueOrDefault(id)?.PublicUrl);
+  }
+
+  /// <summary>The first frame could not be loaded: the link is asked for again (the video's own error is not shown).</summary>
+  private async Task VideoFailedAsync()
+  {
+    if (_video is { } video) await video.RenewAfterFailureAsync();
   }
 
   private async Task ChooseAsync(ChangeEventArgs e)

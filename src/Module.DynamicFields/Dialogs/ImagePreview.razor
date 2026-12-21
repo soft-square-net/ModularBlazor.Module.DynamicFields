@@ -10,7 +10,7 @@
   A public address does not expire: a failure there shows the placeholder.
 *@
 
-@if (_url is { } url)
+@if (_link?.Url is { } url)
 {
   <img class="@Class @(Ratio is null ? "" : "df-cropped")" style="@(Ratio is null ? null : $"aspect-ratio: {Ratio}")" src="@url" alt="@Alt" @onerror="FailedAsync" />
 }
@@ -28,68 +28,23 @@ else
   [Parameter] public string? Ratio { get; set; }
 
   private string? _for;
-  private string? _url;
+  private RenewingLink? _link;
 
   protected override async Task OnParametersSetAsync()
   {
     var of = $"{FileId}|{KnownUrl}";
     if (of == _for) return;
     _for = of;
-    _timer?.Dispose();
-    _timer = null;
-    _fromStorage = false;
-    _url = KnownUrl is { Length: > 0 } known ? known : null;
-    if (_url is not null || !Guid.TryParse(FileId, out _)) return;
-    await AskAsync(of);
+    _link ??= new RenewingLink(Services, work => InvokeAsync(work), () => { StateHasChanged(); return Task.CompletedTask; });
+    await _link.StartAsync(FileId, KnownUrl);
   }
-
-  private TimeProvider Clock => Services.GetService<TimeProvider>() ?? TimeProvider.System;
-
-  private DateTimeOffset _askedAt;
-  private ITimer? _timer;
-  private bool _fromStorage;
-  private bool _disposed;
-
-  /// <summary>Asks Storage for a link and plans the next ask; <paramref name="render"/>: the page is not rendering by itself.</summary>
-  private async Task AskAsync(string of, bool render = false)
-  {
-    _askedAt = Clock.GetUtcNow();
-    var link = await FileLinks.PreviewLinkAsync(Services, FileId);
-    if (_for != of || _disposed) return;
-    _timer?.Dispose();
-    _timer = null;
-    if (link is null)
-    {
-      // No answer: a link on show stays until it fails, and is asked for again soon; a first one is a placeholder.
-      if (!_fromStorage) _url = null;
-      else _timer = Clock.CreateTimer(_ => _ = InvokeAsync(() => RenewAsync(of)), null, FileLinks.Shortest, Timeout.InfiniteTimeSpan);
-    }
-    else
-    {
-      _url = link.Url;
-      _fromStorage = true;
-      var wait = FileLinks.RefreshIn(link.ExpiresAt, Clock.GetUtcNow());
-      _timer = Clock.CreateTimer(_ => _ = InvokeAsync(() => RenewAsync(of)), null, wait, Timeout.InfiniteTimeSpan);
-    }
-    if (render) StateHasChanged();
-  }
-
-  private Task RenewAsync(string of) => _for != of || _disposed ? Task.CompletedTask : AskAsync(of, render: true);
 
   /// <summary>The browser could not load the picture: a link of Storage's is asked for again (once a few seconds), else the placeholder shows.</summary>
   private async Task FailedAsync()
   {
-    if (!_fromStorage || Clock.GetUtcNow() - _askedAt < TimeSpan.FromSeconds(5))
-    {
-      _url = null;
-      return;
-    }
-    await AskAsync(_for!, render: true);
+    if (_link is null) return;
+    if (!await _link.RenewAfterFailureAsync()) _link.Clear();
   }
 
-  public void Dispose()
-  {
-    _disposed = true;
-    _timer?.Dispose();
-  }
+  public void Dispose() => _link?.Dispose();
 }
