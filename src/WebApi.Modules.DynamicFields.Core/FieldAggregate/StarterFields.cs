@@ -41,7 +41,7 @@ public static class StarterFields
 
     /// <summary>The post kinds of the starter library (those that can be a post's root).</summary>
     public static IReadOnlyList<string> PostKinds { get; } =
-        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", Recipe, "post.other"];
+        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", Recipe, MatchReport, "post.other"];
 
     /// <summary>
     /// The block that shows other posts through their list displays (<c>card</c>, <c>teaser</c>, <c>list-item</c>) on a
@@ -82,6 +82,13 @@ public static class StarterFields
     /// field of this key alone: one that holds blocks at its root is the tenant's own.
     /// </summary>
     public const string Recipe = "post.recipe";
+
+    /// <summary>
+    /// The match report post kind: a news report on one match of a tournament (Module.Tournament links such a post from the match,
+    /// and sends the writer to Content to make it). It is newer than the one body, so <c>BodyUpgrade</c> leaves a field of this
+    /// key alone, as for the recipe.
+    /// </summary>
+    public const string MatchReport = "post.match-report";
 
     /// <summary>The body's key.</summary>
     public const string Body = "block.body";
@@ -389,6 +396,12 @@ public static class StarterFields
             RecipeValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Recipe"),
             "A recipe with its ingredients, steps and times, and a body for the story around it.", Groups: PostGroups,
             UrlPrefix: "recipes")),
+
+        new(MatchReport, new FieldDraft("Match report", "NewsArticle", true,
+            NewsValues(P("dateline")),
+            [StylePresets.Layout, StylePresets.Tone], OneBody("NewsArticle"),
+            "A report on one match of a tournament: how it went, its scorers and what it means for the table.", Groups: PostGroups,
+            UrlPrefix: "match-reports")),
 
         new("post.other", new FieldDraft("Other", "Article", true,
             PostValues(), [StylePresets.Layout, StylePresets.Tone], OneBody("Article"),

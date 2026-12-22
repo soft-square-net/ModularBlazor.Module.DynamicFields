@@ -80,7 +80,7 @@ public class CatalogHandlers
         {
             ["post.article"] = "articles", ["post.news"] = "news", ["post.review"] = "reviews", ["post.blog"] = "blog",
             ["post.video"] = "videos", ["post.reportage"] = "reportage", ["post.photo-story"] = "photo-stories",
-            ["post.recipe"] = "recipes", ["post.other"] = "posts"
+            ["post.recipe"] = "recipes", ["post.match-report"] = "match-reports", ["post.other"] = "posts"
         }, ignoreOrder: true);
         _added.Where(f => !f.CanBeRoot).ShouldAllBe(f => f.PublishedUrlPrefix == null);
     }

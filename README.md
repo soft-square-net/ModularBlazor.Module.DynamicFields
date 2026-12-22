@@ -141,7 +141,7 @@ rating), `post.blog` (`blog`), `post.video` (`videos`), `post.reportage` (`repor
 with a dateline), `post.photo-story` (`photo-stories`, an Article whose pictures are in its gallery and image blocks),
 `post.recipe` (`recipes`, a schema.org Recipe: the headline published as `name`, the section as `genre`, with the times,
 servings, category, cuisine, and the required ingredients and instructions; its `full` displays show all but the times,
-which are ISO 8601 durations for search engines) and `post.other` (`posts`, an Article). Each post holds exactly one `block.body` (min 1, max 1), published as `articleBody`
+which are ISO 8601 durations for search engines), `post.match-report` (`match-reports`, a NewsArticle with a dateline: a report on one match; Module.Tournament links such a post from the match, and BodyUpgrade leaves a field of this key alone, as for the recipe) and `post.other` (`posts`, an Article). Each post holds exactly one `block.body` (min 1, max 1), published as `articleBody`
 in an Article (Article, NewsArticle, BlogPosting, ReportageNewsArticle) and as `text` in a Review, a VideoObject or a Recipe; the
 body holds the blocks and `block.section`s (sections may hold sections). Its lead (the main image) and related posts
 are the post's own values. Every post also has `staffAuthors` ("Staff authors"):

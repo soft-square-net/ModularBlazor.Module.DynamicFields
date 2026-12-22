@@ -129,6 +129,20 @@ public class StarterFieldsTests
     }
 
     [Fact]
+    public void TheMatchReportStarterIsANewsArticleWithItsOwnPrefixAndOneBody()
+    {
+        var report = StarterFields.Find(StarterFields.MatchReport)!.Draft;
+
+        report.SchemaType.ShouldBe("NewsArticle");
+        report.CanBeRoot.ShouldBeTrue();
+        report.UrlPrefix.ShouldBe("match-reports");
+        FieldRules.SuggestUrlPrefix(StarterFields.MatchReport).ShouldBe("match-reports");
+        StarterFields.PostKinds.ShouldContain(StarterFields.MatchReport);
+        report.Properties.Select(p => p.Key).ShouldBe(StarterFields.Find("post.news")!.Draft.Properties.Select(p => p.Key).Where(k => k != "isAccessibleForFree")); // as news, without the free-to-read switch
+        report.Children.ShouldBe([new ChildRule(StarterFields.Body, 1, 1, "articleBody")]);
+    }
+
+    [Fact]
     public void TheRecipeStarterIsASchemaOrgRecipe()
     {
         var recipe = StarterFields.Find(StarterFields.Recipe)!.Draft;

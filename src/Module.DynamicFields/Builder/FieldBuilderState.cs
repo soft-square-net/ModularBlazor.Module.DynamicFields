@@ -405,6 +405,7 @@ public sealed partial class FieldBuilderState
             "post.video" => "videos",
             "post.photo-story" => "photo-stories",
             "post.recipe" => "recipes",
+            "post.match-report" => "match-reports",
             "post.other" => "posts",
             "" => "news",
             _ => (key.StartsWith("post.", StringComparison.Ordinal) && key.Length > 5 ? key[5..] : key).Replace('.', '-')
