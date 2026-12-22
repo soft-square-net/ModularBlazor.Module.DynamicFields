@@ -192,6 +192,7 @@ public static partial class FieldRules
             "post.video" => "videos",
             "post.photo-story" => "photo-stories",
             "post.recipe" => "recipes",
+            "post.match-report" => "match-reports",
             "post.other" => "posts",
             _ => null
         };

@@ -17,7 +17,7 @@ public sealed record StarterDisplay(string Field, string Key, IReadOnlyDictionar
 public static class StarterDisplays
 {
     public static readonly string[] Posts =
-        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.recipe", "post.other"];
+        ["post.article", "post.news", "post.review", "post.blog", "post.video", "post.reportage", "post.photo-story", "post.recipe", "post.match-report", "post.other"];
 
     public static IReadOnlyList<StarterDisplay> All { get; } = Build();
 
