@@ -118,6 +118,23 @@ public class StarterFieldsTests
     }
 
     [Fact]
+    public void TheListingBlockPicksARealEstateListingWithoutPublishingIt()
+    {
+        var block = StarterFields.Find(StarterFields.Listing)!.Draft;
+
+        var pick = block.Properties.Single(p => p.Key == "listing");
+        pick.Kind.ShouldBe(PropertyKind.Lookup);
+        pick.Required.ShouldBeTrue();
+        pick.Lookup!.Key.ShouldBe("realestate.listings");
+        block.Properties.Single(p => p.Key == "hidePrice").Kind.ShouldBe(PropertyKind.Boolean);
+        // No schema.org property: a card of another thing is not part of this page's articleBody.
+        block.Properties.ShouldAllBe(p => p.SchemaProperty == null);
+        // A tenant adds it to its body's child rules; installing the starters changes no body.
+        StarterFields.Find(StarterFields.Body)!.Draft.Children.ShouldNotContain(c => c.FieldKey == StarterFields.Listing);
+        StarterFields.BodyContentKeys.ShouldNotContain(StarterFields.Listing);
+    }
+
+    [Fact]
     public void PostsAskForWhatSearchEnginesNeed()
     {
         var news = StarterFields.Find("post.news")!.Draft;

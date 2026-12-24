@@ -51,6 +51,15 @@ public static class StarterFields
     public const string PostList = "block.posts";
 
     /// <summary>
+    /// The listing block: one property listing of the Real Estate module (the item of its <c>realestate.listings</c> lookup:
+    /// the listing id and its title when it was picked), shown as a card in the post, with a switch to leave the price out.
+    /// No body holds it until the tenant adds it to its copy's child rules; installing the starters changes no body. Its
+    /// values have no schema.org property, so JSON-LD leaves them out. ContentDesigner draws it with the card Real Estate
+    /// serves for a listing on the market, and nothing once the listing has left it.
+    /// </summary>
+    public const string Listing = "block.listing";
+
+    /// <summary>
     /// The embed block (research #19): a tweet, a YouTube video, an Instagram post or a Facebook video, by its address
     /// (<see cref="PropertyKind.Embed"/>; the tenant's allowed providers only), with a caption. Pages show a consent
     /// placeholder until the reader asks for the provider's content; AMP pages the provider's AMP component. Not a
@@ -332,6 +341,15 @@ public static class StarterFields
                  HelpText: "When the note was added.")],
             [StylePresets.Spacing], [],
             "An editor's note on the post: a correction, an update or a clarification, with its date.")),
+
+        new(Listing, new FieldDraft("Listing", "WebPageElement", false,
+            [new FieldProperty("listing", "Listing", PropertyKind.Lookup, Required: true, Translatable: false,
+                 HelpText: "A listing of the Real Estate module. The card shows only while it is on the market.",
+                 Lookup: new LookupBinding("realestate.listings", Mode: LookupMode.Picker)),
+             new FieldProperty("hidePrice", "Hide the price", PropertyKind.Boolean, Translatable: false,
+                 HelpText: "Leave the price out of the card.")],
+            [StylePresets.Spacing, StylePresets.Width], [],
+            "One property listing of the Real Estate module, as a card in the post.")),
 
         new(PostList, new FieldDraft("Post list", "WebPageElement", false,
             [new FieldProperty("source", "Which posts", PropertyKind.Choice, Required: true,
