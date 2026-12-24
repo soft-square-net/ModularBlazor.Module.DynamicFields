@@ -1054,11 +1054,13 @@
     var accept = value.Property.Kind == PropertyKind.Asset ? value.Property.Accept : null;
     var suggestions = value.Property.Kind is PropertyKind.Keyword or PropertyKind.Term && Suggestions?.GetValueOrDefault(value.Property.Key) is { Count: > 0 } names
       ? names : null;
+    // A picture or a file of a post is for readers: the picker opens a public folder first (Storage's preferPublic).
+    var preferPublic = value.Property.Kind == PropertyKind.Asset ? true : (bool?)null;
     // A provider found by capability takes the platform's PickerParameters (accept as one string, like an HTML accept
     // attribute); a dialog found by its id keeps the shape it was written for (accept as a list).
     object parameters = picker.ByCapability
-      ? new { multiple = value.Multiple, selected, accept = accept is { Count: > 0 } ? string.Join(",", accept) : null, suggestions }
-      : new { multiple = value.Multiple, selected, accept, suggestions };
+      ? new { multiple = value.Multiple, selected, accept = accept is { Count: > 0 } ? string.Join(",", accept) : null, suggestions, preferPublic }
+      : new { multiple = value.Multiple, selected, accept, suggestions, preferPublic };
     var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
     if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
     Remember(value, picked);
@@ -1099,8 +1101,8 @@
     }
     var accept = value.Property.Accept;
     object parameters = picker.ByCapability
-      ? new { multiple = false, selected = Array.Empty<string>(), accept = accept is { Count: > 0 } ? string.Join(",", accept) : null }
-      : new { multiple = false, selected = Array.Empty<string>(), accept };
+      ? new { multiple = false, selected = Array.Empty<string>(), accept = accept is { Count: > 0 } ? string.Join(",", accept) : null, preferPublic = true }
+      : new { multiple = false, selected = Array.Empty<string>(), accept, preferPublic = true };
     var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
     if (result.Canceled || result.As<Picked>() is not { Ids: [var id, ..] } picked) return;
     Remember(value, picked);
