@@ -292,8 +292,8 @@
     if (Picker is not { } picker || Image is not { } image) return;
     var selected = FileId is { } current ? new[] { current } : [];
     object parameters = picker.ByCapability
-      ? new { multiple = false, selected, accept = string.Join(",", Accept) }
-      : new { multiple = false, selected, accept = Accept };
+      ? new { multiple = false, selected, accept = string.Join(",", Accept), preferPublic = true }
+      : new { multiple = false, selected, accept = Accept, preferPublic = true };
     _problem = null;
     var result = await ModuleDialogs.ShowAsync(picker.Id, parameters);
     if (result.Canceled || result.As<Picked>() is not { Ids: [var id, ..] } picked) return;
@@ -328,7 +328,7 @@
         await stream.CopyToAsync(memory);
         bytes = memory.ToArray();
       }
-      var result = await ModuleDialogs.ShowAsync(SaveFileDialog, new { name = file.Name, base64 = Convert.ToBase64String(bytes), contentType = file.ContentType });
+      var result = await ModuleDialogs.ShowAsync(SaveFileDialog, new { name = file.Name, base64 = Convert.ToBase64String(bytes), contentType = file.ContentType, preferPublic = true });
       if (result.Canceled || result.As<Saved>() is not { Id: { Length: > 0 } id } saved) return;
       Choose(id, new PickedFile(id, saved.Name ?? file.Name, saved.Size ?? file.Size, saved.ContentType ?? file.ContentType));
       _uploaded = true;

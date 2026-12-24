@@ -325,6 +325,7 @@ public sealed class ImageFieldTests : BunitContext
         id.ShouldBe("Module.Storage/save-file");
         parameters.GetProperty("name").GetString().ShouldBe("school.png");
         parameters.GetProperty("base64").GetString().ShouldBe(Convert.ToBase64String([1, 2, 3]));
+        parameters.GetProperty("preferPublic").GetBoolean().ShouldBeTrue(); // readers see it: a public folder opens first
         cut.WaitForAssertion(() => cut.Markup.ShouldContain("public folders"));
         Press(cut, "OK");
         dialog.Result!.Value.GetProperty("content").GetProperty("image").GetString().ShouldBe(Other);
