@@ -66,6 +66,16 @@ public sealed class RendererTests
         trees.Source(Device.Tablet).ShouldBe(Device.Desktop);
     }
 
+    /// <summary>MudTail limits pictures to the screen, and measures its breakpoints, only inside the page element.</summary>
+    [Theory]
+    [InlineData(Device.Default, RenderMode.Page, true)]
+    [InlineData(Device.Mobile, RenderMode.Page, true)]
+    [InlineData(Device.Amp, RenderMode.Page, false)]
+    [InlineData(Device.Default, RenderMode.List, false)]
+    public void A_web_page_is_marked_as_the_page_element(Device device, RenderMode mode, bool marked) =>
+        System.Text.RegularExpressions.Regex.Count(Page(TestData.News("en"), TestData.Catalog(), device: device, mode: mode).Html, @"\sdata-mb-page\b")
+            .ShouldBe(marked ? 1 : 0);
+
     [Fact]
     public void Typed_tokens_are_written_as_their_stylesheet_attributes()
     {
