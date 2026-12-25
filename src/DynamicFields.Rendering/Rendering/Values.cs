@@ -161,7 +161,7 @@ internal static class Tokens
     {
         ["width"] = "width", ["align"] = "align", ["spacing"] = "spacing", ["tone"] = "tone", ["size"] = "size",
         ["level"] = "heading-size", ["aspect"] = "aspect", ["columns"] = "columns", ["layout"] = "layout",
-        ["keyword-link"] = "keyword-link",
+        ["keyword-link"] = "keyword-link", [GridSpan.Capped] = "span",
         ["foreground"] = "fg", ["background"] = "bg", ["font"] = "font", ["fontSize"] = "font-size", ["rows"] = "rows", ["weight"] = "weight"
     };
 

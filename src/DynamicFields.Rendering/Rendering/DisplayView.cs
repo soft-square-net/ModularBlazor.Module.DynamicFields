@@ -380,7 +380,9 @@ public sealed class DisplayView : ComponentBase
 
         private void Nested(DisplayNode node, Scope scope)
         {
-            foreach (var nested in node.Nodes ?? []) Node(nested, scope);
+            // AMP's grid fits as many columns as there is room for, so a span has no fixed share there.
+            var grid = node.Kind == NodeKinds.Grid && !_amp;
+            foreach (var nested in node.Nodes ?? []) Node(grid ? GridSpan.In(node, nested) : nested, scope);
         }
 
         private void Common(DisplayNode node, string kind, Dictionary<string, object>? extra = null, bool closed = false)

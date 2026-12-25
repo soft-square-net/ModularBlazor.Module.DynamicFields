@@ -184,6 +184,10 @@ else
     }
 
     <PropCategory Title="@L["Style tokens"]" Id="tokens">
+      @if (Parent?.Kind == "grid" || DisplayEditor.Token(node, "span") is not null || DisplayEditor.IsResponsive(node, "span"))
+      {
+        @SpanRow(node)
+      }
       @foreach (var token in NodeKindCatalog.CommonTokens(node.Kind, node.As))
       {
         @TokenRow(node, token)
@@ -246,6 +250,9 @@ else
 
   [Parameter] public IReadOnlyList<DisplayIssue> Issues { get; set; } = [];
   [Parameter] public bool IsRoot { get; set; }
+
+  /// <summary>The node that holds this one: in a grid, the node says how many of its columns it takes.</summary>
+  [Parameter] public DisplayNode? Parent { get; set; }
   [Parameter] public bool ReadOnly { get; set; }
   [Parameter] public EventCallback Changed { get; set; }
 
@@ -299,6 +306,32 @@ else
     if (Field.Property(key) is { } p && (node.As is null || !NodeKindCatalog.AsFor(p.Kind).Contains(node.As)))
       node.As = NodeKindCatalog.AsFor(p.Kind)[0];
   }
+
+  private const string SpanToken = "span";
+
+  /// <summary>How many of its grid's columns the node takes: only the counts the grid has, or the whole row.</summary>
+  private RenderFragment SpanRow(DisplayNode node) => __builder =>
+  {
+    var value = DisplayEditor.Token(node, "span") ?? "";
+    var responsive = DisplayEditor.IsResponsive(node, "span");
+    var inGrid = Parent?.Kind == "grid";
+    var byScreen = inGrid && DisplayEditor.IsResponsive(Parent!, "columns");
+    var columns = !inGrid ? 0 : byScreen ? 12 : int.TryParse(DisplayEditor.Token(Parent!, "columns"), out var c) ? c : 1;
+    var help = !inGrid ? L["A column span works only directly inside a grid. Choose (none) to remove it."]
+      : responsive ? L["Set per screen size; choosing a value here sets one value for every size."]
+      : columns == 1 ? L["How many of the grid's columns it takes. Select the grid and set its Columns first."]
+      : L["How many of the grid's columns it takes: in a grid of 4, an image on 1 and a title on 3."];
+    var counts = Enumerable.Range(1, columns).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+    <PropRow Name="@L["Column span"]" For="np-t-span" Issue="@IssueAt("tokens/span")" Description="@help">
+      <select id="np-t-span" class="df-pg__input" disabled="@ReadOnly" value="@value"
+              @onchange="e => Change(() => DisplayEditor.SetToken(node, SpanToken, e.Value?.ToString()))">
+        <option value="">@L["(none)"]</option>
+        @foreach (var count in counts) { <option value="@count">@(byScreen ? count : L["{0} of {1}", count, columns])</option> }
+        @if (value is not ("" or "full") && !counts.Contains(value)) { <option value="@value">@value</option> }
+        @if (inGrid || value == "full") { <option value="full">@L["Whole row"]</option> }
+      </select>
+    </PropRow>
+  };
 
   private RenderFragment TokenRow(DisplayNode node, string token) => __builder =>
   {
