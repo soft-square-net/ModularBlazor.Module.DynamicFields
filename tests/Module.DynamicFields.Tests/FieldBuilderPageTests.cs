@@ -93,6 +93,23 @@ public sealed class FieldBuilderPageTests : BunitContext
     }
 
     [Fact]
+    public void OnTheDisplaysTabTheFieldsSaveButtonsAreNotMistakenForTheDisplays()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("dynamicfields/build?key=post.review");
+        ComponentFactories.AddStub<soft.square.net.Module.DynamicFields.Displays.DisplaysTab>();
+        var cut = Render<FieldBuilder>();
+        cut.WaitForAssertion(() => cut.FindAll(".df-rail-step").Count.ShouldBe(9));
+        string[] Buttons() => [.. cut.FindAll(".df-head button").Select(b => b.TextContent.Trim())];
+        Buttons().ShouldContain("Save draft");
+
+        cut.FindAll(".df-tabs [role=tab]").Single(t => t.TextContent == "Displays").Click();
+
+        // The display's own "Save draft" is the only one, and the page header no longer covers it.
+        Buttons().ShouldNotContain(b => b.StartsWith("Save", StringComparison.Ordinal) || b.StartsWith("Publish", StringComparison.Ordinal));
+        cut.Find(".df-head").ClassList.ShouldContain("df-head--scrolls");
+    }
+
+    [Fact]
     public void AnExistingFieldShowsTheStepsAsTabs()
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("dynamicfields/build?key=post.review");

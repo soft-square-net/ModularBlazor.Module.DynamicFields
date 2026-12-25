@@ -24,7 +24,8 @@
 <PageHeader Title="@(IsNew ? L["New field"] : _detail?.Draft.Title ?? FieldKey)" />
 
 <div class="mud-container mn-page">
-  <header class="mn-header df-head">
+  @* On the Displays tab the display's own bar stays in view instead: two "Save draft" buttons were one too many. *@
+  <header class="mn-header df-head @(OnDisplays ? "df-head--scrolls" : "")">
     <div>
       <a href="dynamicfields" class="mud-typography mud-typography-body2 df-back">@L["← Fields"]</a>
       <p class="mud-typography mud-typography-body2 mn-muted">
@@ -1121,12 +1122,19 @@
   /// <summary>The Create / Save / Publish / Try buttons (in the header for an existing field, and on the Review step).</summary>
   private RenderFragment SaveButtons => __builder =>
   {
-    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync"
-            disabled="@(Busy || (!IsNew && !Dirty))">@(IsNew ? L["Create"] : L["Save draft"])</button>
+    @if (!OnDisplays || Dirty)
+    {
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync"
+              disabled="@(Busy || (!IsNew && !Dirty))">@(IsNew ? L["Create"] : OnDisplays ? L["Save the field's draft"] : L["Save draft"])</button>
+    }
     @if (_detail is { } detail)
     {
-      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PublishAsync"
-              disabled="@(Busy || (!Dirty && !detail.HasDraftChanges))">@(Dirty ? L["Save and publish"] : L["Publish version {0}", detail.LatestVersion + 1])</button>
+      @if (!OnDisplays || Dirty || detail.HasDraftChanges)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PublishAsync"
+                disabled="@(Busy || (!Dirty && !detail.HasDraftChanges))">@(OnDisplays ? L["Publish the field's version {0}", detail.LatestVersion + 1]
+                  : Dirty ? L["Save and publish"] : L["Publish version {0}", detail.LatestVersion + 1])</button>
+      }
       <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="TryEditorAsync"
               disabled="@(Busy || detail.LatestVersion == 0)" title="@L["Opens the edit-content dialog with the newest published version"]">@L["Try the editor"]</button>
       <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CompareVersionsAsync"
@@ -1149,6 +1157,8 @@
 
   private Tab _tab;
   private bool JsonTab => _tab == Tab.Json;
+  /// <summary>The Displays tab is open: it saves by itself, so the field's save buttons show only when the field has something to save.</summary>
+  private bool OnDisplays => _tab == Tab.Displays;
 
   private string _jsonText = "";
   private string? _tried;

@@ -487,7 +487,8 @@ The same definition is edited in two places.
 - A **device switcher** (Default, Mobile, Tablet, Desktop, AMP), with "Copy the Default tree into this device" and
   "Remove this device's tree".
 - A live preview with sample content or a chosen post, in each device and language.
-- Draft, publish (with `dynamicfields.displays`), revisions, and what the display fits.
+- Draft, publish (with `dynamicfields.displays`), revisions, and what the display fits. This bar stays in view; the
+  field's own save buttons are hidden on this tab unless the field itself has changes, and then they name the field.
 
 ### ContentDesigner's studio
 

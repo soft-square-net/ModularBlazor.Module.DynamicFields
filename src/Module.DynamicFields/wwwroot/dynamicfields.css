@@ -41,6 +41,7 @@
 .df-head { position: sticky; top: 0; z-index: 5; margin-inline: -16px; padding: 12px 16px;
   background: color-mix(in srgb, var(--mud-palette-background) 90%, transparent); backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3)); }
+.df-head.df-head--scrolls { position: static; backdrop-filter: none; }
 .df-builder { display: block; }
 
 /* Builder / JSON: a segmented control. */
@@ -633,6 +634,8 @@ span.df-asset-media { inline-size: 72px; block-size: 72px; align-self: center; }
 /* The docked display designer: a toolbar over a MudDock workspace, each pane scrolling by itself. */
 .df-designer { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .df-display-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 8px; }
+/* Its save buttons stay in view (the page header scrolls away on this tab), unless the window is too low for it. */
+@media (min-height: 560px) { .df-designer .df-display-bar { position: sticky; top: 0; z-index: 6; } }
 .df-dock-host { position: relative; height: calc(100vh - 390px); min-height: 480px; }
 .df-dock-host > .mud-dock { height: 100%; }
 .df-pane { height: 100%; overflow: auto; padding: 8px; }
