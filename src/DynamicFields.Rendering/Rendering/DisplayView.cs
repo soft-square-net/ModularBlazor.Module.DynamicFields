@@ -185,6 +185,9 @@ public sealed class DisplayView : ComponentBase
             b.AddAttribute(_seq++, "data-df-display", display?.Key ?? "starter");
             if (Page)
             {
+                // MudTail's page element: its breakpoints measure it, its scales start on it, and pictures inside it never
+                // outgrow the screen. AMP has its own styles and sizes its own media.
+                if (!_amp) b.AddAttribute(_seq++, "data-mb-page", "");
                 b.AddAttribute(_seq++, "lang", _culture);
                 b.AddAttribute(_seq++, "dir", Values.IsRtl(_culture) ? "rtl" : "ltr");
             }
