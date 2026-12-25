@@ -190,6 +190,11 @@ else
       }
       @foreach (var token in NodeKindCatalog.CommonTokens(node.Kind, node.As))
       {
+        if (token == ColumnsToken && node.Kind == "grid")
+        {
+          @CountRows(node, ColumnsToken, L["Columns"], L["How many equal columns the grid has. Many columns make small ones on phones: use By page width for fewer there."], true)
+          continue;
+        }
         @TokenRow(node, token)
       }
     </PropCategory>
@@ -307,31 +312,72 @@ else
       node.As = NodeKindCatalog.AsFor(p.Kind)[0];
   }
 
-  private const string SpanToken = "span";
+  private const string SpanToken = "span", ColumnsToken = "columns";
 
   /// <summary>How many of its grid's columns the node takes: only the counts the grid has, or the whole row.</summary>
   private RenderFragment SpanRow(DisplayNode node) => __builder =>
   {
-    var value = DisplayEditor.Token(node, "span") ?? "";
-    var responsive = DisplayEditor.IsResponsive(node, "span");
     var inGrid = Parent?.Kind == "grid";
-    var byScreen = inGrid && DisplayEditor.IsResponsive(Parent!, "columns");
-    var columns = !inGrid ? 0 : byScreen ? 12 : int.TryParse(DisplayEditor.Token(Parent!, "columns"), out var c) ? c : 1;
+    var columns = !inGrid ? 0 : DisplayEditor.Widths.Max(w => ColumnsOn(w.Name));
     var help = !inGrid ? L["A column span works only directly inside a grid. Choose (none) to remove it."]
-      : responsive ? L["Set per screen size; choosing a value here sets one value for every size."]
       : columns == 1 ? L["How many of the grid's columns it takes. Select the grid and set its Columns first."]
-      : L["How many of the grid's columns it takes: in a grid of 4, an image on 1 and a title on 3."];
-    var counts = Enumerable.Range(1, columns).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
-    <PropRow Name="@L["Column span"]" For="np-t-span" Issue="@IssueAt("tokens/span")" Description="@help">
-      <select id="np-t-span" class="df-pg__input" disabled="@ReadOnly" value="@value"
-              @onchange="e => Change(() => DisplayEditor.SetToken(node, SpanToken, e.Value?.ToString()))">
-        <option value="">@L["(none)"]</option>
-        @foreach (var count in counts) { <option value="@count">@(byScreen ? count : L["{0} of {1}", count, columns])</option> }
-        @if (value is not ("" or "full") && !counts.Contains(value)) { <option value="@value">@value</option> }
-        @if (inGrid || value == "full") { <option value="full">@L["Whole row"]</option> }
-      </select>
-    </PropRow>
+      : L["How many of the grid's columns it takes: in a grid of 4, an image on 1 and a title on 3. Where the grid has fewer columns, it takes the whole row."];
+    @CountRows(node, SpanToken, L["Column span"], help, inGrid)
   };
+
+  /// <summary>How many columns the node's grid has on a page of this width.</summary>
+  private int ColumnsOn(string width) => int.TryParse(DisplayEditor.TokenOn(Parent!, ColumnsToken, width), out var c) ? c : 1;
+
+  /// <summary>A count of columns: one value for every page, or one per page width.</summary>
+  private RenderFragment CountRows(DisplayNode node, string token, string name, string help, bool mayVary) => __builder =>
+  {
+    var id = "np-t-" + token;
+    var byWidth = DisplayEditor.IsResponsive(node, token);
+    <PropRow Name="@name" For="@id" Issue="@IssueAt("tokens/" + token)" Description="@help">
+      @CountSelect(node, token, "base", id, byWidth)
+    </PropRow>
+    @if (byWidth || mayVary)
+    {
+      <PropRow Name="@L["By page width"]" For="@(id + "-widths")"
+               Description="@L["Different values for narrow and wide pages: the row above is for the narrowest, each row below from that width on. A value in brackets comes from the narrower width. The preview shows the layout for its own width: maximize it to see a wide page."]">
+        <input id="@(id + "-widths")" type="checkbox" class="df-pg__check" disabled="@ReadOnly" checked="@byWidth" aria-label="@L["{0} by page width", name]"
+               @onchange="e => Change(() => DisplayEditor.SetByWidth(node, token, e.Value is true))" />
+      </PropRow>
+    }
+    @if (byWidth)
+    {
+      foreach (var width in DisplayEditor.Widths.Skip(1))
+      {
+        <PropRow @key="width.Name" Name="@L["From {0} px", width.From]" For="@(id + "-" + width.Name)" Description="@help">
+          @CountSelect(node, token, width.Name, id + "-" + width.Name, byWidth, L["{0} from {1} px", name, width.From])
+        </PropRow>
+      }
+    }
+  };
+
+  private RenderFragment CountSelect(DisplayNode node, string token, string width, string id, bool byWidth, string? label = null) => __builder =>
+  {
+    var value = DisplayEditor.TokenAt(node, token, width) ?? "";
+    var narrower = DisplayEditor.Widths.TakeWhile(w => w.Name != width).LastOrDefault().Name;
+    var inherited = narrower is null ? null : DisplayEditor.TokenOn(node, token, narrower);
+    var span = token == SpanToken;
+    var inGrid = Parent?.Kind == "grid";
+    var columns = !span ? 12 : !inGrid ? 0 : byWidth ? ColumnsOn(width) : DisplayEditor.Widths.Max(w => ColumnsOn(w.Name));
+    var counts = Enumerable.Range(1, columns).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+    <select id="@id" class="df-pg__input" disabled="@ReadOnly" value="@value" aria-label="@label"
+            @onchange="e => Change(() => SetCount(node, token, width, byWidth, e.Value?.ToString()))">
+      <option value="">@(inherited is null ? L["(none)"] : $"({(inherited == "full" ? L["Whole row"] : inherited)})")</option>
+      @foreach (var count in counts) { <option value="@count">@(span ? L["{0} of {1}", count, columns] : count)</option> }
+      @if (value is not ("" or "full") && !counts.Contains(value)) { <option value="@value">@value</option> }
+      @if (span && (inGrid || value == "full")) { <option value="full">@L["Whole row"]</option> }
+    </select>
+  };
+
+  private static void SetCount(DisplayNode node, string token, string width, bool byWidth, string? value)
+  {
+    if (byWidth) DisplayEditor.SetTokenAt(node, token, width, value);
+    else DisplayEditor.SetToken(node, token, value);
+  }
 
   private RenderFragment TokenRow(DisplayNode node, string token) => __builder =>
   {
