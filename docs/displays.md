@@ -111,6 +111,10 @@ A span never adds columns: one wider than the grid on some screen takes the whol
 nothing (the check warns), and AMP pages ignore it: their grid fits as many equal columns as there is room for. In the
 designer it is **Column span**, in the properties of anything directly inside a grid.
 
+**By page width**, under Columns and under Column span, opens one row per width: the first value is for the narrowest
+pages, the others from 640, 768, 1024 and 1280 px of page content (`sm`, `md`, `lg`, `xl`). Ticking it on a grid of 4
+starts with 1 column on narrow pages and 4 from 768 px; unticking keeps the widest page's value.
+
 In the designer, **Tabs** in the Toolbox comes with two pages, and **Tab page** adds one to the tabs around the selected
 node (or new tabs when there are none). Click a title to open its page; what you drop on a title goes into that page.
 

@@ -426,6 +426,61 @@ public sealed class DisplayEditor
         node.Tokens = tokens.Count == 0 ? null : JsonSerializer.SerializeToElement(tokens);
     }
 
+    /// <summary>The page widths a token may change at, narrowest first, and from how many pixels each applies.</summary>
+    public static IReadOnlyList<(string Name, int From)> Widths { get; } = [("base", 0), ("sm", 640), ("md", 768), ("lg", 1024), ("xl", 1280)];
+
+    /// <summary>The value a token sets at exactly this width, or null.</summary>
+    public static string? TokenAt(DisplayNode node, string name, string width) =>
+        TokensOf(node)[name] switch
+        {
+            JsonObject o => o[width] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null,
+            JsonValue v when width == "base" && v.TryGetValue<string>(out var s) => s,
+            _ => null
+        };
+
+    /// <summary>The value a token has on a page of this width: the one set there, else at the nearest narrower width.</summary>
+    public static string? TokenOn(DisplayNode node, string name, string width)
+    {
+        string? value = null;
+        foreach (var (at, _) in Widths)
+        {
+            value = TokenAt(node, name, at) ?? value;
+            if (at == width) break;
+        }
+        return value;
+    }
+
+    /// <summary>Sets a token at one width (null or empty: as the narrower width). A token left without values is removed.</summary>
+    public static void SetTokenAt(DisplayNode node, string name, string width, string? value)
+    {
+        var tokens = TokensOf(node);
+        var values = Widths.Select(w => (w.Name, Value: w.Name == width ? value : TokenAt(node, name, w.Name))).Where(w => !string.IsNullOrEmpty(w.Value)).ToList();
+        tokens.Remove(name);
+        if (values.Count > 0) tokens[name] = new JsonObject(values.Select(w => KeyValuePair.Create(w.Name, (JsonNode?)w.Value)));
+        node.Tokens = tokens.Count == 0 ? null : JsonSerializer.SerializeToElement(tokens);
+    }
+
+    /// <summary>
+    /// Makes a count of columns differ by page width, or one value again (the widest page's). Several columns start as
+    /// one on narrow pages and all of them from 768 px; other values start as they are.
+    /// </summary>
+    public static void SetByWidth(DisplayNode node, string name, bool byWidth)
+    {
+        if (byWidth == IsResponsive(node, name)) return;
+        var value = TokenOn(node, name, "xl");
+        if (!byWidth)
+        {
+            SetToken(node, name, value);
+            return;
+        }
+        if (name == "columns" && value is not (null or "1"))
+        {
+            SetTokenAt(node, name, "base", "1");
+            SetTokenAt(node, name, "md", value);
+        }
+        else SetTokenAt(node, name, "base", value ?? "1");
+    }
+
     public static JsonObject TokensOf(DisplayNode node) =>
         node.Tokens is { ValueKind: JsonValueKind.Object } t ? JsonNode.Parse(t.GetRawText())!.AsObject() : [];
 
