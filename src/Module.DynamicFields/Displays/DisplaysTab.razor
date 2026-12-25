@@ -1296,6 +1296,7 @@ else
           @{ var tree = ed.Tree(ed.SourceOf(_device)); }
           <NodeProperties Node="_selected" Field="_field" ReadOnly="@(readOnly || !ed.HasTree(_device))" Changed="Touched"
                           Path="@(_selected is null ? null : ed.PathOf(ed.SourceOf(_device), _selected))" Issues="_issues"
+                          Parent="@(tree is null || _selected is null ? null : DisplayEditor.ParentOf(tree, _selected))"
                           IsRoot="@(tree is not null && ReferenceEquals(tree, _selected))" />
     </div>
   };

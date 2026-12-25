@@ -303,4 +303,31 @@ public class DisplayRulesTests
         bad.ShouldContain("/trees/default/children/1/children/0/kind: A tabs node holds only tab pages");
         bad.ShouldContain("/trees/default/children/1/children/1/label: A tab page needs its title");
     }
+
+    [Fact]
+    public void ANodeInAGridMaySpanItsColumns()
+    {
+        static string Grid(string columns, string span) =>
+            "{ \"kind\": \"grid\"" + columns + ", \"children\": [ { \"kind\": \"value\", \"property\": \"asset\", \"as\": \"image\" }, "
+            + "{ \"kind\": \"value\", \"property\": \"caption\", \"as\": \"text\", \"tokens\": { \"span\": " + span + " } } ] }";
+        const string Four = ", \"tokens\": { \"columns\": \"4\" }", At = "/trees/default/children/1/tokens/span";
+
+        foreach (var span in new[] { "\"3\"", "\"4\"", "\"full\"", "{ \"base\": \"full\", \"md\": \"3\" }" })
+        {
+            var good = CheckImage(WithTree(Grid(Four, span)));
+            good.HasErrors.ShouldBeFalse(Errors(good));
+            good.Warnings.ShouldNotContain(w => w.Path == At);
+            good.Draft.Trees.Default.Nodes![1].Tokens!.ShouldContainKey("span");
+        }
+
+        CheckImage(WithTree(Grid(Four, "\"6\""))).Warnings.ShouldContain(w => w.Path == At && w.Message.StartsWith("It spans 6 columns and its grid has 4"));
+        CheckImage(WithTree(Grid("", "\"3\""))).Warnings.ShouldContain(w => w.Path == At && w.Message.Contains("its grid has 1"));
+        CheckImage(WithTree(Grid(", \"tokens\": { \"columns\": { \"base\": \"1\", \"md\": \"4\" } }", "\"3\""))).Warnings.ShouldNotContain(w => w.Path == At);
+        Errors(CheckImage(WithTree(Grid(Four, "\"13\"")))).ShouldContain($"{At}: Token 'span' is one of");
+        Errors(CheckImage(WithTree(Grid(Four, "{ \"md\": \"wide\" }")))).ShouldContain($"{At}/md: Token 'span' is one of");
+
+        var outside = CheckImage(WithTree(Grid(Four, "\"3\"").Replace("\"grid\"", "\"stack\"")));
+        outside.HasErrors.ShouldBeFalse(Errors(outside));
+        outside.Warnings.ShouldContain(w => w.Path == At && w.Message.StartsWith("A column span works only directly inside a grid"));
+    }
 }

@@ -171,6 +171,9 @@ public static class SkeletonRenderer
             }
         }
 
+        /// <summary>The span of the grid's node being written: its own element reads it before any node inside it is.</summary>
+        private string _span = "";
+
         /// <summary>A layout node: a <c>div</c> with the node's own layout (inline) and tokens, holding its nested nodes.</summary>
         private void Container(DisplayNode node, string layout, string? parent, int depth)
         {
@@ -190,7 +193,11 @@ public static class SkeletonRenderer
             html.Append("<div");
             Common(node, node.Kind);
             html.Append(" style=\"").Append(Item(parent, box: false)).Append(style).Append("\">");
-            foreach (var nested in node.Nodes ?? []) Node(nested, layout, depth + 1);
+            foreach (var nested in node.Nodes ?? [])
+            {
+                _span = layout == NodeKinds.Grid ? GridSpan.BaseStyle(node, nested) : "";
+                Node(nested, layout, depth + 1);
+            }
             html.Append("</div>");
         }
 
@@ -359,10 +366,11 @@ public static class SkeletonRenderer
 
         /// <summary>
         /// How an element sits in a <c>media</c> or <c>row</c> node: the asset at a fixed share beside the text, the text
-        /// (a block or several lines) taking the rest; a single bar keeps its own size.
+        /// (a block or several lines) taking the rest; a single bar keeps its own size. In a grid: the columns it spans.
         /// </summary>
-        private static string Item(string? parent, bool box, bool bar = false) => parent switch
+        private string Item(string? parent, bool box, bool bar = false) => parent switch
         {
+            NodeKinds.Grid => _span,
             NodeKinds.Media => box ? "flex:0 1 18rem;" : "flex:1 1 14rem;min-inline-size:0;",
             NodeKinds.Row when box => "flex:0 0 40%;",
             NodeKinds.Row when !bar => "flex:1 1 10rem;min-inline-size:0;",

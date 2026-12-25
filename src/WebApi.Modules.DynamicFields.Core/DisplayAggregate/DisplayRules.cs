@@ -324,6 +324,8 @@ public static partial class DisplayRules
 
         var id = Id(node, path, state, issues, newId);
         var tokens = Tokens(node.Tokens, $"{path}/tokens", issues);
+        if (tokens?.ContainsKey(SpanToken) == true && parent != DisplayNodeKinds.Grid)
+            issues.Add(new($"{path}/tokens/{SpanToken}", "A column span works only directly inside a grid; here it changes nothing.", Warning: true));
         var condition = node.If is null ? null : Condition(node.If, $"{path}/if", 1, new int[1], issues);
         var property = Trimmed(node.Property);
         var shownAs = Trimmed(node.As);
@@ -398,7 +400,11 @@ public static partial class DisplayRules
 
         var children = new List<DisplayNode>(nested.Count);
         for (var i = 0; i < nested.Count; i++)
+        {
             children.Add(Node(nested[i], $"{path}/children/{i}", depth + 1, device, state, issues, newId, kind));
+            if (kind == DisplayNodeKinds.Grid && TooWide(tokens, children[i].Tokens) is { } wide)
+                issues.Add(new($"{path}/children/{i}/tokens/{SpanToken}", $"It spans {wide.Span} columns and its grid has {wide.Columns}; it takes the whole row.", Warning: true));
+        }
 
         return new DisplayNode
         {
@@ -406,6 +412,23 @@ public static partial class DisplayRules
             Property = property, As = shownAs, Options = options, Placeholder = node.Placeholder, Label = label, Text = text,
             Only = only, Except = except, First = first, Displays = displays, Default = fallback, Limit = node.Limit
         };
+    }
+
+    /// <summary>How many of its grid's columns a node takes: a display's own token, not a style a field offers.</summary>
+    private const string SpanToken = "span";
+
+    /// <summary>The values of <see cref="SpanToken"/>: a count of columns, or the whole row.</summary>
+    public static IReadOnlyList<string> Spans { get; } = [.. StyleVocabulary.Counts, "full"];
+
+    /// <summary>A span wider than the grid, when both are one value for every screen; a grid that says nothing has one column.</summary>
+    private static (int Span, int Columns)? TooWide(IReadOnlyDictionary<string, JsonElement>? grid, IReadOnlyDictionary<string, JsonElement>? node)
+    {
+        if (One(node, SpanToken) is not { } span) return null;
+        var columns = grid?.ContainsKey("columns") == true ? One(grid, "columns") : 1;
+        return span > columns ? (span, columns.Value) : null;
+
+        static int? One(IReadOnlyDictionary<string, JsonElement>? tokens, string name) =>
+            tokens?.GetValueOrDefault(name) is { ValueKind: JsonValueKind.String } v && int.TryParse(v.GetString(), out var n) ? n : null;
     }
 
     private static bool HoldsTabs(DisplayNode node) =>
@@ -432,9 +455,10 @@ public static partial class DisplayRules
         var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var (name, value) in tokens)
         {
-            if (!StyleVocabulary.Values.TryGetValue(name, out var allowed))
+            var allowed = name == SpanToken ? Spans : StyleVocabulary.Values.GetValueOrDefault(name);
+            if (allowed is null)
             {
-                issues.Add(new($"{path}/{name}", $"'{name}' is not a style token; use one of: {string.Join(", ", StyleVocabulary.Values.Keys)}."));
+                issues.Add(new($"{path}/{name}", $"'{name}' is not a style token; use one of: {string.Join(", ", StyleVocabulary.Values.Keys.Append(SpanToken))}."));
                 continue;
             }
             if (value.ValueKind == JsonValueKind.String)

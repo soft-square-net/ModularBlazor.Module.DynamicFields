@@ -77,7 +77,7 @@ and may carry an `if` condition.
 | --- | --- |
 | `stack` | Its children one under another |
 | `row` | Its children side by side; wraps on narrow screens unless told not to |
-| `grid` | Its children in columns (`columns` token, responsive) |
+| `grid` | Its children in columns (`columns` token, responsive). A child may take several of them: its `span` token (below) |
 | `media` | A media child beside a text child (media start or end) |
 | `tabs` | Tabs: a strip of titles and the chosen page under it. It holds only `tab` nodes |
 | `tab` | One tab page: its title is `label` (per language, required), its children stand one under another |
@@ -95,6 +95,21 @@ inside a `link`, show the pages one under another, each under its title.
   { "kind": "tab", "label": { "en": "Photos", "ar": "الصور" }, "if": { "has-value": "image" }, "children": [ { "kind": "value", "property": "image", "as": "image" } ] }
 ] }
 ```
+
+A node directly inside a `grid` may carry a `span` token: how many columns it takes, `1` to `12`, or `full` for the whole
+row (responsive, like `columns`). An image on a quarter and a title on the rest:
+
+```json
+{ "kind": "grid", "tokens": { "columns": "4" }, "children": [
+  { "kind": "value", "property": "image", "as": "image" },
+  { "kind": "value", "property": "headline", "as": "heading", "tokens": { "span": "3" } }
+] }
+```
+
+A span never adds columns: one wider than the grid on some screen takes the whole row there. So with
+`"columns": { "base": "1", "md": "4" }` the same title stands under the image on phones. Outside a grid the token does
+nothing (the check warns), and AMP pages ignore it: their grid fits as many equal columns as there is room for. In the
+designer it is **Column span**, in the properties of anything directly inside a grid.
 
 In the designer, **Tabs** in the Toolbox comes with two pages, and **Tab page** adds one to the tabs around the selected
 node (or new tabs when there are none). Click a title to open its page; what you drop on a title goes into that page.
