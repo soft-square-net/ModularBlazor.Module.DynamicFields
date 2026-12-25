@@ -9,10 +9,12 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Core.DisplayAggregate;
 public static class DisplayNodeKinds
 {
     public const string Stack = "stack", Row = "row", Grid = "grid", Media = "media", Divider = "divider", Link = "link";
+    /// <summary>Tabs, and one page of them: a <c>tab</c> stands only directly in a <c>tabs</c> node, which holds nothing else.</summary>
+    public const string Tabs = "tabs", Tab = "tab";
     public const string Value = "value", Children = "children", Text = "text";
 
     /// <summary>Layout nodes: they arrange their nested nodes (a divider has none).</summary>
-    public static IReadOnlySet<string> Layout { get; } = new HashSet<string>([Stack, Row, Grid, Media, Divider, Link], StringComparer.Ordinal);
+    public static IReadOnlySet<string> Layout { get; } = new HashSet<string>([Stack, Row, Grid, Media, Tabs, Tab, Divider, Link], StringComparer.Ordinal);
 
     /// <summary>Every kind DynamicFields itself knows; any other is a module's custom kind.</summary>
     public static IReadOnlySet<string> BuiltIn { get; } = new HashSet<string>([.. Layout, Value, Children, Text], StringComparer.Ordinal);
@@ -291,7 +293,7 @@ public static partial class DisplayRules
         var state = new TreeState();
         // Ids given by the editor are reserved first, so a new id never takes one further down the tree.
         Reserve(root, state.Ids);
-        return Node(root, TreePath(device), 1, device, state, issues, newId);
+        return Node(root, TreePath(device), 1, device, state, issues, newId, parent: null);
     }
 
     private static void Reserve(DisplayNode node, HashSet<string> ids)
@@ -301,7 +303,7 @@ public static partial class DisplayRules
         foreach (var child in node.Nodes ?? []) Reserve(child, ids);
     }
 
-    private static DisplayNode Node(DisplayNode node, string path, int depth, Device device, TreeState state, List<DisplayIssue> issues, Func<string> newId)
+    private static DisplayNode Node(DisplayNode node, string path, int depth, Device device, TreeState state, List<DisplayIssue> issues, Func<string> newId, string? parent)
     {
         if (node is null)
         {
@@ -329,14 +331,22 @@ public static partial class DisplayRules
 
         // What each kind holds.
         var nested = node.Nodes ?? [];
-        var mayNest = kind is DisplayNodeKinds.Stack or DisplayNodeKinds.Row or DisplayNodeKinds.Grid or DisplayNodeKinds.Media or DisplayNodeKinds.Link || !builtIn;
+        var mayNest = kind is DisplayNodeKinds.Stack or DisplayNodeKinds.Row or DisplayNodeKinds.Grid or DisplayNodeKinds.Media or DisplayNodeKinds.Link
+            or DisplayNodeKinds.Tabs or DisplayNodeKinds.Tab || !builtIn;
         if (!mayNest && node.Nodes is { Count: > 0 })
             issues.Add(new($"{path}/children", kind == DisplayNodeKinds.Children
                 ? "A children node shows the content's children; filter them with only, except, first and displays, not nested nodes."
                 : $"A {kind} node holds no nested nodes."));
+        if (kind == DisplayNodeKinds.Tab && parent != DisplayNodeKinds.Tabs)
+            issues.Add(new($"{path}/kind", "A tab page stands directly in a tabs node."));
+        else if (parent == DisplayNodeKinds.Tabs && kind != DisplayNodeKinds.Tab)
+            issues.Add(new($"{path}/kind", $"A tabs node holds only tab pages; put this {kind} node inside one."));
+        if (kind == DisplayNodeKinds.Link && HoldsTabs(node))
+            issues.Add(new($"{path}/children", "A link can't hold tabs that can be clicked: pages inside it are shown one under another. Move the tabs out of the link.", Warning: true));
         if (kind == DisplayNodeKinds.Media && nested.Count != 2)
             issues.Add(new($"{path}/children", "A media node holds two nodes: the media and the text beside it."));
-        else if (kind is DisplayNodeKinds.Stack or DisplayNodeKinds.Row or DisplayNodeKinds.Grid or DisplayNodeKinds.Link && nested.Count == 0)
+        else if (kind is DisplayNodeKinds.Stack or DisplayNodeKinds.Row or DisplayNodeKinds.Grid or DisplayNodeKinds.Link
+                     or DisplayNodeKinds.Tabs or DisplayNodeKinds.Tab && nested.Count == 0)
             issues.Add(new($"{path}/children", $"This {kind} node is empty; it shows nothing.", Warning: true));
 
         if (kind == DisplayNodeKinds.Value)
@@ -350,9 +360,12 @@ public static partial class DisplayRules
                 issues.Add(new($"{path}/property", $"A {kind} node binds no property."));
             if (shownAs is not null) issues.Add(new($"{path}/as", "Only a value node has 'as'."));
             if (node.Placeholder is not null) issues.Add(new($"{path}/placeholder", "Only a value node has a placeholder."));
-            if (node.Label is not null) issues.Add(new($"{path}/label", "Only a value node (a yes/no badge) has a label."));
+            if (node.Label is not null && kind != DisplayNodeKinds.Tab)
+                issues.Add(new($"{path}/label", "Only a value node (a yes/no badge) and a tab page have a label."));
         }
-        var label = Languages(node.Label, $"{path}/label", "A badge label", TextMaxLength, required: false, issues);
+        var label = kind == DisplayNodeKinds.Tab
+            ? Languages(node.Label, $"{path}/label", "A tab page needs its title", TextMaxLength, required: true, issues)
+            : Languages(node.Label, $"{path}/label", "A badge label", TextMaxLength, required: false, issues);
 
         IReadOnlyDictionary<string, string>? text = null;
         if (kind == DisplayNodeKinds.Text) text = Languages(node.Text, $"{path}/text", "A text node needs its words", TextMaxLength, required: true, issues);
@@ -385,7 +398,7 @@ public static partial class DisplayRules
 
         var children = new List<DisplayNode>(nested.Count);
         for (var i = 0; i < nested.Count; i++)
-            children.Add(Node(nested[i], $"{path}/children/{i}", depth + 1, device, state, issues, newId));
+            children.Add(Node(nested[i], $"{path}/children/{i}", depth + 1, device, state, issues, newId, kind));
 
         return new DisplayNode
         {
@@ -394,6 +407,9 @@ public static partial class DisplayRules
             Only = only, Except = except, First = first, Displays = displays, Default = fallback, Limit = node.Limit
         };
     }
+
+    private static bool HoldsTabs(DisplayNode node) =>
+        (node?.Nodes ?? []).Any(n => n is not null && (n.Kind?.Trim() == DisplayNodeKinds.Tabs || HoldsTabs(n)));
 
     private static string Id(DisplayNode node, string path, TreeState state, List<DisplayIssue> issues, Func<string> newId)
     {

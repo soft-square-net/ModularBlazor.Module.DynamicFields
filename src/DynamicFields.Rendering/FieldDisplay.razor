@@ -8,7 +8,7 @@
 @if (_catalog is not null)
 {
     <DisplayView Content="Content" Catalog="_catalog" Display="@Display" Device="Device" Culture="@Culture" Mode="Mode"
-                 HeadingLevel="HeadingLevel" Sources="Sources ?? CascadedSources" Page="Page" Registry="Registry" Preview="Preview" Design="Design" DesignLabel="DesignLabel"
+                 HeadingLevel="HeadingLevel" Sources="Sources ?? CascadedSources" Page="Page" Registry="Registry" Preview="Preview" Design="Design" DesignLabel="DesignLabel" DesignSelected="@DesignSelected"
                  RichText="RichText" />
 }
 else if (_failed && Preview)
@@ -28,6 +28,7 @@ else if (_failed && Preview)
     [Parameter] public bool Preview { get; set; }
     [Parameter] public bool Design { get; set; }
     [Parameter] public Func<string, string>? DesignLabel { get; set; }
+    [Parameter] public string? DesignSelected { get; set; }
     [Parameter] public IRenderCatalog? Catalog { get; set; }
     [Parameter] public DisplayNodeRegistry? Registry { get; set; }
 

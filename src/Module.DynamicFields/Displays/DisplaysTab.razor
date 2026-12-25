@@ -817,14 +817,15 @@ else
   /// <summary>A node dragged on the canvas (<paramref name="dragged"/>) or a Toolbox item (<paramref name="item"/>) dropped by a target.</summary>
   private void Drop(DisplayEditor ed, DisplayNode tree, DisplayNode? dragged, string? item, DisplayNode target, string? position)
   {
-    var inside = position == "inside" && DisplayEditor.MayNest(target.Kind);
+    var (kind, property) = item?.Split(':', 2) is [var k, var p] ? (k, (string?)p) : (item, null);
+    // Anything but a page dropped beside a tab page (on its title, say) goes into that page.
+    var inside = (position == "inside" || target.Kind == "tab" && (dragged?.Kind ?? kind) != "tab") && DisplayEditor.MayNest(target.Kind);
     var parent = inside ? target : DisplayEditor.ParentOf(tree, target) ?? tree;
     var index = inside || ReferenceEquals(parent, target) ? int.MaxValue / 2
       : parent.Children!.ToList().IndexOf(target) + (position == "after" ? 1 : 0);
     if (dragged is null)
     {
-      if (item is null || DisplayEditor.Count(tree) >= DisplayEditor.MaxNodes) return;
-      var (kind, property) = item.Split(':', 2) is [var k, var p] ? (k, (string?)p) : (item, null);
+      if (kind is null || DisplayEditor.Count(tree) >= DisplayEditor.MaxNodes) return;
       dragged = ed.Add(_device, parent, kind, property, ShownAs(kind, property));
     }
     else if (ReferenceEquals(dragged, target)) return;
@@ -1277,7 +1278,7 @@ else
                 <div class="mud-canvas__content">
                   <div class="df-preview-frame" lang="@_language" dir="@(_language == "ar" ? "rtl" : "ltr")">
                     <FieldDisplay @key="PreviewKey" Content="PreviewRoot" Display="@ed.Key" Device="_device" Culture="@_language" Mode="_mode"
-                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" Design="true" DesignLabel="DesignLabel" />
+                            Catalog="PreviewContent.Catalog(_field, ed)" Sources="PreviewSources" Page="PreviewPage" Preview="true" Design="true" DesignLabel="DesignLabel" DesignSelected="@_selected?.Id" />
                   </div>
                 </div>
               </div>

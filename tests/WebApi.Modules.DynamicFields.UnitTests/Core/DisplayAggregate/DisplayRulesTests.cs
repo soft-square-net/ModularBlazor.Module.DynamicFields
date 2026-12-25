@@ -275,4 +275,32 @@ public class DisplayRulesTests
         DisplayRules.IsKey("List").ShouldBeFalse();
         Should.Throw<DomainException>(() => DisplayRules.CheckKey("card.x"));
     }
+
+    [Fact]
+    public void TabsHoldOnlyTitledTabPages()
+    {
+        var good = CheckImage(WithTree("""
+            { "kind": "tabs", "children": [
+              { "kind": "tab", "label": { "en": "Photo", "ar": "الصورة" }, "children": [ { "kind": "value", "property": "asset", "as": "image" } ] },
+              { "kind": "tab", "label": { "en": "Words" }, "children": [ { "kind": "value", "property": "caption", "as": "text" } ] } ] }
+            """));
+        good.HasErrors.ShouldBeFalse(Errors(good));
+        good.Draft.Trees.Default.Nodes![0].Label!["ar"].ShouldBe("الصورة");
+
+        var linked = CheckImage(WithTree("""
+            { "kind": "link", "children": [ { "kind": "stack", "children": [
+              { "kind": "tabs", "children": [ { "kind": "tab", "label": { "en": "A" }, "children": [ { "kind": "divider" } ] } ] } ] } ] }
+            """));
+        linked.HasErrors.ShouldBeFalse(Errors(linked));
+        linked.Warnings.ShouldContain(w => w.Path == "/trees/default/children" && w.Message.StartsWith("A link can't hold tabs"));
+
+        var bad = Errors(CheckImage(WithTree("""
+            { "kind": "stack", "children": [
+              { "kind": "tab", "label": { "en": "Alone" }, "children": [ { "kind": "divider" } ] },
+              { "kind": "tabs", "children": [ { "kind": "divider" }, { "kind": "tab", "children": [ { "kind": "divider" } ] } ] } ] }
+            """)));
+        bad.ShouldContain("/trees/default/children/0/kind: A tab page stands directly in a tabs node.");
+        bad.ShouldContain("/trees/default/children/1/children/0/kind: A tabs node holds only tab pages");
+        bad.ShouldContain("/trees/default/children/1/children/1/label: A tab page needs its title");
+    }
 }

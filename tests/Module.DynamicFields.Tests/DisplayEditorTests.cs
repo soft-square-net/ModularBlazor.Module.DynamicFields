@@ -330,4 +330,67 @@ public class DisplayEditorTests
             return output.ToHtmlString();
         });
     }
+
+    // ───────────── tabs ─────────────
+
+    private static DisplayEditor Empty() => new("tabs", null, null, new DisplayTrees { Default = new DisplayNode { Kind = "stack" } });
+
+    [Fact]
+    public void Tabs_come_with_two_pages_and_a_page_joins_the_tabs_around_it()
+    {
+        var editor = Empty();
+        var tabs = editor.Add(RM.Device.Default, null, "tabs");
+        tabs.Children!.Select(p => p.Kind).ShouldBe(["tab", "tab"]);
+        tabs.Children!.ShouldAllBe(p => p.Label!.ContainsKey("en") && p.Label.ContainsKey("ar"));
+
+        var words = editor.Add(RM.Device.Default, tabs, "text"); // on the tabs: into the first page
+        DisplayEditor.ParentOf(tabs, words).ShouldBe(tabs.Children!.First());
+        var page = editor.Add(RM.Device.Default, words, "tab"); // from deep inside: after the page it is in
+        page.Kind.ShouldBe("tab");
+        tabs.Children!.ToList().IndexOf(page).ShouldBe(1);
+
+        var other = editor.Add(RM.Device.Default, null, "tab"); // no tabs around: new ones
+        other.Kind.ShouldBe("tabs");
+        other.Children!.Count.ShouldBe(2);
+        foreach (var each in other.Children!) editor.Add(RM.Device.Default, each, "divider");
+        foreach (var each in tabs.Children!.Where(p => p.Children is null)) editor.Add(RM.Device.Default, each, "divider");
+        editor.Title["en"] = "Tabs";
+        Check("post.news", editor).Errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_page_moves_between_tabs_but_never_out_of_them()
+    {
+        var editor = Empty();
+        var root = editor.Tree(RM.Device.Default)!;
+        var one = editor.Add(RM.Device.Default, null, "tabs");
+        var two = editor.Add(RM.Device.Default, null, "tabs");
+        var line = editor.Add(RM.Device.Default, null, "divider");
+        var page = one.Children!.First();
+
+        editor.MoveTo(RM.Device.Default, page, root, 0).ShouldBeFalse();
+        one.Children!.ShouldContain(page);
+        editor.MoveTo(RM.Device.Default, page, two.Children!.First(), 0).ShouldBeTrue(); // onto a page: after it
+        two.Children!.ToList().IndexOf(page).ShouldBe(1);
+        editor.MoveTo(RM.Device.Default, line, two, 0).ShouldBeTrue(); // tabs hold only pages: into the first
+        two.Children!.First().Children!.ShouldBe([line]);
+        editor.MoveTo(RM.Device.Default, two, page, 0).ShouldBeFalse(); // not into itself
+    }
+
+    [Fact]
+    public void Changing_to_tabs_and_back_keeps_what_was_held()
+    {
+        var editor = Empty();
+        var row = editor.Add(RM.Device.Default, null, "row");
+        var words = editor.Add(RM.Device.Default, row, "text");
+        editor.Add(RM.Device.Default, row, "divider");
+
+        DisplayEditor.ChangeKind(row, "tabs");
+        row.Children!.Select(p => p.Kind).ShouldBe(["tab", "tab"]);
+        row.Children!.First().Children!.ShouldBe([words]);
+
+        DisplayEditor.ChangeKind(row, "stack");
+        row.Children!.ShouldAllBe(p => p.Kind == "stack" && p.Label == null);
+        DisplayEditor.Walk(row).ShouldContain(words);
+    }
 }

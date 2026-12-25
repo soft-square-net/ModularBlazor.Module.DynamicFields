@@ -4,7 +4,7 @@
   The outline of one device's tree: every node with its kind and what it shows. Click a node to select it (the property
   grid edits it). Add a node inside the selected one (or after it, when it holds none), remove it, move it with ↑↓ or
   Alt+↑/↓, or drag it: onto the top of a row puts it before that node, the bottom after it, the middle of a layout node
-  (stack, row, grid, media, link) inside it at its end (drag to nest). Nodes the API found a problem with are marked, with the message as their tooltip.
+  (stack, row, grid, media, tabs, tab page, link) inside it at its end (drag to nest). Nodes the API found a problem with are marked, with the message as their tooltip.
 *@
 
 <div class="df-outline">
@@ -113,6 +113,7 @@
     "text" => node.Text is { Count: > 0 } t ? (DisplayEditor.TextIn(t, Lang) ?? t.Values.First()) : "",
     "children" => node.Only is { Count: > 0 } only ? L["only {0}", string.Join(", ", only)]
       : node.Except is { Count: > 0 } except ? L["except {0}", string.Join(", ", except)] : L["all"],
+    "tab" => DisplayEditor.TextIn(node.Label, Lang) ?? node.Label?.Values.FirstOrDefault() ?? "",
     "link" => node.Property is { } p ? L["to {0}", Field.Property(p)?.Label ?? p] : L["to the content's page"],
     _ => node.Children is { Count: > 0 } c ? L["{0} nodes", c.Count] : ""
   };
@@ -184,7 +185,8 @@
     EndDrag();
     if (ReadOnly || dragged is null || ReferenceEquals(dragged, target) || Editor.Tree(Device) is not { } tree) return;
     bool moved;
-    if (where == "inside" && nests)
+    // Anything but a page dropped beside a tab page goes into that page.
+    if (nests && (where == "inside" || target.Kind == "tab" && dragged.Kind != "tab"))
       moved = Editor.MoveTo(Device, dragged, target, int.MaxValue / 2);
     else
     {
