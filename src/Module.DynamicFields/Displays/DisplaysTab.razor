@@ -12,8 +12,8 @@
 @using soft.square.net.DynamicFields.Rendering.Starters
 @using RM = soft.square.net.DynamicFields.Rendering.Model
 @*
-  The field builder's Displays tab (docs/displays.md, "Editing"): the field's displays (add one, copy a starter display,
-  rename, delete), and for the one selected a device switcher, the outline of that device's tree, the property grid of
+  The field builder's Displays tab (docs/displays.md, "Editing"): the field's displays (customize a built-in one, add
+  one, rename, delete), and for the one selected a device switcher, the outline of that device's tree, the property grid of
   the selected node and a live preview with <FieldDisplay>, from sample values or a post's, in each device and language.
   Changes stay in the browser until "Save draft" (checked by the API; its errors show on the nodes); "Publish" makes the
   draft the next revision (permission dynamicfields.displays). Earlier revisions can be looked at and copied back.
@@ -75,6 +75,7 @@ else
   private DisplayEditor? _editor;
   private DisplayDetailDto? _detail;
   private string? _savedSignature;
+  private string? _openedSignature; // as it was opened: a new display nobody changed yet can be left without asking
   private int _revision; // 0: the draft; else a published revision shown read-only
   private DisplayEditor? _draftWhileViewing;
   private RM.Device _device = RM.Device.Default;
@@ -135,6 +136,42 @@ else
     return (node.Nodes ?? []).All(n => Fits(n, field));
   }
 
+  /// <summary>
+  /// The built-in displays offered with a Customize button, those this tenant has no display of its own for: what pages
+  /// use today (the field's starter displays that fit it). A field the library doesn't know has none: the ones made for
+  /// the starter posts that fit it (<see cref="BorrowedStarters"/>).
+  /// </summary>
+  private IReadOnlyList<StarterDisplay> BuiltIn => _field is null ? [] : [.. BuiltInFor(_field)
+    .Where(s => s.Key != _editor?.Key && _list.All(d => d.Key != s.Key))];
+
+  /// <summary>The field has no starter displays: pages show it with the plain starter layout, and the built-in ones offered are other posts'.</summary>
+  private bool BorrowedStarters => _field is not null && StarterDisplays.All.All(s => s.Field != _field.Key);
+
+  /// <summary>A field's built-in displays in the order they are offered: lists, then the page and its formats, then the rest.</summary>
+  public static IReadOnlyList<StarterDisplay> BuiltInFor(RM.RenderField field)
+  {
+    var known = StarterDisplays.All.Where(s => s.Field == field.Key).ToList();
+    var from = known.Count > 0 ? known
+      : StarterDisplays.All.Where(s => StarterDisplays.Posts.Contains(s.Field)).OrderBy(s => Array.IndexOf(StarterDisplays.Posts, s.Field)).ToList();
+    return [.. from.Where(s => Fits(s.Trees.Default, field)).DistinctBy(s => s.Key)
+      .OrderBy(s => s.Key switch { "card" => 0, "teaser" => 1, "list-item" => 2, "full" => 3, _ => IsPage(s.Key) ? 4 : 5 })];
+  }
+
+  /// <summary>A display of the post's own page: <c>full</c> or a format of it.</summary>
+  private static bool IsPage(string key) => key == StarterFormats.Standard || key.StartsWith(StarterFormats.Prefix, StringComparison.Ordinal);
+
+  /// <summary>What a built-in display is for, in the user's language; null for one the library does not describe.</summary>
+  private string? AboutOf(string key) =>
+    (StarterListDisplays.All.FirstOrDefault(d => d.Key == key)?.Description ?? StarterFormats.Find(key)?.Description) is { } about
+      ? DisplayEditor.TextIn(about.ToDictionary(), System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) : null;
+
+  /// <summary>Opens this tenant's own copy of a built-in display, under the same key. Nothing is saved until the user saves it.</summary>
+  private async Task CustomizeAsync(StarterDisplay starter)
+  {
+    if (_field is null || Busy || !await LeaveAsync()) return;
+    Open(DisplayEditor.From(starter.Key, starter.Title, starter.Trees), null);
+  }
+
   private bool IsKey(string key) =>
     System.Text.RegularExpressions.Regex.IsMatch(key.Trim(), "^[a-z0-9]+(-[a-z0-9]+)*$") && key.Trim().Length <= 64
     && _list.All(d => d.Key != key.Trim()) && _editor?.Key != key.Trim();
@@ -190,20 +227,22 @@ else
     _editor = editor;
     _detail = detail;
     _savedSignature = detail is null ? null : editor.Signature();
+    _openedSignature = editor.Signature();
     _revision = 0;
     _draftWhileViewing = null;
     _issues = detail?.Warnings ?? [];
     _confirmDelete = false;
     if (!VisibleDevices.Contains(_device)) _device = RM.Device.Default;
     _selected = editor.Tree(editor.SourceOf(_device));
-    _mode = editor.Key == "full" ? RenderMode.Page : RenderMode.List;
+    _mode = IsPage(editor.Key) ? RenderMode.Page : RenderMode.List;
     _edits++;
   }
 
   /// <summary>Leaving a display with unsaved changes asks first (the browser's own confirm).</summary>
   private async Task<bool> LeaveAsync()
   {
-    if (!Dirty && (_detail is not null || _editor is null)) return true;
+    if (_editor is null || !Dirty && _detail is not null) return true;
+    if (_detail is null && _editor.Signature() == _openedSignature) return true;
     return await Js.InvokeAsync<bool>("confirm", new object?[] { L["Leave {0} without saving its changes?", _editor!.Key].Value });
   }
 
@@ -593,6 +632,7 @@ else
 
   private string EmptyText => _loading ? L["Loading…"]
     : _field is null ? L["Publish the field first: displays are checked against its published versions."]
+    : BuiltIn.Count > 0 ? L["Nothing open yet. Choose what to change in the middle, or in the Displays list."]
     : L["Choose a display, or add one: from the field's starter layout or as a copy of a starter display."];
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -862,7 +902,7 @@ else
     <aside class="df-displays-list mud-paper mud-elevation-1 mn-card" aria-label="@L["Displays of this field"]">
     <h2 class="mud-typography mud-typography-subtitle1">@L["Displays"] <span class="mn-muted df-count">@_list.Count</span></h2>
     <p class="mud-typography mud-typography-body2 mn-muted">@L["Templates that show this field's content: a card in a list, a teaser, the full page."]</p>
-    @if (_list.Count == 0 && !_loading)
+    @if (_list.Count == 0 && !_loading && BuiltIn.Count == 0 && _editor is null)
     {
       <p class="mud-typography mud-typography-body2 mn-muted">@L["None yet: pages use the starter display of a key when there is one, else the starter layout."]</p>
     }
@@ -889,6 +929,8 @@ else
         <li><span class="df-display-item is-selected"><strong>@TitleOf(open.Title, open.Key)</strong> <code>@open.Key</code> <span class="mn-chip df-warn">@L["not saved"]</span></span></li>
       }
     </ul>
+
+    @if (!_loading) { @BuiltInList }
 
     <details class="df-new-display" open="@_newOpen">
       <summary @onclick="() => _newOpen = !_newOpen" @onclick:preventDefault>@L["＋ New display"]</summary>
@@ -920,6 +962,34 @@ else
       }
     </details>
 </aside>
+  };
+
+  /// <summary>The built-in displays, each with a Customize button: in the Displays list, and in the preview while nothing is open.</summary>
+  private RenderFragment BuiltInList => __builder =>
+  {
+    var offered = BuiltIn;
+    if (offered.Count == 0) return;
+    <section class="df-builtin" aria-label="@L["Built-in displays"]">
+      <h3 class="mud-typography mud-typography-subtitle2">@L["Built-in displays"]</h3>
+      <p class="mud-typography mud-typography-body2 mn-muted">@(BorrowedStarters
+        ? L["This field has no built-in displays of its own: pages show it in a plain layout. Start from one of these. Nothing changes on the site until you publish."]
+        : L["What the site uses now. Customize one to make your own copy; nothing changes on the site until you publish."])</p>
+      <ul class="df-builtin-items">
+        @foreach (var starter in offered)
+        {
+          var s = starter;
+          var name = TitleOf(s.Title.ToDictionary(), s.Key);
+          <li @key="s.Key" class="df-builtin-item">
+            <div class="df-builtin-text">
+              <strong>@name</strong> <code dir="ltr">@s.Key</code>
+              @if (AboutOf(s.Key) is { Length: > 0 } about) { <span class="mn-muted">@about</span> }
+            </div>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@Busy"
+                    aria-label="@L["Customize {0}", name]" @onclick="() => CustomizeAsync(s)">@L["Customize"]</button>
+          </li>
+        }
+      </ul>
+    </section>
   };
 
   private RenderFragment ToolbarView => __builder =>
@@ -1143,6 +1213,15 @@ else
 
   private RenderFragment PreviewPane => __builder =>
   {
+    if (!_loading && _field is not null && _editor is null && (BuiltIn.Count > 0 || _list.Count > 0))
+    {
+      <div class="df-start">
+        <h2 class="mud-typography mud-typography-h6">@L["What do you want to change?"]</h2>
+        @if (_list.Count > 0) { <p class="mud-typography mud-typography-body2 mn-muted">@L["Open one of your displays from the Displays list, or customize a built-in one."]</p> }
+        @BuiltInList
+      </div>
+      return;
+    }
     if (_loading || _field is null || _editor is not { } ed) { <p class="mud-typography mud-typography-body2 mn-muted df-pane-empty">@EmptyText</p> return; }
     var readOnly = _revision > 0;
     <div class="df-dock-panel df-dock-preview">

@@ -479,6 +479,9 @@ The same definition is edited in two places.
 ### The field builder's Displays tab
 
 - A list of the field's displays: add, copy from a starter, rename, delete.
+- The **built-in displays** the field's pages use now, each with **Customize**: it opens this tenant's own copy under the
+  same key. They are in the list, and in the preview while nothing is open. A field the starter library doesn't know is
+  offered the starter posts' displays that fit it.
 - An outline of the tree (add a node, drag to nest, remove) and a property grid for the selected node: *as*, options,
   tokens, condition.
 - A **device switcher** (Default, Mobile, Tablet, Desktop, AMP), with "Copy the Default tree into this device" and
