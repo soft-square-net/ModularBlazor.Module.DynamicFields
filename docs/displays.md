@@ -80,7 +80,7 @@ and may carry an `if` condition.
 | `grid` | Its children in columns (`columns` token, responsive) |
 | `media` | A media child beside a text child (media start or end) |
 | `divider` | A line between parts |
-| `link` | Wraps its children in a link to the content's page (or to a URL value) |
+| `link` | Wraps its children in a link to the content's page (or to a URL value). Terms, authors, files and links inside it are text: HTML has no link in a link |
 
 ### Value nodes
 

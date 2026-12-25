@@ -137,6 +137,8 @@ public sealed class DisplayView : ComponentBase
     private sealed class Walker(DisplayView view, RenderTreeBuilder b, RichTextHooks hooks)
     {
         private int _seq;
+        // Above 0 inside a link: what would link by itself (a term, an author, a file) is its text there. HTML has no link in
+        // a link; a browser ends the outer one at the inner, and the rest of a card would open nothing.
         private int _inLink;
         private int _childDepth; // inside a child content's own display: its nodes are not the designed ones
         private bool Designing => view.Design && _childDepth == 0;
@@ -239,6 +241,7 @@ public sealed class DisplayView : ComponentBase
                     break;
                 case NodeKinds.Link:
                     var href = node.Property is { } urlKey ? Values.Text(Values.Get(scope.Content.Content, urlKey)) : LinkOf(scope);
+                    if (_inLink > 0) href = null;
                     b.OpenElement(_seq++, href is null ? "span" : "a");
                     if (href is not null) b.AddAttribute(_seq++, "href", href);
                     Common(node, node.Kind);
@@ -445,9 +448,12 @@ public sealed class DisplayView : ComponentBase
                         if (WithdrawnAsset.From(item) is { } gone) Withdrawn(node, scope, shownAs, gone, attributes);
                         else if (_sources.File(Values.Id(item)) is { } file)
                         {
-                            b.OpenElement(_seq++, "a");
-                            b.AddAttribute(_seq++, "href", file.Url);
-                            b.AddAttribute(_seq++, "download", file.Name ?? "");
+                            b.OpenElement(_seq++, _inLink > 0 ? "span" : "a");
+                            if (_inLink == 0)
+                            {
+                                b.AddAttribute(_seq++, "href", file.Url);
+                                b.AddAttribute(_seq++, "download", file.Name ?? "");
+                            }
                             Common(node, NodeKinds.Value, new(attributes));
                             b.AddContent(_seq++, Values.Localized(node.Label, _culture) ?? file.Name ?? p.Label);
                             b.CloseElement();
@@ -460,8 +466,8 @@ public sealed class DisplayView : ComponentBase
                     foreach (var item in Values.Items(value))
                         if (Values.Text(item) is { Length: > 0 } url)
                         {
-                            b.OpenElement(_seq++, "a");
-                            b.AddAttribute(_seq++, "href", url);
+                            b.OpenElement(_seq++, _inLink > 0 ? "span" : "a");
+                            if (_inLink == 0) b.AddAttribute(_seq++, "href", url);
                             if (shownAs == "embed") attributes["data-df-embed"] = "";
                             Common(node, NodeKinds.Value, new(attributes));
                             b.AddContent(_seq++, Values.Localized(node.Label, _culture) ?? url);
@@ -788,7 +794,7 @@ public sealed class DisplayView : ComponentBase
             foreach (var concept in items)
             {
                 b.OpenElement(_seq++, "li");
-                if (concept.Url is { Length: > 0 } url)
+                if (concept.Url is { Length: > 0 } url && _inLink == 0)
                 {
                     b.OpenElement(_seq++, "a");
                     b.AddAttribute(_seq++, "href", url);
@@ -936,7 +942,7 @@ public sealed class DisplayView : ComponentBase
             for (var i = 0; i < people.Count; i++)
             {
                 if (i > 0) b.AddContent(_seq++, Values.IsRtl(_culture) ? "، " : ", ");
-                if (people[i].Url is { Length: > 0 } url)
+                if (people[i].Url is { Length: > 0 } url && _inLink == 0)
                 {
                     b.OpenElement(_seq++, "a");
                     b.AddAttribute(_seq++, "href", url);
