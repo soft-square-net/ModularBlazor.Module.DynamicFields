@@ -19,6 +19,8 @@ public static class NodeKindCatalog
         new("row", "Row", true),
         new("grid", "Grid", true),
         new("media", "Media and text", true),
+        new("tabs", "Tabs", true),
+        new("tab", "Tab page", true),
         new("link", "Link", true),
         new("divider", "Divider", false),
         new("value", "Value", false),
@@ -72,7 +74,8 @@ public static class NodeKindCatalog
     /// <summary>The tokens worth offering on a kind first (the rest fold under "More tokens").</summary>
     public static IReadOnlyList<string> CommonTokens(string? kind, string? shownAs) => kind switch
     {
-        "stack" or "row" => ["spacing", "align", "tone"],
+        "tabs" => ["tone", "width"],
+        "stack" or "row" or "tab" => ["spacing", "align", "tone"],
         "grid" => ["columns", "spacing"],
         "media" => ["spacing", "align"],
         "value" when shownAs == "heading" => ["size", "level", "align", "tone", "foreground"],

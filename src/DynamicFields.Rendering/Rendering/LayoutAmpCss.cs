@@ -20,7 +20,7 @@ public static class LayoutAmpCss
         "[data-df-node][data-mb-spacing=sm]{--mb-gap:.5rem}" +
         "[data-df-node][data-mb-spacing=lg]{--mb-gap:2rem}" +
         "[data-df-node][data-mb-spacing=xl]{--mb-gap:3rem}" +
-        "[data-df-node=stack],[data-df-node=grid]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--mb-gap)}" +
+        "[data-df-node=stack],[data-df-node=grid],[data-df-node=tabs],[data-df-node=tab]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--mb-gap)}" +
         "[data-df-node=grid][data-mb-columns]{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))}" +
         "[data-df-node=row]{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--mb-gap)}" +
         "[data-df-node=row][data-mb-align=center]{justify-content:center}" +
@@ -29,6 +29,8 @@ public static class LayoutAmpCss
         "[data-df-node=media]>*{flex:1 1 14rem;min-inline-size:0}" +
         "[data-df-node=media]>figure,[data-df-node=media]>amp-img,[data-df-node=media]>amp-video{flex:0 1 18rem}" +
         "[data-df-node=divider]{block-size:0;margin-block:var(--mb-gap);margin-inline:0;border:0;border-block-start:1px solid rgba(127,127,127,.35)}" +
+        // Tabs: no switching on AMP, the pages stand one under another, each under its title.
+        "[data-df-tab-label]{margin:0;font-weight:700}" +
         // The text tokens the starter displays' rows use: the bold note label, the small muted date and source line.
         "[data-df-node][data-mb-weight=bold]{font-weight:700}" +
         "[data-df-node][data-mb-size=sm]{font-size:.875rem}" +

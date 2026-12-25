@@ -82,6 +82,12 @@ public sealed class DisplayView : ComponentBase
     /// <summary>With <see cref="Design"/>: the name shown for a node kind (the canvas's selection chip).</summary>
     [Parameter] public Func<string, string>? DesignLabel { get; set; }
 
+    /// <summary>With <see cref="Design"/>: the selected node's id; a <c>tabs</c> node shows the tab page that holds it.</summary>
+    [Parameter] public string? DesignSelected { get; set; }
+
+    /// <summary>On a design canvas: the page last opened of each <c>tabs</c> node, kept while something else is selected.</summary>
+    private readonly Dictionary<string, string?> _openPages = new(StringComparer.Ordinal);
+
     /// <summary>Use the library's starter displays when the tenant has none of a key (default yes).</summary>
     [Parameter] public bool UseStarterDisplays { get; set; } = true;
 
@@ -151,6 +157,7 @@ public sealed class DisplayView : ComponentBase
         private readonly HashSet<DisplayNode> _protected = new(ReferenceEqualityComparer.Instance);
         private bool _h1;
         private bool _lead;
+        private bool _tabStyles;
 
         private Device TreeDevice => view.Device == Device.Amp && !_amp ? Device.Mobile : view.Device;
         private bool Page => view.Mode == RenderMode.Page;
@@ -228,7 +235,10 @@ public sealed class DisplayView : ComponentBase
 
             switch (node.Kind)
             {
-                case NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media:
+                case NodeKinds.Tabs:
+                    TabPages(node, scope);
+                    break;
+                case NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media or NodeKinds.Tab:
                     b.OpenElement(_seq++, "div");
                     Common(node, node.Kind);
                     Nested(node, scope);
@@ -284,12 +294,96 @@ public sealed class DisplayView : ComponentBase
             b.CloseElement();
         }
 
+        /// <summary>
+        /// A <c>tabs</c> node: a strip of titles and the chosen tab page under it. Public pages allow no inline script, so
+        /// a hidden radio button per page does the switching (the arrow keys too) and <see cref="TabsCss"/> shows the chosen
+        /// one. On AMP, and inside a link (which may hold no control), the pages stand one under another, each under its title.
+        /// </summary>
+        private void TabPages(DisplayNode node, Scope scope)
+        {
+            var pages = (node.Nodes ?? []).Where(n => n.Kind == NodeKinds.Tab
+                && ((scope.IsRoot && Page && _protected.Contains(n)) || Values.Matches(n.If, scope.Content.Content))).ToList();
+            if (pages.Count == 0 && !Designing) return;
+            var stacked = _amp || (_inLink > 0 && !Designing);
+
+            b.OpenElement(_seq++, "div");
+            Common(node, NodeKinds.Tabs);
+            if (!stacked && !_tabStyles)
+            {
+                _tabStyles = true;
+                b.AddMarkupContent(_seq++, $"<style>{TabsCss.Web}</style>");
+            }
+            var group = stacked || Designing ? "" : TabGroup(node, scope);
+            var shown = 0;
+            if (Designing && pages.Count > 0)
+            {
+                var tabs = node.Id ?? "";
+                shown = pages.FindIndex(p => Holds(p, view.DesignSelected));
+                if (shown < 0) shown = pages.FindIndex(p => p.Id is not null && p.Id == view._openPages.GetValueOrDefault(tabs));
+                if (shown < 0) shown = 0;
+                view._openPages[tabs] = pages[shown].Id;
+            }
+            for (var i = 0; i < pages.Count; i++)
+            {
+                var title = Values.Localized(pages[i].Label, _culture) is { Length: > 0 } words ? words
+                    : (i + 1).ToString(CultureInfo.InvariantCulture);
+                if (Designing)
+                {
+                    // A closed page is its title here (selecting it, or dropping on it, reaches the page): one element per block.
+                    // The key keeps the title's element while pages open and close: the canvas is still handling the click on it.
+                    b.OpenElement(_seq++, "span");
+                    b.SetKey($"tab-title-{pages[i].Id ?? i.ToString(CultureInfo.InvariantCulture)}");
+                    if (i != shown) Common(pages[i], NodeKinds.Tab, closed: true);
+                    b.AddAttribute(_seq++, "data-df-tab-label", "");
+                    if (i == shown) b.AddAttribute(_seq++, "data-df-tab-active", "");
+                    b.AddContent(_seq++, title);
+                    b.CloseElement();
+                    if (i == shown) Node(pages[i], scope);
+                    continue;
+                }
+                if (stacked) b.OpenElement(_seq++, "p");
+                else
+                {
+                    var id = $"{group}-{i + 1}";
+                    b.OpenElement(_seq++, "input");
+                    b.AddAttribute(_seq++, "type", "radio");
+                    b.AddAttribute(_seq++, "name", group);
+                    b.AddAttribute(_seq++, "id", id);
+                    b.AddAttribute(_seq++, "data-df-tab-input", "");
+                    if (i == 0) b.AddAttribute(_seq++, "checked", true);
+                    b.CloseElement();
+                    b.OpenElement(_seq++, "label");
+                    b.AddAttribute(_seq++, "for", id);
+                }
+                b.AddAttribute(_seq++, "data-df-tab-label", "");
+                b.AddContent(_seq++, title);
+                b.CloseElement();
+                Node(pages[i], scope);
+            }
+            b.CloseElement();
+        }
+
+        private static bool Holds(DisplayNode node, string? id) =>
+            id is { Length: > 0 } && (node.Id == id || (node.Nodes ?? []).Any(n => Holds(n, id)));
+
+        /// <summary>
+        /// The radio group's name: a page may show the same display for many contents, and two groups with one name would
+        /// share a single choice. Made from the content, so a render gives the same markup every time.
+        /// </summary>
+        private static string TabGroup(DisplayNode node, Scope scope)
+        {
+            var content = scope.Content.Content;
+            var key = $"{scope.Content.Field}|{scope.Content.NodeId}|{(content.ValueKind == JsonValueKind.Undefined ? "" : content.GetRawText())}|{node.Id}";
+            var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key));
+            return "df-tabs-" + Convert.ToHexStringLower(hash.AsSpan(0, 6));
+        }
+
         private void Nested(DisplayNode node, Scope scope)
         {
             foreach (var nested in node.Nodes ?? []) Node(nested, scope);
         }
 
-        private void Common(DisplayNode node, string kind, Dictionary<string, object>? extra = null)
+        private void Common(DisplayNode node, string kind, Dictionary<string, object>? extra = null, bool closed = false)
         {
             var attributes = extra ?? new Dictionary<string, object>();
             attributes["data-df-node"] = kind;
@@ -297,12 +391,13 @@ public sealed class DisplayView : ComponentBase
             Tokens.Add(attributes, node.Tokens, _amp);
             if (Designing && node.Id is { Length: > 0 } block)
             {
-                var holds = kind is NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media or NodeKinds.Link;
+                var holds = kind is NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media or NodeKinds.Link
+                    or NodeKinds.Tabs or NodeKinds.Tab;
                 attributes["data-block-id"] = block;
                 attributes["data-block-type"] = kind;
                 if (view.DesignLabel is { } label) attributes["data-block-label"] = label(kind);
                 if (holds) attributes["data-container"] = "true";
-                if (holds && node.Nodes is not { Count: > 0 }) attributes["data-empty"] = "true";
+                if (holds && !closed && node.Nodes is not { Count: > 0 }) attributes["data-empty"] = "true";
                 if (kind == NodeKinds.Text) attributes["data-has-text"] = "true";
             }
             b.AddMultipleAttributes(_seq++, attributes);
@@ -1055,10 +1150,11 @@ public sealed class DisplayView : ComponentBase
             RenderFragment nested = inner =>
             {
                 // Nested nodes render into the component's own builder, with this walk's state.
-                var walker = new Walker(view, inner, hooks) { _h1 = _h1, _lead = _lead, _inLink = _inLink };
+                var walker = new Walker(view, inner, hooks) { _h1 = _h1, _lead = _lead, _inLink = _inLink, _tabStyles = _tabStyles };
                 foreach (var n in node.Nodes ?? []) walker.Node(n, scope);
                 _h1 |= walker._h1;
                 _lead |= walker._lead;
+                _tabStyles |= walker._tabStyles;
             };
             if (kind is null)
             {

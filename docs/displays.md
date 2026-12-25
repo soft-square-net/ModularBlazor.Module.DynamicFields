@@ -79,8 +79,25 @@ and may carry an `if` condition.
 | `row` | Its children side by side; wraps on narrow screens unless told not to |
 | `grid` | Its children in columns (`columns` token, responsive) |
 | `media` | A media child beside a text child (media start or end) |
+| `tabs` | Tabs: a strip of titles and the chosen page under it. It holds only `tab` nodes |
+| `tab` | One tab page: its title is `label` (per language, required), its children stand one under another |
 | `divider` | A line between parts |
 | `link` | Wraps its children in a link to the content's page (or to a URL value). Terms, authors, files and links inside it are text: HTML has no link in a link |
+
+Tabs need no script: a hidden radio button per page does the switching, so they work on public pages and with the arrow
+keys. The first page is open, and every page is in the markup, so search engines read them all and print shows them all.
+A page whose `if` doesn't hold loses its tab too; put a condition on a page whose values may be empty. AMP pages, and tabs
+inside a `link`, show the pages one under another, each under its title.
+
+```json
+{ "kind": "tabs", "children": [
+  { "kind": "tab", "label": { "en": "Story", "ar": "القصة" }, "children": [ { "kind": "value", "property": "body", "as": "rich" } ] },
+  { "kind": "tab", "label": { "en": "Photos", "ar": "الصور" }, "if": { "has-value": "image" }, "children": [ { "kind": "value", "property": "image", "as": "image" } ] }
+] }
+```
+
+In the designer, **Tabs** in the Toolbox comes with two pages, and **Tab page** adds one to the tabs around the selected
+node (or new tabs when there are none). Click a title to open its page; what you drop on a title goes into that page.
 
 ### Value nodes
 

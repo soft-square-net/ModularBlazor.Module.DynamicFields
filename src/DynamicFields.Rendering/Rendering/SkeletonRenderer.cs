@@ -140,7 +140,10 @@ public static class SkeletonRenderer
             if (depth > MaxDepth) return;
             switch (node.Kind)
             {
-                case NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media or NodeKinds.Link:
+                case NodeKinds.Tabs:
+                    TabPages(node, parent, depth);
+                    break;
+                case NodeKinds.Stack or NodeKinds.Row or NodeKinds.Grid or NodeKinds.Media or NodeKinds.Link or NodeKinds.Tab:
                     Container(node, node.Kind, parent, depth);
                     break;
                 case NodeKinds.Divider:
@@ -188,6 +191,25 @@ public static class SkeletonRenderer
             Common(node, node.Kind);
             html.Append(" style=\"").Append(Item(parent, box: false)).Append(style).Append("\">");
             foreach (var nested in node.Nodes ?? []) Node(nested, layout, depth + 1);
+            html.Append("</div>");
+        }
+
+        /// <summary>A <c>tabs</c> node: the titles in a row, then the first page (the one a reader sees first).</summary>
+        private void TabPages(DisplayNode node, string? parent, int depth)
+        {
+            var pages = (node.Nodes ?? []).Where(n => n.Kind == NodeKinds.Tab).ToList();
+            html.Append("<div");
+            Common(node, NodeKinds.Tabs);
+            html.Append(" style=\"").Append(Item(parent, box: false)).Append("display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem\">");
+            html.Append("<div data-df-skel=\"tab-titles\" style=\"display:flex;flex-wrap:wrap;gap:1rem;padding-block-end:.5rem;border-block-end:1px solid rgba(127,127,127,.35)\">");
+            foreach (var page in pages)
+            {
+                var title = Values.Localized(page.Label, options.Culture) ?? "";
+                if (options.Sample && title.Length > 0) Sample("label", title, null, null);
+                else Bar("label", $"{Math.Clamp(title.Length, 4, 24).ToString(CultureInfo.InvariantCulture)}ch", ".9em", null, null);
+            }
+            html.Append("</div>");
+            if (pages.Count > 0) Container(pages[0], NodeKinds.Stack, null, depth + 1);
             html.Append("</div>");
         }
 

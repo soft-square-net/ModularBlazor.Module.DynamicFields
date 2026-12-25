@@ -12,10 +12,11 @@ namespace soft.square.net.DynamicFields.Rendering;
 public static class NodeKinds
 {
     public const string Stack = "stack", Row = "row", Grid = "grid", Media = "media", Divider = "divider", Link = "link";
+    public const string Tabs = "tabs", Tab = "tab";
     public const string Value = "value", Children = "children", Text = "text";
 
     public static IReadOnlySet<string> BuiltIn { get; } =
-        new HashSet<string>([Stack, Row, Grid, Media, Divider, Link, Value, Children, Text], StringComparer.Ordinal);
+        new HashSet<string>([Stack, Row, Grid, Media, Tabs, Tab, Divider, Link, Value, Children, Text], StringComparer.Ordinal);
 
     public static IReadOnlyDictionary<PropertyKind, IReadOnlyList<string>> AsFor { get; } = new Dictionary<PropertyKind, IReadOnlyList<string>>
     {

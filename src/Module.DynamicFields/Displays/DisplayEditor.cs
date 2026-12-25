@@ -117,7 +117,7 @@ public sealed class DisplayEditor
     // ───────────── nodes ─────────────
 
     /// <summary>The kinds that hold nested nodes (a custom kind may too).</summary>
-    public static bool MayNest(string? kind) => kind is "stack" or "row" or "grid" or "media" or "link" || !NodeKindCatalog.IsBuiltIn(kind);
+    public static bool MayNest(string? kind) => kind is "stack" or "row" or "grid" or "media" or "link" or "tabs" or "tab" || !NodeKindCatalog.IsBuiltIn(kind);
 
     public static IEnumerable<DisplayNode> Walk(DisplayNode node)
     {
@@ -142,6 +142,12 @@ public sealed class DisplayEditor
     public DisplayNode Add(RM.Device device, DisplayNode? target, string kind, string? property = null, string? shownAs = null)
     {
         var tree = Tree(device) ?? throw new InvalidOperationException($"{device} has no tree of its own.");
+        var parent = target is null || MayNest(target.Kind) ? target ?? tree : ParentOf(tree, target) ?? tree;
+        if (!MayNest(parent.Kind)) throw new InvalidOperationException($"A {parent.Kind} node holds no nested nodes.");
+        var index = target is null || ReferenceEquals(parent, target) ? int.MaxValue : parent.Children?.ToList().IndexOf(target) + 1 ?? 0;
+        if (kind == "tab" && TabsAround(tree, parent) is null) kind = "tabs"; // a page needs its tabs: they come with two
+        (parent, index) = Place(tree, kind, parent, index)!.Value;
+
         var node = new DisplayNode { Kind = kind, Id = NewId(tree) };
         if (kind == "value")
         {
@@ -153,20 +159,45 @@ public sealed class DisplayEditor
             node.Text = new Dictionary<string, string> { ["en"] = "Text", ["ar"] = "نص" };
         }
 
-        if (target is null || MayNest(target.Kind))
-        {
-            var parent = target ?? tree;
-            if (!MayNest(parent.Kind)) throw new InvalidOperationException($"A {parent.Kind} node holds no nested nodes.");
-            parent.Children = [.. parent.Children ?? [], node];
-        }
-        else
-        {
-            var parent = ParentOf(tree, target) ?? tree;
-            var list = (parent.Children ?? []).ToList();
-            list.Insert(list.IndexOf(target) + 1, node);
-            parent.Children = list;
-        }
+        else if (kind == "tabs") node.Children = [Page(1), Page(2)];
+        else if (kind == "tab") node.Label = PageTitle((parent.Children?.Count ?? 0) + 1);
+
+        var list = (parent.Children ?? []).ToList();
+        list.Insert(Math.Clamp(index, 0, list.Count), node);
+        parent.Children = list;
         return node;
+    }
+
+    private static DisplayNode Page(int number, params DisplayNode[] nodes) => new()
+    {
+        Kind = "tab", Id = "n" + Guid.NewGuid().ToString("N")[..8], Label = PageTitle(number), Children = nodes.Length == 0 ? null : [.. nodes]
+    };
+
+    private static Dictionary<string, string> PageTitle(int number) => new() { ["en"] = $"Tab {number}", ["ar"] = $"تبويب {number}" };
+
+    /// <summary>The tabs node a tab page put at <paramref name="at"/> would join: it, or the nearest one around it.</summary>
+    private static DisplayNode? TabsAround(DisplayNode tree, DisplayNode? at)
+    {
+        while (at is not null && at.Kind != "tabs") at = ParentOf(tree, at);
+        return at;
+    }
+
+    /// <summary>
+    /// Where a node of <paramref name="kind"/> asked for in <paramref name="parent"/> goes, as a tabs node holds only tab
+    /// pages: a page joins the tabs around the place, after the page the place is in (null when there are none), and
+    /// anything else put in tabs goes into their first page.
+    /// </summary>
+    private static (DisplayNode Parent, int Index)? Place(DisplayNode tree, string kind, DisplayNode parent, int index)
+    {
+        if (kind == "tab")
+        {
+            if (parent.Kind == "tabs") return (parent, index);
+            if (TabsAround(tree, parent) is not { } tabs) return null;
+            return (tabs, tabs.Children!.ToList().FindIndex(p => Walk(p).Contains(parent)) + 1);
+        }
+        if (parent.Kind != "tabs") return (parent, index);
+        if (parent.Children is not { Count: > 0 }) parent.Children = [Page(1)];
+        return (parent.Children.First(), int.MaxValue);
     }
 
     /// <summary>Removes a node and what it holds (the root stays: a tree always has one).</summary>
@@ -199,6 +230,8 @@ public sealed class DisplayEditor
     {
         if (Tree(device) is not { } tree || ParentOf(tree, node) is not { } from) return false;
         if (!MayNest(parent.Kind) || Walk(node).Contains(parent)) return false;
+        if (Place(tree, node.Kind!, parent, index) is not { } place || Walk(node).Contains(place.Parent)) return false;
+        (parent, index) = place;
         var oldList = from.Children!.ToList();
         var oldIndex = oldList.IndexOf(node);
         oldList.RemoveAt(oldIndex);
@@ -222,12 +255,17 @@ public sealed class DisplayEditor
     /// <summary>Changes a node's kind, dropping what the new kind doesn't have (nested nodes stay only where it may nest).</summary>
     public static void ChangeKind(DisplayNode node, string kind)
     {
+        // A tabs node holds only tab pages, and a page stands only in one: what it holds changes with it.
+        if (kind == "tabs" && node.Kind != "tabs")
+            node.Children = node.Children is { Count: > 0 } held ? [.. held.Select((n, i) => Page(i + 1, n))] : [Page(1), Page(2)];
+        else if (node.Kind == "tabs" && kind != "tabs")
+            foreach (var page in node.Children ?? []) ChangeKind(page, "stack");
         node.Kind = kind;
         if (kind != "value")
         {
             node.As = null;
             node.Placeholder = null;
-            node.Label = null;
+            if (kind != "tab") node.Label = null;
             if (kind != "link") node.Property = null;
         }
         if (kind != "text") node.Text = null;

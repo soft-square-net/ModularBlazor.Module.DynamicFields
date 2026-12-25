@@ -28,8 +28,8 @@ else
 
     <PropCategory Title="@L["Node"]">
       <PropRow Name="@L["Kind"]" For="np-kind" Issue="@IssueAt("kind")" Description="@L["What the node is: a layout (stack, row, grid, media, link) holds other nodes; a value shows one of the field's values; children shows the content's children."]">
-        <select id="np-kind" class="df-pg__input" disabled="@(ReadOnly || IsRoot && node.Children is { Count: > 0 } && !DisplayEditor.MayNest(node.Kind))" value="@node.Kind" @onchange="e => Change(() => DisplayEditor.ChangeKind(node, e.Value?.ToString() ?? node.Kind!))">
-          @foreach (var k in NodeKindCatalog.BuiltIn)
+        <select id="np-kind" class="df-pg__input" disabled="@(ReadOnly || node.Kind == "tab" || IsRoot && node.Children is { Count: > 0 } && !DisplayEditor.MayNest(node.Kind))" value="@node.Kind" @onchange="e => Change(() => DisplayEditor.ChangeKind(node, e.Value?.ToString() ?? node.Kind!))">
+          @foreach (var k in NodeKindCatalog.BuiltIn.Where(k => k.Name != "tab" || node.Kind == "tab"))
           {
             <option value="@k.Name">@L[k.Label]</option>
           }
@@ -121,6 +121,20 @@ else
             }
           </select>
         </PropRow>
+      </PropCategory>
+    }
+
+    @if (node.Kind == "tab")
+    {
+      <PropCategory Title="@L["Tab title"]">
+        @foreach (var lang in Languages)
+        {
+          var l = lang;
+          <PropRow Name="@LanguageName(l)" For="@($"np-tab-{l}")" Issue="@IssueAt("label")" Description="@L["The words on the tab. AMP pages show every tab page, one under another, each under its title."]">
+            <input id="@($"np-tab-{l}")" class="df-pg__input" dir="@(l == "ar" ? "rtl" : "ltr")" disabled="@ReadOnly" value="@DisplayEditor.TextIn(node.Label, l)"
+                   @onchange="e => Change(() => node.Label = SetText(node.Label, l, e.Value?.ToString()))" />
+          </PropRow>
+        }
       </PropCategory>
     }
 
