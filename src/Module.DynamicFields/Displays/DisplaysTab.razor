@@ -19,6 +19,9 @@
   draft the next revision (permission dynamicfields.displays). Earlier revisions can be looked at and copied back.
 *@
 
+@* Another page, a reload or a closed window would drop the unsaved changes too: ask there as well. *@
+<Microsoft.AspNetCore.Components.Routing.NavigationLock ConfirmExternalNavigation="Unsaved" OnBeforeInternalNavigation="ConfirmLeavingPageAsync" />
+
 <div class="df-designer">
 @if (_panels.Count > 0)
 {
@@ -238,11 +241,21 @@ else
     _edits++;
   }
 
-  /// <summary>Leaving a display with unsaved changes asks first (the browser's own confirm).</summary>
-  private async Task<bool> LeaveAsync()
+  /// <summary>The open display has changes that leaving it would drop. A new one nobody changed yet has none.</summary>
+  private bool Unsaved => _editor is not null && (_detail is null ? _editor.Signature() != _openedSignature : Dirty);
+
+  private async Task ConfirmLeavingPageAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
   {
-    if (_editor is null || !Dirty && _detail is not null) return true;
-    if (_detail is null && _editor.Signature() == _openedSignature) return true;
+    if (!await LeaveAsync()) context.PreventNavigation();
+  }
+
+  /// <summary>
+  /// Leaving a display with unsaved changes asks first (the browser's own confirm); false: the user stays. The field
+  /// builder asks it too before it shows another tab, which drops this component and what it holds.
+  /// </summary>
+  public async Task<bool> LeaveAsync()
+  {
+    if (!Unsaved) return true;
     return await Js.InvokeAsync<bool>("confirm", new object?[] { L["Leave {0} without saving its changes?", _editor!.Key].Value });
   }
 

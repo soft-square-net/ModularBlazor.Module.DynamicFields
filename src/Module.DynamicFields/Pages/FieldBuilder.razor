@@ -63,8 +63,8 @@
   {
     var type = TypeOf(_s.SchemaType);
     <div class="df-tabs" role="tablist" aria-label="@L["Views of the field"]">
-      <button type="button" role="tab" aria-selected="@(_tab == Tab.Builder ? "true" : "false")" class="df-tab @(_tab == Tab.Builder ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Builder">@L["Builder"]</button>
-      <button type="button" role="tab" aria-selected="@(JsonTab ? "true" : "false")" class="df-tab @(JsonTab ? "df-tab-on" : "")" @onclick="OpenJson">@L["JSON"]</button>
+      <button type="button" role="tab" aria-selected="@(_tab == Tab.Builder ? "true" : "false")" class="df-tab @(_tab == Tab.Builder ? "df-tab-on" : "")" @onclick="OpenBuilderAsync">@L["Builder"]</button>
+      <button type="button" role="tab" aria-selected="@(JsonTab ? "true" : "false")" class="df-tab @(JsonTab ? "df-tab-on" : "")" @onclick="OpenJsonAsync">@L["JSON"]</button>
       @if (_detail is { } withDisplays)
       {
         <button type="button" role="tab" aria-selected="@(_tab == Tab.Displays ? "true" : "false")" class="df-tab @(_tab == Tab.Displays ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Displays"
@@ -73,7 +73,7 @@
     </div>
     @if (_tab == Tab.Displays && _detail is { } fieldForDisplays)
     {
-      <DisplaysTab FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" />
+      <DisplaysTab @ref="_displays" FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" />
     }
     else if (JsonTab)
     {
@@ -1415,8 +1415,19 @@
 
   // ------------------------------------------------------------------ JSON tab
 
-  private void OpenJson()
+  private DisplaysTab? _displays;
+
+  /// <summary>Another tab drops the Displays tab and its open display: unsaved changes there ask first.</summary>
+  private async Task<bool> LeaveDisplaysAsync() => !OnDisplays || _displays is null || await _displays.LeaveAsync();
+
+  private async Task OpenBuilderAsync()
   {
+    if (await LeaveDisplaysAsync()) _tab = Tab.Builder;
+  }
+
+  private async Task OpenJsonAsync()
+  {
+    if (JsonTab || !await LeaveDisplaysAsync()) return;
     _jsonText = JsonSerializer.Serialize(_s!.ToDraft(), Json);
     _tab = Tab.Json;
   }
