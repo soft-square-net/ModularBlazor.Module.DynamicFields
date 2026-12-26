@@ -68,6 +68,9 @@ public static class NodeKindCatalog
         "fontSize" => "Font size",
         "rows" => "Rows",
         "weight" => "Font weight",
+        "radius" => "Border radius",
+        "shadow" => "Shadow",
+        "textShadow" => "Text shadow",
         _ => token
     };
 
@@ -79,7 +82,7 @@ public static class NodeKindCatalog
         "grid" => ["columns", "spacing"],
         "media" => ["spacing", "align"],
         "value" when shownAs == "heading" => ["size", "level", "align", "tone", "foreground"],
-        "value" when shownAs is "image" or "video" or "video-player" => ["aspect", "width"],
+        "value" when shownAs is "image" or "video" or "video-player" => ["aspect", "width", "radius", "shadow"],
         "value" or "text" => ["size", "tone", "align", "foreground"],
         _ => ["spacing", "tone"]
     };

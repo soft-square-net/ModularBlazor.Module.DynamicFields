@@ -748,7 +748,9 @@
                         title="@string.Join(", ", pr.Values)">＋ @pr.Label</button>
               }
               <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddCustomStyle">@L["Add a custom style"]</button>
-            </div>            break;
+            </div>
+            <CustomClassesPart State="_s" Changed="() => { }" />
+            break;
 
           case StepId.Structure:
             <p class="mud-typography mud-typography-body2 mn-muted">

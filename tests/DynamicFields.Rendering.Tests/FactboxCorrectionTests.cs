@@ -148,6 +148,16 @@ public sealed class FactboxCorrectionTests
     }
 
     [Fact]
+    public void Amp_pages_get_the_corners_and_shadows_they_use_and_no_others()
+    {
+        var css = LayoutAmpCss.For("""<figure data-mb-radius="2xl" data-mb-shadow="xs"></figure><p data-mb-text-shadow="2xs" data-mb-radius="nope"></p>""");
+
+        css.ShouldBe("[data-mb-radius=\"2xl\"]{border-radius:1rem}[data-mb-shadow=\"xs\"]{box-shadow:0 1px 2px 0 rgb(0 0 0/.05)}"
+            + "[data-mb-text-shadow=\"2xs\"]{text-shadow:0 1px 0 rgb(0 0 0/.15)}"
+            + "[data-mb-radius]>amp-img,[data-mb-radius]>amp-video,[data-mb-radius]>amp-iframe{border-radius:inherit;overflow:hidden}");
+    }
+
+    [Fact]
     public void A_web_page_gets_no_amp_css_and_an_amp_page_without_layout_nodes_gets_none_of_it()
     {
         PageDocument.Write(Page("en", Device.Default, kinds: ["correction"])).ShouldNotContain("amp-custom");

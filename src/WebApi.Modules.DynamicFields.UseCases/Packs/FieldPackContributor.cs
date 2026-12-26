@@ -466,7 +466,7 @@ public sealed class FieldPackContributor(
 
     private static FieldDraft DraftOf(FieldSnapshot s) => new(s.Title, s.SchemaType, s.CanBeRoot, s.Properties, s.Style,
         [.. s.Children.Select(c => new ChildRule(c.FieldKey, c.Min, c.Max, c.SchemaProperty))], s.Description, s.EditorDialog, s.Groups,
-        s.UrlPrefix, s.FormModes, s.DefaultFormMode, s.SeoDefaults, s.Migration);
+        s.UrlPrefix, s.FormModes, s.DefaultFormMode, s.SeoDefaults, s.Migration, s.CustomClasses);
 
     /// <summary>
     /// A pack's migration spec as this tenant's: it starts from the field's newest version here (the pack's numbers are the

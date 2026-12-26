@@ -124,7 +124,7 @@ public sealed class FieldDefinition : AggregateRoot<int>, ITenantOwned
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == Key ? number : publishedChildren[c.FieldKey], c.Min, c.Max, c.SchemaProperty))],
             draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri, draft.FormModes, draft.DefaultFormMode,
-            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration, starterUpgrade);
+            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration, starterUpgrade, draft.CustomClasses);
 
         var version = new FieldVersion(snapshot, publishedBy, now);
         _versions.Add(version);

@@ -54,6 +54,7 @@ public sealed class StarterTextsTests
         var presets = StylePresets.All.Where(p => p.Type == StyleType.Token).ToList();
         var missing = presets.Select(p => p.Label)
             .Concat(presets.SelectMany(p => p.Values).Select(StyleChoice.ValueName).OfType<string>())
+            .Concat(presets.Where(p => StyleSets.IsEffect(p.Key)).SelectMany(p => p.Values).Select(StyleChoice.EffectName))
             .Where(key => !arabic.ContainsKey(key))
             .Distinct()
             .ToList();

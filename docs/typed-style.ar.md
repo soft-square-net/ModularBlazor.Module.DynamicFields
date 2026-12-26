@@ -30,9 +30,17 @@ AMP وفي الاستوديو. قد يأتي لاحقاً رمز `custom` بقي
 | `font` | Font | الافتراضي `body` |
 | `fontSize` | Scale | متجاوب، الافتراضي `md` |
 | `weight` | Token | normal، bold؛ متجاوب، الافتراضي `normal`، `data-mb-weight` (مشترك منذ 2026-12-08) |
+| `radius` | Token | استدارة الزوايا: none، xs، sm، md، lg، xl، 2xl، 3xl، 4xl، full؛ متجاوب، `data-mb-radius` |
+| `shadow` | Token | الظل: none، 2xs، xs، sm، md، lg، xl، 2xl؛ متجاوب، `data-mb-shadow` |
+| `textShadow` | Token | ظل النص: none، 2xs، xs، sm، md، lg؛ متجاوب، `data-mb-text-shadow` |
 | `columns` | Count | متجاوب، الافتراضي 3 |
 | `rows` | Count | متجاوب |
 | `width`، `spacing`، `tone`، `level`، `aspect`، `layout`، `size` | Token | كما كانت |
+
+`radius` و`shadow` و`textShadow` هي أدوات Tailwind نفسها (`rounded-*` و`shadow-*` و`text-shadow-*`) بالأسماء والقيم ذاتها، من
+`design-tokens.json` في MudTail. يكتب المُصيِّر السمة لا الصنف (`data-mb-radius="lg"` يبدو مثل `rounded-lg`)، فيمكن أن تختلف
+القيمة حسب حجم الشاشة وتعمل في AMP، ويعرض المحرر اسم الصنف بجانب كل قيمة. والصورة الموضوعة مباشرة داخل كتلة مستديرة
+الزوايا تأخذ استدارتها.
 
 ## النموذج والواجهة البرمجية
 
@@ -63,6 +71,25 @@ AMP وفي الاستوديو. قد يأتي لاحقاً رمز `custom` بقي
 و`fontSize` و`rows`، و`columns` من 1 إلى 12. رموز العرض الحالية لم تتغير. تكتب `DynamicFields.Rendering` القيمة
 `foreground` على هيئة `data-mb-fg`، و`background` على هيئة `data-mb-bg`، و`fontSize` على هيئة `data-mb-font-size`. يعرض
 تبويب طرق العرض عيّنة اللون أو الخط والمنتقي لرموز اللون والخط.
+
+## أصناف CSS
+
+لكل ما ترسمه طريقة العرض صنف مأخوذ من مفاتيحه، فيصل إليه ملف أنماط الموقع دون أي إعداد:
+
+| العنصر | الصنف | مثال |
+|---|---|---|
+| محتوى الحقل | مفتاح الحقل، مع `-` مكان كل نقطة | `post.news` ← `post-news` |
+| إحدى قيمه | الصنف السابق ثم `-` ثم مفتاح القيمة كما كُتب | `headline` ← `post-news-headline` |
+
+```html
+<article class="post-news news-lead" data-df-field="post.news">
+  <h1 class="post-news-headline" data-df-property="headline">…</h1>
+```
+
+تضيف **أصناف CSS مخصصة**، في آخر خطوة النمط، أصنافًا بعد الصنف الافتراضي، للحقل كله ولكل قيمة (`customClasses` في المسودة،
+أسماء تفصل بينها مسافات، 20 على الأكثر وطول كل منها 64 حرفًا). وهي تتبع إصدار الحقل: المحتوى المصنوع بإصدار أقدم يبقى على
+أصناف ذلك الإصدار. أما الأصناف الافتراضية فلا تحتاج إلى إصدار جديد. ولا يفعل الصنف شيئًا إلا إذا عرّفه ملف أنماط الموقع؛
+ويمكن كتابة أسماء Tailwind (`md:w-1/2`) على أن يوفّرها الموقع. وتُرفض الأسماء المحجوزة لـ AMP (`-amp-…` و`i-amp…`).
 
 ## المنتقيات
 

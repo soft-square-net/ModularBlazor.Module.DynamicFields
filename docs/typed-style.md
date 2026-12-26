@@ -28,9 +28,17 @@ dark theme, works in AMP and in the Studio. A `custom` token with a checked hex 
 | `font` | Font | default `body` |
 | `fontSize` | Scale | responsive, default `md` |
 | `weight` | Token | normal, bold; responsive, default `normal`, `data-mb-weight` (shared since 2026-12-08) |
+| `radius` | Token | Border radius: none, xs, sm, md, lg, xl, 2xl, 3xl, 4xl, full; responsive, `data-mb-radius` |
+| `shadow` | Token | Shadow: none, 2xs, xs, sm, md, lg, xl, 2xl; responsive, `data-mb-shadow` |
+| `textShadow` | Token | Text shadow: none, 2xs, xs, sm, md, lg; responsive, `data-mb-text-shadow` |
 | `columns` | Count | responsive, default 3 |
 | `rows` | Count | responsive |
 | `width`, `spacing`, `tone`, `level`, `aspect`, `layout`, `size` | Token | as before |
+
+`radius`, `shadow` and `textShadow` are Tailwind's `rounded-*`, `shadow-*` and `text-shadow-*` utilities: the same names
+and the same values, from MudTail's `design-tokens.json`. The renderer writes the attribute, not the class
+(`data-mb-radius="lg"` looks like `rounded-lg`), so a value can differ per screen size and works on AMP; editors show the
+class name next to each value. A picture directly inside a rounded block takes its corners.
 
 ## The model and the API
 
@@ -62,6 +70,26 @@ Display node tokens use the same vocabulary (`StyleVocabulary.Values`), which no
 `font`, `fontSize` and `rows`, and `columns` 1..12. Existing display tokens are unchanged. `DynamicFields.Rendering`
 writes `foreground` as `data-mb-fg`, `background` as `data-mb-bg` and `fontSize` as `data-mb-font-size`. The Displays tab
 shows a swatch or font sample and the picker for color and font tokens.
+
+## CSS classes
+
+Everything a display draws has a class made from its keys, so a site's stylesheet can reach it without any setting:
+
+| What | Class | Example |
+|---|---|---|
+| A field's content | the field's key, `-` for each dot | `post.news` → `post-news` |
+| One of its values | that, `-`, the value's key as written | `headline` → `post-news-headline` |
+
+```html
+<article class="post-news news-lead" data-df-field="post.news">
+  <h1 class="post-news-headline" data-df-property="headline">…</h1>
+```
+
+**Custom classes**, at the end of the Style step, adds more after the default one, for the whole field and for each value
+(`customClasses` in the draft, names separated by spaces, at most 20 of 64 characters). They belong to the field version:
+content made with an older version keeps that version's. The default classes need no new version. A class does something
+only when the site's stylesheet defines it; Tailwind's names (`md:w-1/2`) can be written, but the site must ship them.
+Names that AMP reserves (`-amp-…`, `i-amp…`) are refused.
 
 ## Pickers
 

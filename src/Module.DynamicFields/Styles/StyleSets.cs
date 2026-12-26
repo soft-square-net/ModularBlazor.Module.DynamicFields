@@ -63,6 +63,25 @@ public static class StyleSets
     /// <summary>The CSS font family of a theme font token, for a sample.</summary>
     public static string FontFamily(string font) => $"var(--mb-font-{font}, {FallbackFont(font)})";
 
+    /// <summary>Whether a token is a corner or shadow scale: shown with a sample, and by its Tailwind class.</summary>
+    public static bool IsEffect(string? token) => EffectOf(token) is not null;
+
+    /// <summary>The Tailwind class a corner or shadow value stands for (<c>radius: lg</c> is <c>rounded-lg</c>); null for other tokens and values.</summary>
+    public static string? TailwindClass(string? token, string value) =>
+        EffectOf(token) is { } e && e.Scale.ContainsKey(value) ? $"{e.Class}-{value}" : null;
+
+    /// <summary>The CSS that shows a corner (one, enlarged) or shadow value on a sample; null for other tokens and values.</summary>
+    public static string? EffectStyle(string? token, string value) =>
+        EffectOf(token) is { } e && e.Scale.TryGetValue(value, out var css) ? $"{e.Property}:var(--mb-{StyleTable.AttributeOf(token!)}-{value}, {css})" : null;
+
+    private static (string Class, string Property, IReadOnlyDictionary<string, string> Scale)? EffectOf(string? token) => token switch
+    {
+        "radius" => ("rounded", "border-start-start-radius", ThemeScale.Radius),
+        "shadow" => ("shadow", "box-shadow", ThemeScale.Shadow),
+        "textShadow" => ("text-shadow", "text-shadow", ThemeScale.TextShadow),
+        _ => null
+    };
+
     private static string PaletteOf(string color) => ThemeColors.PaletteVariable.GetValueOrDefault(color, "--mud-palette-text-primary");
 
     private static string FallbackFont(string font) => font switch

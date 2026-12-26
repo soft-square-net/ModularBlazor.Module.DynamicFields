@@ -37,7 +37,8 @@ internal sealed record MigrationTarget(FieldSnapshot From, FieldShape To, FieldS
     private static FieldSnapshot Provisional(string key, int number, FieldDraft d) =>
         new(key, number, d.Title, d.Description, d.SchemaType, d.CanBeRoot, d.Properties, d.Style,
             [.. d.Children.Select(c => new PinnedChild(c.FieldKey, 0, c.Min, c.Max, c.SchemaProperty))], d.EditorDialog, d.Groups,
-            d.CanBeRoot ? d.UrlPrefix : null, FieldDialect.Uri, d.FormModes, d.DefaultFormMode, d.CanBeRoot ? d.SeoDefaults : null);
+            d.CanBeRoot ? d.UrlPrefix : null, FieldDialect.Uri, d.FormModes, d.DefaultFormMode, d.CanBeRoot ? d.SeoDefaults : null,
+            CustomClasses: d.CustomClasses);
 }
 
 /// <summary>

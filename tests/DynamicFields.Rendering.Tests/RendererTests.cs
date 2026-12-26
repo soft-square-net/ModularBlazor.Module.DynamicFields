@@ -76,6 +76,29 @@ public sealed class RendererTests
         System.Text.RegularExpressions.Regex.Count(Page(TestData.News("en"), TestData.Catalog(), device: device, mode: mode).Html, @"\sdata-mb-page\b")
             .ShouldBe(marked ? 1 : 0);
 
+    /// <summary>post.news is post-news, its headline post-news-headline, and so for each block; the custom classes come after.</summary>
+    [Theory]
+    [InlineData(Device.Default)]
+    [InlineData(Device.Amp)]
+    public void Fields_and_values_have_their_default_and_custom_classes(Device device)
+    {
+        var catalog = TestData.Catalog();
+        var news = catalog.Field("post.news", 1)!;
+        catalog.Add(news with
+        {
+            CustomClasses = "lead lead <x>",
+            Properties = [.. news.Properties.Select(p => p.Key == "headline" ? p with { CustomClasses = "big md:w-1/2" } : p)]
+        });
+        var body = SeoFacts.Body(Page(TestData.News("en"), catalog, device: device).Html);
+
+        body.QuerySelector("[data-df-field='post.news']")!.ClassName.ShouldBe("post-news lead");
+        body.QuerySelector("h1")!.ClassName.ShouldBe("post-news-headline big md:w-1/2");
+        var values = body.QuerySelectorAll("[data-df-property]");
+        values.Length.ShouldBeGreaterThan(5);
+        values.ShouldAllBe(e => e.ClassList.Any(c => c.EndsWith("-" + e.GetAttribute("data-df-property"), StringComparison.Ordinal)));
+        body.QuerySelectorAll("[data-df-field^='block.']").ShouldAllBe(e => e.ClassList.Contains(e.GetAttribute("data-df-field")!.Replace('.', '-')));
+    }
+
     [Fact]
     public void Typed_tokens_are_written_as_their_stylesheet_attributes()
     {
@@ -83,7 +106,8 @@ public sealed class RendererTests
         catalog.Add("post.news", 1, "full", Display("full", Tree("""
             { "kind": "stack", "id": "p", "tokens": { "background": "surface", "rows": { "base": "2", "md": "3" } }, "children": [
               { "kind": "value", "id": "a", "property": "author", "as": "text",
-                "tokens": { "foreground": "brand-1", "font": "serif", "fontSize": { "base": "sm", "lg": "4xl" }, "weight": "bold", "unknown": "x" } } ] }
+                "tokens": { "foreground": "brand-1", "font": "serif", "fontSize": { "base": "sm", "lg": "4xl" }, "weight": "bold", "unknown": "x",
+                  "radius": { "base": "lg", "md": "full" }, "shadow": "md", "textShadow": "sm" } } ] }
             """)));
         var body = SeoFacts.Body(Page(TestData.News("en"), catalog).Html);
 
@@ -97,6 +121,10 @@ public sealed class RendererTests
         author.GetAttribute("data-mb-font-size").ShouldBe("sm");
         author.GetAttribute("data-mb-font-size-lg").ShouldBe("4xl");
         author.GetAttribute("data-mb-weight").ShouldBe("bold");
+        author.GetAttribute("data-mb-radius").ShouldBe("lg");
+        author.GetAttribute("data-mb-radius-md").ShouldBe("full");
+        author.GetAttribute("data-mb-shadow").ShouldBe("md");
+        author.GetAttribute("data-mb-text-shadow").ShouldBe("sm");
         author.GetAttribute("data-mb-foreground").ShouldBeNull();
         author.GetAttribute("data-mb-unknown").ShouldBeNull();
     }

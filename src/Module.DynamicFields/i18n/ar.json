@@ -536,6 +536,15 @@
   "Font": "الخط",
   "Font size": "حجم الخط",
   "Font weight": "سماكة الخط",
+  "Border radius": "استدارة الزوايا",
+  "Shadow": "الظل",
+  "Text shadow": "ظل النص",
+  "Extra small": "صغير جدًا",
+  "Extra small 2": "صغير جدًا 2",
+  "Extra large 2": "كبير جدًا 2",
+  "Extra large 3": "كبير جدًا 3",
+  "Extra large 4": "كبير جدًا 4",
+  "Fully round": "مستدير بالكامل",
   "Rows": "الصفوف",
   "\"full\" is the whole form": "\"full\" هو النموذج الكامل",
   "(no label)": "(بلا تسمية)",
@@ -1417,5 +1426,11 @@
   "Redo": "إعادة",
   "Pattern": "النمط",
   "short, long, relative (\"2 hours ago\") or formatted (your own pattern).": "short (قصير) أو long (طويل) أو relative (نسبي: «منذ ساعتين») أو formatted (بنمط تكتبه أنت).",
-  "A .NET date pattern, in the page's language; empty: MM/dd/yyyy hh:mm tt.": "نمط تاريخ .NET، بلغة الصفحة؛ فارغ: MM/dd/yyyy hh:mm tt."
+  "A .NET date pattern, in the page's language; empty: MM/dd/yyyy hh:mm tt.": "نمط تاريخ .NET، بلغة الصفحة؛ فارغ: MM/dd/yyyy hh:mm tt.",
+  "Custom classes": "أصناف CSS مخصصة",
+  "Default class": "الصنف الافتراضي",
+  "Applies to": "ينطبق على",
+  "The whole field": "الحقل كله",
+  "'{0}' cannot be a CSS class.": "لا يصلح «{0}» اسمًا لصنف CSS.",
+  "CSS classes on the page, separated by spaces. The default class is always written; yours come after it. The site's stylesheet must define them.": "أصناف CSS في الصفحة، تفصل بينها مسافات. يُكتب الصنف الافتراضي دائمًا وتأتي أصنافك بعده. ويجب أن يعرّفها ملف أنماط الموقع."
 }

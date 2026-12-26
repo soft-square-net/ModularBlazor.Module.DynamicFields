@@ -144,7 +144,7 @@
     "articleBody": "Line 4 opened today.\n\nThe stations"
   },
   "withdrawn": [
-    "<amp-layout data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"en\" dir=\"ltr\" role=\"img\" aria-label=\"Image withdrawn\" layout=\"responsive\" width=\"1200\" height=\"675\" data-df-node=\"value\" data-df-id=\"lead\" data-mb-width=\"wide\"><div aria-hidden=\"true\">Image withdrawn</div></amp-layout>",
-    "<amp-layout data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"en\" dir=\"ltr\" role=\"img\" aria-label=\"Image withdrawn\" layout=\"responsive\" width=\"900\" height=\"1200\" data-df-node=\"value\" data-df-id=\"image\"><div aria-hidden=\"true\">Image withdrawn</div></amp-layout>"
+    "<amp-layout class=\"post-news-image\" data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"en\" dir=\"ltr\" role=\"img\" aria-label=\"Image withdrawn\" layout=\"responsive\" width=\"1200\" height=\"675\" data-df-node=\"value\" data-df-id=\"lead\" data-mb-width=\"wide\"><div aria-hidden=\"true\">Image withdrawn</div></amp-layout>",
+    "<amp-layout class=\"block-image-image\" data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"en\" dir=\"ltr\" role=\"img\" aria-label=\"Image withdrawn\" layout=\"responsive\" width=\"900\" height=\"1200\" data-df-node=\"value\" data-df-id=\"image\"><div aria-hidden=\"true\">Image withdrawn</div></amp-layout>"
   ]
 }

@@ -5590,6 +5590,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("migration")]
         public FieldMigrationSpec? Migration { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("customClasses")]
+        public string? CustomClasses { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -5740,6 +5743,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
         [System.Text.Json.Serialization.JsonPropertyName("width")]
         public int? Width { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("customClasses")]
+        public string? CustomClasses { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -5814,6 +5820,9 @@ namespace soft.square.net.WebApi.Modules.DynamicFields.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("starterUpgrade")]
         public StarterUpgradeNote? StarterUpgrade { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("customClasses")]
+        public string? CustomClasses { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

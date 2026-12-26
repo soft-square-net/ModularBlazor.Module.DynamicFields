@@ -247,7 +247,18 @@ public static partial class FieldRules
         var migration = FieldMigrationRules.CheckShape(draft.Migration);
 
         return new FieldDraft(title, draft.SchemaType!, draft.CanBeRoot, properties, style, children, description, dialog, groups, urlPrefix,
-            formModes, defaultFormMode, seoDefaults, migration);
+            formModes, defaultFormMode, seoDefaults, migration, CheckClasses(draft.CustomClasses, "The field"));
+    }
+
+    /// <summary>Custom classes, each once with one space between; null when there are none.</summary>
+    private static string? CheckClasses(string? classes, string owner)
+    {
+        var names = CssClasses.Split(classes);
+        if (names.Count == 0) return null;
+        if (names.Count > CssClasses.MaxCount) throw new DomainException($"{owner} has at most {CssClasses.MaxCount} custom classes.");
+        if (CssClasses.Invalid(classes) is { } bad)
+            throw new DomainException($"{owner}: '{bad}' cannot be a CSS class. A class has letters, digits, '-' and '_' (e.g. news-lead), at most {CssClasses.MaxLength} characters.");
+        return string.Join(' ', names);
     }
 
     /// <summary>
@@ -418,7 +429,8 @@ public static partial class FieldRules
         return p with { Key = key, Label = label, HelpText = help, SchemaProperty = schemaProperty, Options = options,
             Translatable = textual ? p.Translatable : null, Lookup = lookup, Accept = accept, Group = group, Index = index,
             UnitId = unitId, Widget = widget, Picker = picker, Reference = reference, Embed = embed, TermScheme = termScheme,
-            Default = defaultValue, Format = format, Width = width };
+            Default = defaultValue, Format = format, Width = width,
+            CustomClasses = CheckClasses(p.CustomClasses, $"Property '{key}'") };
     }
 
     /// <summary>

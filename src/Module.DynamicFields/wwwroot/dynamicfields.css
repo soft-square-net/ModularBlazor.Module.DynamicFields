@@ -131,6 +131,8 @@
 .df-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 
 /* What it can contain: a table of fields and counts. */
+.df-classes { margin-top: 24px; }
+.df-classes td code { overflow-wrap: anywhere; }
 .df-children { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
 .df-children th { text-align: start; font-size: 0.75rem; font-weight: 600; letter-spacing: .02em; color: var(--mud-palette-text-secondary); padding: 4px 8px; }
 .df-children td { padding: 6px 8px; border-top: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.2)); vertical-align: middle; }
@@ -349,6 +351,9 @@ select.df-pg__input option { background: var(--mud-palette-surface, #fff); color
 .df-swatch { flex: none; inline-size: 20px; block-size: 20px; border-radius: 4px; border: 1px solid var(--mud-palette-lines-inputs, rgba(127,127,127,.5)); }
 .df-swatch--none { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--mud-palette-lines-default, rgba(127,127,127,.3)) 4px 5px); }
 .df-font-sample { flex: none; inline-size: 2em; text-align: center; font-size: 1rem; }
+.df-effect-sample { flex: none; display: grid; place-items: center; inline-size: 28px; block-size: 28px; margin: 4px; font-size: 1rem; background: var(--mud-palette-surface, #fff); border: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3)); }
+/* One corner only, so the large radii still look different in a small box. */
+.df-effect-sample--corner { border-width: 0; border-block-start: 2px solid currentColor; border-inline-start: 2px solid currentColor; background: none; inline-size: 34px; block-size: 34px; }
 .df-style-choice__pick { flex: none; white-space: nowrap; }
 .df-type-set { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0 0; padding: 0; border: 0; }
 .df-type-set legend { padding: 0; margin-block-end: 4px; }
