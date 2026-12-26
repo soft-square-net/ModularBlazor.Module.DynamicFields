@@ -28,9 +28,17 @@ dark theme, works in AMP and in the Studio. A `custom` token with a checked hex 
 | `font` | Font | default `body` |
 | `fontSize` | Scale | responsive, default `md` |
 | `weight` | Token | normal, bold; responsive, default `normal`, `data-mb-weight` (shared since 2026-12-08) |
+| `radius` | Token | Border radius: none, xs, sm, md, lg, xl, 2xl, 3xl, 4xl, full; responsive, `data-mb-radius` |
+| `shadow` | Token | Shadow: none, 2xs, xs, sm, md, lg, xl, 2xl; responsive, `data-mb-shadow` |
+| `textShadow` | Token | Text shadow: none, 2xs, xs, sm, md, lg; responsive, `data-mb-text-shadow` |
 | `columns` | Count | responsive, default 3 |
 | `rows` | Count | responsive |
 | `width`, `spacing`, `tone`, `level`, `aspect`, `layout`, `size` | Token | as before |
+
+`radius`, `shadow` and `textShadow` are Tailwind's `rounded-*`, `shadow-*` and `text-shadow-*` utilities: the same names
+and the same values, from MudTail's `design-tokens.json`. The renderer writes the attribute, not the class
+(`data-mb-radius="lg"` looks like `rounded-lg`), so a value can differ per screen size and works on AMP; editors show the
+class name next to each value. A picture directly inside a rounded block takes its corners.
 
 ## The model and the API
 

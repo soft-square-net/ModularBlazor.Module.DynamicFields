@@ -1,3 +1,7 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using soft.square.net.DesignTokens;
+
 namespace soft.square.net.DynamicFields.Rendering;
 
 /// <summary>
@@ -11,7 +15,7 @@ namespace soft.square.net.DynamicFields.Rendering;
 /// AMP-safe: no <c>!important</c>, no <c>@import</c>, attribute selectors only, logical properties so right to left
 /// mirrors. Neutral colours, as an AMP page has no theme palette. Under 2 KB of the 75,000 bytes AMP allows.
 /// </remarks>
-public static class LayoutAmpCss
+public static partial class LayoutAmpCss
 {
     /// <summary>The layout nodes: the gap from <c>data-mb-spacing</c> (else md), stack, grid, row, media and divider, and a few text tokens.</summary>
     public const string Layout =
@@ -46,8 +50,37 @@ public static class LayoutAmpCss
         "[data-df-note=update]{border-inline-start-color:#1976d2}" +
         "[data-df-box] p{margin:0}";
 
-    /// <summary>What a page body needs: the layout rules when it has a layout node, the box rules when it has a box.</summary>
+    /// <summary>What a page body needs: the layout rules when it has a layout node, the box rules when it has a box, and the corners and shadows it uses.</summary>
     public static string For(string html) =>
         (html.Contains("data-df-node=", StringComparison.Ordinal) ? Layout : "")
-        + (html.Contains("data-df-box=", StringComparison.Ordinal) ? Boxes : "");
+        + (html.Contains("data-df-box=", StringComparison.Ordinal) ? Boxes : "")
+        + Effects(html);
+
+    /// <summary>
+    /// The radius, shadow and text shadow rules of the values the body carries (Tailwind's scales, the design tokens'),
+    /// and no others: the whole table is 24 rules and a page uses a few. Media directly inside a rounded block takes its corners.
+    /// </summary>
+    private static string Effects(string html)
+    {
+        var css = new StringBuilder();
+        var rounded = false;
+        foreach (var (name, value) in EffectAttribute().Matches(html).Select(m => (m.Groups[1].Value, m.Groups[2].Value)).Distinct()
+                     .OrderBy(e => e.Item1, StringComparer.Ordinal).ThenBy(e => e.Item2, StringComparer.Ordinal))
+        {
+            var (property, scale) = name switch
+            {
+                "radius" => ("border-radius", ThemeScale.Radius),
+                "shadow" => ("box-shadow", ThemeScale.Shadow),
+                _ => ("text-shadow", ThemeScale.TextShadow)
+            };
+            if (!scale.TryGetValue(value, out var written)) continue;
+            css.Append($"[data-mb-{name}=\"{value}\"]{{{property}:{written}}}");
+            rounded |= name == "radius";
+        }
+        if (rounded) css.Append("[data-mb-radius]>amp-img,[data-mb-radius]>amp-video,[data-mb-radius]>amp-iframe{border-radius:inherit;overflow:hidden}");
+        return css.ToString();
+    }
+
+    [GeneratedRegex("\\sdata-mb-(radius|shadow|text-shadow)=\"([a-z0-9]+)\"")]
+    private static partial Regex EffectAttribute();
 }

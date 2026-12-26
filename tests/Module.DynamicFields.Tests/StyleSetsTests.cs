@@ -48,6 +48,18 @@ public class StyleSetsTests
         FieldBuilderState.UpgradedType(key, StyleType.Token, values).ToString()
             .ShouldBe(Core.FieldRules.UpgradedType(key, Core.StyleType.Token, values).ToString());
 
+    [Theory]
+    [InlineData("radius", "lg", "rounded-lg", "border-start-start-radius:var(--mb-radius-lg, .5rem)")]
+    [InlineData("shadow", "2xs", "shadow-2xs", "box-shadow:var(--mb-shadow-2xs, 0 1px rgb(0 0 0/.05))")]
+    [InlineData("textShadow", "none", "text-shadow-none", "text-shadow:var(--mb-text-shadow-none, none)")]
+    [InlineData("radius", "huge", null, null)]    // a custom value: a plain token
+    [InlineData("spacing", "lg", null, null)]
+    public void CornersAndShadowsShowTheirTailwindClassAndASample(string token, string value, string? css, string? style)
+    {
+        StyleSets.TailwindClass(token, value).ShouldBe(css);
+        StyleSets.EffectStyle(token, value).ShouldBe(style);
+    }
+
     [Fact]
     public void ATypedRowKeepsTheSetsOrderAndItsDefault()
     {

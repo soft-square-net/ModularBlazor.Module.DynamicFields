@@ -507,7 +507,7 @@
       string label = L[s.Label];
       <div class="mud-input-control df-value @(IssueFor($"/style/{s.Key}") is not null ? "mud-input-error" : "")" @key="style" id="@($"{id}-row")">
         <label class="mud-input-label" for="@id">@label</label>
-        <StyleChoice Id="@id" Type="style.Type" Values="s.Values" Label="@label" @bind-Value="style.Base"
+        <StyleChoice Id="@id" Type="style.Type" Token="@s.Key" Values="s.Values" Label="@label" @bind-Value="style.Base"
                      EmptyText="@(s.Default is { } d ? L["Default ({0})", DefaultName(d)] : L["Default"])" />
         @if (style.Responsive)
         {
@@ -519,7 +519,7 @@
               {
                 <div class="df-breakpoint">
                   <span aria-hidden="true">@point</span>
-                  <StyleChoice Compact="true" Type="style.Type" Values="s.Values" Label="@($"{label} ({point})")"
+                  <StyleChoice Compact="true" Type="style.Type" Token="@s.Key" Values="s.Values" Label="@($"{label} ({point})")"
                                AriaLabel="@($"{label} ({point})")" EmptyText="@L["as smaller"]"
                                Value="@style.PerBreakpoint.GetValueOrDefault(point, "")"
                                ValueChanged="v => style.PerBreakpoint[point] = v" />

@@ -4,7 +4,7 @@
 
 @*
   One style value: a select of the values offered (always there, so the keyboard and screen readers have a plain
-  control), with a swatch for a theme color and an "Aa" sample for a theme font, and a "Choose…" button that opens the
+  control), with a swatch for a theme color, an "Aa" sample for a theme font and a small box for corners and shadows, and a "Choose…" button that opens the
   type's picker (platform/pick-color, platform/pick-font, or a module's that provides picker:color / picker:font) when
   the user's catalog has one. Colors are theme tokens only: the swatch is the theme's color, in light and dark mode.
 *@
@@ -18,6 +18,10 @@
   else if (Type == StyleType.Font)
   {
     <span class="df-font-sample" aria-hidden="true" style="@(Value.Length > 0 ? $"font-family:{StyleSets.FontFamily(Value)}" : null)">Aa</span>
+  }
+  else if (StyleSets.IsEffect(Token))
+  {
+    <span class="df-effect-sample @(Token == "radius" ? "df-effect-sample--corner" : "")" aria-hidden="true" style="@StyleSets.EffectStyle(Token, Value)">@(Token == "textShadow" ? "Aa" : null)</span>
   }
   @if (Compact)
   {
@@ -47,6 +51,9 @@
   [Parameter] public string? Id { get; set; }
 
   [Parameter] public StyleType Type { get; set; } = StyleType.Token;
+
+  /// <summary>The style's key: a corner or shadow scale (radius, shadow, textShadow) shows a sample and its Tailwind classes.</summary>
+  [Parameter] public string? Token { get; set; }
 
   /// <summary>The values offered, in order.</summary>
   [Parameter, EditorRequired] public IReadOnlyList<string> Values { get; set; } = [];
@@ -97,6 +104,7 @@
   /// <summary>What an option shows: a theme color's or font's name, or a token's (none, sm, start, ...), with its token; else the token.</summary>
   private string Name(string value) => (Type, value) switch
   {
+    (StyleType.Token, _) when StyleSets.TailwindClass(Token, value) is { } css => $"{css} ({L[EffectName(value)]})",
     (StyleType.Color, _) or (StyleType.Font, _) when TokenName(value) is { } name => $"{L[name]} ({value})",
     (StyleType.Token, _) when ValueName(value) is { } name => $"{L[name]} ({value})",
     _ => value
@@ -127,6 +135,18 @@
     "standard" => "Standard",
     "auto" => "Auto",
     _ => null
+  };
+
+  /// <summary>The English names of the corner and shadow steps (i18n keys): "full" is a round corner here, not a width.</summary>
+  public static string EffectName(string value) => value switch
+  {
+    "2xs" => "Extra small 2",
+    "xs" => "Extra small",
+    "2xl" => "Extra large 2",
+    "3xl" => "Extra large 3",
+    "4xl" => "Extra large 4",
+    "full" => "Fully round",
+    _ => ValueName(value) ?? value
   };
 
   /// <summary>The English names of the theme colors and fonts (i18n keys).</summary>

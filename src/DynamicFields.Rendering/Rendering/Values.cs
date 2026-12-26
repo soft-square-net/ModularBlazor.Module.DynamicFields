@@ -154,6 +154,7 @@ internal static class Values
 /// heading level token is the heading's size (<c>data-mb-size</c>), never its level. The typed tokens (P2) have their
 /// own attributes: <c>foreground</c> and <c>background</c> are <c>data-mb-fg</c> and <c>data-mb-bg</c> (theme colors),
 /// <c>fontSize</c> is <c>data-mb-font-size</c>. <c>weight</c> (normal, bold) is in the shared vocabulary since 2026-12-08.
+/// <c>radius</c>, <c>shadow</c> and <c>textShadow</c> (<c>data-mb-text-shadow</c>) are Tailwind's scales.
 /// </summary>
 internal static class Tokens
 {
@@ -162,7 +163,8 @@ internal static class Tokens
         ["width"] = "width", ["align"] = "align", ["spacing"] = "spacing", ["tone"] = "tone", ["size"] = "size",
         ["level"] = "heading-size", ["aspect"] = "aspect", ["columns"] = "columns", ["layout"] = "layout",
         ["keyword-link"] = "keyword-link", [GridSpan.Capped] = "span",
-        ["foreground"] = "fg", ["background"] = "bg", ["font"] = "font", ["fontSize"] = "font-size", ["rows"] = "rows", ["weight"] = "weight"
+        ["foreground"] = "fg", ["background"] = "bg", ["font"] = "font", ["fontSize"] = "font-size", ["rows"] = "rows", ["weight"] = "weight",
+        ["radius"] = "radius", ["shadow"] = "shadow", ["textShadow"] = "text-shadow"
     };
 
     private static readonly string[] Breakpoints = ["sm", "md", "lg", "xl"];

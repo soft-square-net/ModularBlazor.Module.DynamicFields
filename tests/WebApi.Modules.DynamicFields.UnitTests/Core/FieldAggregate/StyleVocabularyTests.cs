@@ -18,7 +18,8 @@ public class StyleVocabularyTests
                 + "background=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; columns=1,2,3,4,5,6,7,8,9,10,11,12; "
                 + "font=body,heading,serif,sans,mono; fontSize=xs,sm,md,lg,xl,2xl,3xl,4xl; "
                 + "foreground=primary,secondary,surface,text,muted,accent,inverse,brand-1,brand-2; "
-                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; rows=1,2,3,4,5,6,7,8,9,10,11,12; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; "
+                + "layout=standard,wide,full; level=h1,h2,h3,h4,h5,h6; radius=none,xs,sm,md,lg,xl,2xl,3xl,4xl,full; rows=1,2,3,4,5,6,7,8,9,10,11,12; "
+                + "shadow=none,2xs,xs,sm,md,lg,xl,2xl; size=sm,md,lg,xl; spacing=none,sm,md,lg,xl; textShadow=none,2xs,xs,sm,md,lg; "
                 + "tone=default,muted,accent,inverse; weight=normal,bold; width=content,wide,full,half,third");
 
     /// <summary>The typed tokens and the stylesheet attribute each one is written as.</summary>
@@ -30,6 +31,7 @@ public class StyleVocabularyTests
         StyleVocabulary.AttributeOf("foreground").ShouldBe("fg");
         StyleVocabulary.AttributeOf("background").ShouldBe("bg");
         StyleVocabulary.AttributeOf("fontSize").ShouldBe("font-size");
+        StyleVocabulary.AttributeOf("textShadow").ShouldBe("text-shadow");
         StyleVocabulary.AttributeOf("width").ShouldBe("width");
         StyleVocabulary.TypeOf("width").ShouldBe(StyleType.Token);
     }
@@ -45,7 +47,7 @@ public class StyleVocabularyTests
     [Fact]
     public void TheBaseSetIsAmongThePresets()
     {
-        foreach (var key in new[] { "foreground", "background", "align", "font", "fontSize", "columns", "rows", "width", "spacing", "tone", "level", "aspect", "layout" })
+        foreach (var key in new[] { "foreground", "background", "align", "font", "fontSize", "columns", "rows", "width", "spacing", "tone", "level", "aspect", "layout", "radius", "shadow", "textShadow" })
             StylePresets.All.ShouldContain(p => p.Key == key, key);
         foreach (var preset in StylePresets.All)
             preset.Type.ShouldBe(StyleVocabulary.TypeOf(preset.Key), preset.Key);

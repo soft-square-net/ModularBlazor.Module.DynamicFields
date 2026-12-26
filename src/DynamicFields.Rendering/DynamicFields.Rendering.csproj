@@ -27,6 +27,8 @@
     <SupportedPlatform Include="browser" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.*" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <!-- Source only (internal classes): the scales an AMP page's own CSS writes out. -->
+    <PackageReference Include="soft.square.net.DesignTokens" Version="$(DesignTokensVersion)" PrivateAssets="all" />
   </ItemGroup>
 
   <!-- The kinds' search and sharing defaults, the embed providers and the values' rules: files shared with Core (see each

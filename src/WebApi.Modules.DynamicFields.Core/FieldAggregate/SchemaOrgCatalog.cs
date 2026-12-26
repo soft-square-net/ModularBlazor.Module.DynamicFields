@@ -389,6 +389,15 @@ public static class StylePresets
     /// <summary>A block's font weight: in the shared vocabulary since 2026-12-08 (it was a page-only override before).</summary>
     public static StyleProperty Weight { get; } = new("weight", "Font weight", ["normal", "bold"], Responsive: true, Default: "normal");
 
+    // Corners and shadows: Tailwind's rounded-*, shadow-* and text-shadow-* scales, name for name (MudTail styles them).
+    /// <summary>A block's rounded corners (CSS <c>border-radius</c>); a picture directly inside takes them too.</summary>
+    public static StyleProperty Radius { get; } = new("radius", "Border radius", StyleVocabulary.Values["radius"], Responsive: true, Default: "none");
+    /// <summary>A block's shadow (CSS <c>box-shadow</c>).</summary>
+    public static StyleProperty Shadow { get; } = new("shadow", "Shadow", StyleVocabulary.Values["shadow"], Responsive: true, Default: "none");
+    /// <summary>The text's shadow (CSS <c>text-shadow</c>).</summary>
+    public static StyleProperty TextShadow { get; } = new("textShadow", "Text shadow", StyleVocabulary.Values["textShadow"], Responsive: true, Default: "none");
+
     public static IReadOnlyList<StyleProperty> All { get; } =
-        [Foreground, Background, Align, Font, FontSize, Weight, Columns, Rows, Width, Spacing, Tone, Size, Level, Aspect, Layout];
+        [Foreground, Background, Align, Font, FontSize, Weight, Columns, Rows, Width, Spacing, Tone, Size, Level, Aspect, Layout,
+         Radius, Shadow, TextShadow];
 }

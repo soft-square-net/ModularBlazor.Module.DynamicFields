@@ -30,9 +30,17 @@ AMP وفي الاستوديو. قد يأتي لاحقاً رمز `custom` بقي
 | `font` | Font | الافتراضي `body` |
 | `fontSize` | Scale | متجاوب، الافتراضي `md` |
 | `weight` | Token | normal، bold؛ متجاوب، الافتراضي `normal`، `data-mb-weight` (مشترك منذ 2026-12-08) |
+| `radius` | Token | استدارة الزوايا: none، xs، sm، md، lg، xl، 2xl، 3xl، 4xl، full؛ متجاوب، `data-mb-radius` |
+| `shadow` | Token | الظل: none، 2xs، xs، sm، md، lg، xl، 2xl؛ متجاوب، `data-mb-shadow` |
+| `textShadow` | Token | ظل النص: none، 2xs، xs، sm، md، lg؛ متجاوب، `data-mb-text-shadow` |
 | `columns` | Count | متجاوب، الافتراضي 3 |
 | `rows` | Count | متجاوب |
 | `width`، `spacing`، `tone`، `level`، `aspect`، `layout`، `size` | Token | كما كانت |
+
+`radius` و`shadow` و`textShadow` هي أدوات Tailwind نفسها (`rounded-*` و`shadow-*` و`text-shadow-*`) بالأسماء والقيم ذاتها، من
+`design-tokens.json` في MudTail. يكتب المُصيِّر السمة لا الصنف (`data-mb-radius="lg"` يبدو مثل `rounded-lg`)، فيمكن أن تختلف
+القيمة حسب حجم الشاشة وتعمل في AMP، ويعرض المحرر اسم الصنف بجانب كل قيمة. والصورة الموضوعة مباشرة داخل كتلة مستديرة
+الزوايا تأخذ استدارتها.
 
 ## النموذج والواجهة البرمجية
 
