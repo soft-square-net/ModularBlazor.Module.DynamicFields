@@ -299,6 +299,7 @@ public static class StarterUpgrades
         ArgumentNullException.ThrowIfNull(version);
         return new(version.Title, version.SchemaType, version.CanBeRoot, version.Properties, version.Style,
             [.. version.Children.Select(c => new ChildRule(c.FieldKey, c.Min, c.Max, c.SchemaProperty))], version.Description,
-            version.EditorDialog, version.Groups, version.UrlPrefix, version.FormModes, version.DefaultFormMode, version.SeoDefaults);
+            version.EditorDialog, version.Groups, version.UrlPrefix, version.FormModes, version.DefaultFormMode, version.SeoDefaults,
+            CustomClasses: version.CustomClasses);
     }
 }

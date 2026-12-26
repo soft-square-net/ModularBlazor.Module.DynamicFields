@@ -33,10 +33,11 @@ public static class FieldComparison
         ["embed"] = ChangeArea.Validation,
         ["rules"] = ChangeArea.Validation,
         ["group"] = ChangeArea.Group,
-        ["width"] = ChangeArea.Widget
+        ["width"] = ChangeArea.Widget,
+        ["customClasses"] = ChangeArea.Style
     };
 
-    private static readonly string[] BasicAspects = ["title", "description", "schemaType", "canBeRoot", "urlPrefix", "editorDialog", "dialect"];
+    private static readonly string[] BasicAspects = ["title", "description", "schemaType", "canBeRoot", "urlPrefix", "editorDialog", "customClasses", "dialect"];
 
     /// <summary>The area a value's aspect belongs to (<c>widget</c>: Widget, <c>maxLength</c>: Validation, ...).</summary>
     public static ChangeArea AreaOf(string aspect) => ValueAspects.GetValueOrDefault(aspect, ChangeArea.Value);
@@ -55,7 +56,7 @@ public static class FieldComparison
             draft.Properties, draft.Style,
             [.. draft.Children.Select(c => new PinnedChild(c.FieldKey, c.FieldKey == field.Key ? number : childVersions.GetValueOrDefault(c.FieldKey), c.Min, c.Max, c.SchemaProperty))],
             draft.EditorDialog, draft.Groups, draft.CanBeRoot ? draft.UrlPrefix : null, FieldDialect.Uri, draft.FormModes, draft.DefaultFormMode,
-            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration);
+            draft.CanBeRoot ? draft.SeoDefaults : null, draft.Migration, CustomClasses: draft.CustomClasses);
     }
 
     /// <summary>Every difference from <paramref name="from"/> to <paramref name="to"/>, in the field's reading order.</summary>

@@ -29,6 +29,9 @@ public sealed record RenderProperty(
 
     /// <summary>The value's rules (calculated, shown only sometimes, ...; null: none). The renderer applies them first.</summary>
     public Logic.ValueRules? Rules { get; init; }
+
+    /// <summary>CSS classes of its own, after the default one (<see cref="CssClasses"/>).</summary>
+    public string? CustomClasses { get; init; }
 }
 
 /// <summary>
@@ -65,6 +68,15 @@ public sealed record RenderField(
     string? UrlPrefix = null,
     Head.SeoDefaults? SeoDefaults = null)
 {
+    /// <summary>CSS classes of its own, after the default one (<see cref="CssClasses"/>).</summary>
+    public string? CustomClasses { get; init; }
+
+    /// <summary>The <c>class</c> of a content made with the field: <c>post-news</c> and the custom ones.</summary>
+    public string Classes() => CssClasses.Join(CssClasses.Of(Key), CustomClasses);
+
+    /// <summary>The <c>class</c> of one of its values: <c>post-news-headline</c> and the custom ones.</summary>
+    public string Classes(RenderProperty value) => CssClasses.Join(CssClasses.Of(Key, value.Key), value.CustomClasses);
+
     public RenderProperty? Property(string? key) => key is null ? null : Properties.FirstOrDefault(p => p.Key == key);
 
     /// <summary>The first value published as one of <paramref name="schemaProperties"/>, in that order of preference.</summary>

@@ -1,0 +1,46 @@
+@using soft.square.net.DynamicFields.Rendering
+@inject IStringLocalizer<CustomClassesPart> L
+@* The Style step's custom classes: the class the page always writes for the field and each value (made from their keys), and
+   the ones the designer adds after it. *@
+
+<section class="df-classes" aria-labelledby="fb-classes">
+  <h3 id="fb-classes" class="mud-typography mud-typography-subtitle2">@L["Custom classes"]</h3>
+  <p class="mud-typography mud-typography-body2 mn-muted">
+    @L["CSS classes on the page, separated by spaces. The default class is always written; yours come after it. The site's stylesheet must define them."]
+  </p>
+  <table class="df-children">
+    <thead><tr><th scope="col">@L["Applies to"]</th><th scope="col">@L["Default class"]</th><th scope="col">@L["Custom classes"]</th></tr></thead>
+    <tbody>
+      @Row("fb-classes-field", L["The whole field"], CssClasses.Of(FieldKey), State.CustomClasses, v => State.CustomClasses = v)
+      @foreach (var value in State.Properties.Where(p => p.Key.Trim().Length > 0))
+      {
+        var v = value;
+        @Row($"fb-classes-{State.Properties.IndexOf(v)}", v.Label.Length > 0 ? v.Label : v.Key, CssClasses.Of(FieldKey, v.Key), v.CustomClasses, x => v.CustomClasses = x)
+      }
+    </tbody>
+  </table>
+</section>
+
+@code {
+  [Parameter, EditorRequired] public FieldBuilderState State { get; set; } = default!;
+
+  /// <summary>Raised on each edit, so the page knows there is something to save.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  /// <summary>The key a new field has not been given yet stands as its preview does.</summary>
+  private string FieldKey => State.Key.Trim() is { Length: > 0 } key ? key : "new-field";
+
+  private RenderFragment Row(string id, string name, string builtIn, string? custom, Action<string?> set) =>
+    @<tr>
+      <td><label for="@id">@name</label></td>
+      <td><code>@builtIn</code></td>
+      <td>
+        @{ var bad = CssClasses.Invalid(custom); }
+        <div class="mud-input-wrapper mud-input-wrapper--dense @(bad is null ? "" : "mud-input-error")">
+          <input id="@id" class="mud-input-slot" dir="ltr" spellcheck="false" autocomplete="off" value="@custom"
+                 @oninput="e => { set(e.Value?.ToString()); return Changed.InvokeAsync(); }" aria-invalid="@(bad is null ? null : "true")" aria-describedby="@(bad is null ? null : $"{id}-bad")" />
+        </div>
+        @if (bad is not null) { <div class="mud-input-helper-text mud-input-error" id="@($"{id}-bad")">@L["'{0}' cannot be a CSS class.", bad]</div> }
+      </td>
+    </tr>;
+}

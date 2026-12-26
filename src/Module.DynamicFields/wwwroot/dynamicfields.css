@@ -131,6 +131,8 @@
 .df-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 
 /* What it can contain: a table of fields and counts. */
+.df-classes { margin-top: 24px; }
+.df-classes td code { overflow-wrap: anywhere; }
 .df-children { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
 .df-children th { text-align: start; font-size: 0.75rem; font-weight: 600; letter-spacing: .02em; color: var(--mud-palette-text-secondary); padding: 4px 8px; }
 .df-children td { padding: 6px 8px; border-top: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.2)); vertical-align: middle; }

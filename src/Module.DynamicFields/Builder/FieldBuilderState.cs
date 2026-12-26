@@ -21,6 +21,9 @@ public sealed partial class FieldBuilderState
     public bool CanBeRoot { get; set; }
     public string? EditorDialog { get; set; }
 
+    /// <summary>The field's own CSS classes on the page, separated by spaces (after the default one, made from its key).</summary>
+    public string? CustomClasses { get; set; }
+
     /// <summary>A root field's static URL, the public route prefix of its posts (<c>news</c>, <c>ar/news</c>).</summary>
     public string? UrlPrefix { get; set; }
 
@@ -74,6 +77,7 @@ public sealed partial class FieldBuilderState
             SchemaType = draft.SchemaType,
             CanBeRoot = draft.CanBeRoot,
             EditorDialog = draft.EditorDialog,
+            CustomClasses = draft.CustomClasses,
             UrlPrefix = draft.UrlPrefix,
             SeoTitle = draft.SeoDefaults?.Title,
             SeoDescription = draft.SeoDefaults?.Description,
@@ -99,6 +103,7 @@ public sealed partial class FieldBuilderState
         CanBeRoot = CanBeRoot,
         Description = Blank(Description),
         EditorDialog = Blank(EditorDialog),
+        CustomClasses = Blank(CustomClasses),
         UrlPrefix = CanBeRoot ? Blank(UrlPrefix) : null,
         SeoDefaults = CanBeRoot ? SeoDefaultsModel() : null,
         Properties = [.. Properties.Select(p => p.ToModel(GroupOf(p)))],
@@ -271,6 +276,7 @@ public sealed partial class FieldBuilderState
             Style = [.. draft.Style.Where(s => s.Values.Count > 0)],
             Children = [.. draft.Children.Select(c => new PinnedChild { FieldKey = c.FieldKey, Version = 0, Min = c.Min ?? 0, Max = c.Max })],
             EditorDialog = draft.EditorDialog,
+            CustomClasses = draft.CustomClasses,
             Groups = draft.Groups,
             UrlPrefix = draft.UrlPrefix,
             FormModes = draft.FormModes,
@@ -580,6 +586,9 @@ public sealed partial class FieldBuilderState
 
         /// <summary>The columns of 12 the value takes in the editor's row; null: the whole row.</summary>
         public int? Width { get; set; }
+
+        /// <summary>The value's own CSS classes on the page, separated by spaces (after its default one).</summary>
+        public string? CustomClasses { get; set; }
         public LookupRow Lookup { get; set; } = new();
 
         /// <summary>
@@ -692,6 +701,7 @@ public sealed partial class FieldBuilderState
             Default = p.Default,
             Format = p.Format,
             Width = p.Width,
+            CustomClasses = p.CustomClasses,
             Lookup = LookupRow.From(p.Lookup),
             AcceptText = string.Join(", ", p.Accept ?? []),
             UnitIdText = p.UnitId ?? "",
@@ -748,6 +758,7 @@ public sealed partial class FieldBuilderState
             Default = CanHaveDefault ? Blank(Default) : null,
             Format = IsDated ? Blank(Format) : null,
             Width = Width,
+            CustomClasses = Blank(CustomClasses),
             Lookup = IsLookup ? Lookup.ToModel(Multiple) : null,
             Accept = Kind == PropertyKind.Asset && AcceptList is { Count: > 0 } accept ? accept : null,
             UnitId = Kind == PropertyKind.User ? Blank(UnitIdText) : null,

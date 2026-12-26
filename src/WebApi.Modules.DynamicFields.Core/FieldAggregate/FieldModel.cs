@@ -153,6 +153,8 @@ public sealed record ReferenceTarget(IReadOnlyList<string>? PostKinds = null, Re
 /// <see cref="DateTimeFormats"/> for its kind). The stored value is always ISO 8601, so the format never changes what is published.
 /// <see cref="Width"/>: how many of the 12 columns of a row the value takes in the editor, so short values sit side by
 /// side; null: the whole row. It arranges the editor only, never what is published.
+/// <see cref="CustomClasses"/>: CSS classes the value's element has on the page, separated by spaces, after its default
+/// one (<see cref="CssClasses.Of(string, string)"/>: <c>post-news-headline</c>); null: the default only.
 /// </summary>
 public sealed record FieldProperty(
     string Key,
@@ -181,7 +183,8 @@ public sealed record FieldProperty(
     string? TermScheme = null,
     string? Default = null,
     string? Format = null,
-    int? Width = null)
+    int? Width = null,
+    string? CustomClasses = null)
 {
     /// <summary>The columns of the editor's row (<see cref="Width"/> null: the whole row).</summary>
     public const int RowColumns = 12;
@@ -295,6 +298,10 @@ public sealed record ChildRule(string FieldKey, int Min = 0, int? Max = null, st
 /// draft is published (<see cref="FieldMigrationRules"/>), then kept with the new version and cleared from the draft.
 /// Null: none (Content moves values as they are, or not at all).
 /// </param>
+/// <param name="CustomClasses">
+/// CSS classes the content's element has on the page, separated by spaces, after its default one
+/// (<see cref="CssClasses.Of(string)"/>: <c>post-news</c>); null: the default only.
+/// </param>
 public sealed record FieldDraft(
     string Title,
     string SchemaType,
@@ -309,7 +316,8 @@ public sealed record FieldDraft(
     IReadOnlyList<FormMode>? FormModes = null,
     string? DefaultFormMode = null,
     SeoDefaults? SeoDefaults = null,
-    FieldMigrationSpec? Migration = null);
+    FieldMigrationSpec? Migration = null,
+    string? CustomClasses = null);
 
 /// <summary>
 /// A child rule as published: the child field pinned to the version that was current then (a field that contains itself:
@@ -329,7 +337,7 @@ public sealed record PinnedChild(string FieldKey, int Version, int Min, int? Max
 /// published; posts made with this version get them (a post's own value always wins). <see cref="Migration"/>: how values
 /// of the previous version (its <c>fromVersion</c>) move to this one, as published (null: none was given).
 /// <see cref="StarterUpgrade"/>: what a starter update added in this version, or the children it was published again to
-/// reach (<see cref="StarterUpgrades"/>); null: published by hand.
+/// reach (<see cref="StarterUpgrades"/>); null: published by hand. <see cref="CustomClasses"/>: as in the draft.
 /// </summary>
 public sealed record FieldSnapshot(
     string Key,
@@ -349,7 +357,8 @@ public sealed record FieldSnapshot(
     string? DefaultFormMode = null,
     SeoDefaults? SeoDefaults = null,
     FieldMigrationSpec? Migration = null,
-    StarterUpgradeNote? StarterUpgrade = null)
+    StarterUpgradeNote? StarterUpgrade = null,
+    string? CustomClasses = null)
 {
     /// <summary>The values of one group, in the field's order (the first group also has the values with no group).</summary>
     public IReadOnlyList<FieldProperty> PropertiesIn(string group) =>

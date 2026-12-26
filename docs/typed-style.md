@@ -71,6 +71,26 @@ Display node tokens use the same vocabulary (`StyleVocabulary.Values`), which no
 writes `foreground` as `data-mb-fg`, `background` as `data-mb-bg` and `fontSize` as `data-mb-font-size`. The Displays tab
 shows a swatch or font sample and the picker for color and font tokens.
 
+## CSS classes
+
+Everything a display draws has a class made from its keys, so a site's stylesheet can reach it without any setting:
+
+| What | Class | Example |
+|---|---|---|
+| A field's content | the field's key, `-` for each dot | `post.news` → `post-news` |
+| One of its values | that, `-`, the value's key as written | `headline` → `post-news-headline` |
+
+```html
+<article class="post-news news-lead" data-df-field="post.news">
+  <h1 class="post-news-headline" data-df-property="headline">…</h1>
+```
+
+**Custom classes**, at the end of the Style step, adds more after the default one, for the whole field and for each value
+(`customClasses` in the draft, names separated by spaces, at most 20 of 64 characters). They belong to the field version:
+content made with an older version keeps that version's. The default classes need no new version. A class does something
+only when the site's stylesheet defines it; Tailwind's names (`md:w-1/2`) can be written, but the site must ship them.
+Names that AMP reserves (`-amp-…`, `i-amp…`) are refused.
+
 ## Pickers
 
 Each type has preferred pickers; the first installed one is used, else the select:

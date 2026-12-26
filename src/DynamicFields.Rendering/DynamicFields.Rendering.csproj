@@ -37,6 +37,7 @@
     <DefineConstants>$(DefineConstants);DF_RENDERING</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\CssClasses.cs" Link="Rendering\CssClasses.cs" />
     <Compile Include="..\Shared\SeoDefaults.cs" Link="Head\SeoDefaults.cs" />
     <Compile Include="..\Shared\EmbedProviders.cs" Link="Embeds\EmbedProviders.cs" />
     <Compile Include="..\Shared\ValueRules.cs" Link="Logic\ValueRules.cs" />

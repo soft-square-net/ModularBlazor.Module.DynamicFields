@@ -143,7 +143,7 @@
     "articleBody": "افتتح الخط الرابع اليوم.\n\nالمحطات"
   },
   "withdrawn": [
-    "<amp-layout data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"ar\" dir=\"rtl\" role=\"img\" aria-label=\"صورة محجوبة\" layout=\"responsive\" width=\"1200\" height=\"675\" data-df-node=\"value\" data-df-id=\"lead\" data-mb-width=\"wide\"><div aria-hidden=\"true\">صورة محجوبة</div></amp-layout>",
-    "<amp-layout data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"ar\" dir=\"rtl\" role=\"img\" aria-label=\"صورة محجوبة\" layout=\"responsive\" width=\"900\" height=\"1200\" data-df-node=\"value\" data-df-id=\"image\"><div aria-hidden=\"true\">صورة محجوبة</div></amp-layout>"
+    "<amp-layout class=\"post-news-image\" data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"ar\" dir=\"rtl\" role=\"img\" aria-label=\"صورة محجوبة\" layout=\"responsive\" width=\"1200\" height=\"675\" data-df-node=\"value\" data-df-id=\"lead\" data-mb-width=\"wide\"><div aria-hidden=\"true\">صورة محجوبة</div></amp-layout>",
+    "<amp-layout class=\"block-image-image\" data-df-property=\"image\" data-df-withdrawn=\"rights\" lang=\"ar\" dir=\"rtl\" role=\"img\" aria-label=\"صورة محجوبة\" layout=\"responsive\" width=\"900\" height=\"1200\" data-df-node=\"value\" data-df-id=\"image\"><div aria-hidden=\"true\">صورة محجوبة</div></amp-layout>"
   ]
 }

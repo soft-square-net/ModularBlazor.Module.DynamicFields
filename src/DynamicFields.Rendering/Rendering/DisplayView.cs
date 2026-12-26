@@ -190,6 +190,7 @@ public sealed class DisplayView : ComponentBase
             if (Page) Protect(tree, SeoRoles.RoleKeys(field));
 
             b.OpenElement(_seq++, Page ? "article" : "div");
+            b.AddAttribute(_seq++, "class", field.Classes());
             b.AddAttribute(_seq++, "data-df-field", field.Key);
             b.AddAttribute(_seq++, "data-df-display", display?.Key ?? "starter");
             if (Page)
@@ -207,7 +208,8 @@ public sealed class DisplayView : ComponentBase
             // The page's h1 even when the tree leaves the title out: a page always has exactly one.
             if (Page && title is not null && !Binds(tree, title.Key) && Values.Text(Values.Get(content.Content, title.Key)) is { Length: > 0 } text)
             {
-                Heading(1, text, new Dictionary<string, object> { ["data-df-property"] = title.Key, ["data-df-role"] = "title" });
+                Heading(1, text, new Dictionary<string, object>
+                    { ["class"] = field.Classes(title), ["data-df-property"] = title.Key, ["data-df-role"] = "title" });
                 _h1 = true;
                 _report.Notes.Add("The display leaves out the title; it was written as the h1.");
             }
@@ -421,14 +423,14 @@ public sealed class DisplayView : ComponentBase
                 if ((view.Preview && node.Placeholder == true) || Designing)
                 {
                     b.OpenElement(_seq++, "span");
-                    Common(node, NodeKinds.Value, new() { ["data-df-placeholder"] = "" });
+                    Common(node, NodeKinds.Value, new() { ["class"] = scope.Field.Classes(p), ["data-df-placeholder"] = "" });
                     b.AddContent(_seq++, $"‹{p.Label}›");
                     b.CloseElement();
                 }
                 return;
             }
             var shownAs = node.As is { } a && NodeKinds.AsFor[p.Kind].Contains(a) ? a : NodeKinds.AsFor[p.Kind][0];
-            var attributes = new Dictionary<string, object> { ["data-df-property"] = p.Key };
+            var attributes = new Dictionary<string, object> { ["class"] = scope.Field.Classes(p), ["data-df-property"] = p.Key };
             var title = scope.IsRoot && SeoRoles.TitleOf(scope.Field)?.Key == p.Key;
 
             // The title role: the page's h1 (once), or in a list the place's heading.
@@ -1094,6 +1096,7 @@ public sealed class DisplayView : ComponentBase
 
                 var attributes = new Dictionary<string, object>
                 {
+                    ["class"] = field.Classes(),
                     ["data-df-field"] = field.Key,
                     ["data-df-display"] = display?.Key ?? "starter"
                 };

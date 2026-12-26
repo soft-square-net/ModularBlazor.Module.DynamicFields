@@ -3198,6 +3198,12 @@
                 "$ref": "#/components/schemas/FieldMigrationSpec"
               }
             ]
+          },
+          "customClasses": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3436,6 +3442,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "customClasses": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3564,6 +3576,12 @@
               {
                 "$ref": "#/components/schemas/StarterUpgradeNote"
               }
+            ]
+          },
+          "customClasses": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
