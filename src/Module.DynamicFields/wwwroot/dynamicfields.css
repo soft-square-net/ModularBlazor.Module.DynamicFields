@@ -658,3 +658,7 @@ span.df-asset-media { inline-size: 72px; block-size: 72px; align-self: center; }
 .df-canvas .mud-canvas__frame[data-device="desktop"] { width: 100%; min-width: 0; }
 .df-canvas img { max-width: 100%; height: auto; }
 .df-canvas .mud-canvas__handle { display: none; } /* spans and heights are style tokens here, set in Properties */
+
+/* The Schema tab: the JSON Diagram viewer under a bar of choices (logical properties, so it mirrors in Arabic). */
+.df-schema-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 8px 12px; }
+.df-schema-host { min-block-size: 60vh; border: 1px solid var(--mud-palette-lines-default, rgba(127,127,127,.3)); border-radius: 8px; overflow: hidden; }
