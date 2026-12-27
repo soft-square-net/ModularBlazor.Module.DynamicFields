@@ -160,7 +160,7 @@
     if (_state is null || NothingToSave || Authentication is null) return;
     var user = (await Authentication).User;
     _draftKey = EditorDrafts.KeyOf(user.FindFirst("tenant")?.Value, user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
-      _state.Field.Key, nodeId, _postId, _culture);
+      _state.Field.Key, nodeId, _postId, _culture, _group);
     if (_draftKey is null) return;
     _drafts = new EditorDrafts(new BrowserDraftStorage(Js), Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<TimeProvider>(Services) ?? TimeProvider.System);
     _original = _lastKept = EditorDrafts.SnapshotOf(_state.Content(), _state.Style());

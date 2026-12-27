@@ -43,7 +43,9 @@ public sealed class EditorDraftsTests : BunitContext
         a.ShouldNotBe(EditorDrafts.KeyOf("t2", "u1", "block.image", "n1", "42", "ar"));
         a.ShouldNotBe(EditorDrafts.KeyOf("t", "u1", "block.image", "n2", "42", "ar"));
         a.ShouldNotBe(EditorDrafts.KeyOf("t", "u1", "block.image", "n1", "42", "en"));
-        EditorDrafts.KeyOf("t", "u1", "block.image", null, "42", "ar").ShouldBeNull();
+        EditorDrafts.KeyOf("t", "u1", "block.image", null, null, "ar").ShouldBeNull();
+        EditorDrafts.KeyOf("t", "u1", "block.image", null, "42", "ar").ShouldNotBeNull(); // a post's own values
+        a.ShouldNotBe(EditorDrafts.KeyOf("t", "u1", "block.image", "n1", "42", "ar", "seo"));
         EditorDrafts.KeyOf("t", null, "block.image", "n1", "42", "ar").ShouldBeNull();
     }
 
@@ -129,11 +131,11 @@ public sealed class EditorDraftsTests : BunitContext
     private static Task<AuthenticationState> Signed() => Task.FromResult(new AuthenticationState(
         new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "u1"), new Claim("tenant", "acme")], "test"))));
 
-    private IRenderedComponent<EditContentDialog> Dialog(string? stored, bool signedIn = true, string? nodeId = "n1")
+    private IRenderedComponent<EditContentDialog> Dialog(string? stored, bool signedIn = true, string? nodeId = "n1", string? postId = "42")
     {
         JSInterop.Setup<string?>("localStorage.getItem", _ => true).SetResult(stored);
         JSInterop.SetupVoid("localStorage.removeItem", _ => true).SetVoidResult();
-        var reference = new Reference(new { field = "block.image", content = new { caption = "Old" }, nodeId, postId = "42", culture = "ar" });
+        var reference = new Reference(new { field = "block.image", content = new { caption = "Old" }, nodeId, postId, culture = "ar" });
         return Render<EditContentDialog>(p =>
         {
             p.AddCascadingValue<IDialogReference>(reference);
@@ -174,13 +176,13 @@ public sealed class EditorDraftsTests : BunitContext
     }
 
     [Fact]
-    public void NothingIsOfferedWithoutADraft_ANodeId_OrASignedInUser()
+    public void NothingIsOfferedWithoutADraft_ANodeOrPost_OrASignedInUser()
     {
         var none = Dialog(null);
         none.WaitForAssertion(() => none.Find("input"));
         none.FindAll("[data-draft-offer]").ShouldBeEmpty();
 
-        var newNode = Dialog(StoredDraft("Typed"), nodeId: null);
+        var newNode = Dialog(StoredDraft("Typed"), nodeId: null, postId: null);
         newNode.WaitForAssertion(() => newNode.Find("input"));
         newNode.FindAll("[data-draft-offer]").ShouldBeEmpty();
 

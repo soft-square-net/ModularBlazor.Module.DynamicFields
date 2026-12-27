@@ -50,11 +50,14 @@ public sealed class EditorDrafts(IDraftStorage storage, TimeProvider clock)
     /// <summary>What was kept: the values as <see cref="ContentEditorState.Content"/> and <see cref="ContentEditorState.Style"/> gave them.</summary>
     public sealed record Draft(DateTimeOffset SavedAt, JsonElement Content, JsonElement Style, string Snapshot);
 
-    /// <summary>The storage key; null when there is no user or no node to tell this edit from another (a new node has no id yet).</summary>
-    public static string? KeyOf(string? tenant, string? user, string? field, string? nodeId, string? postId, string? culture) =>
-        string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(field) || string.IsNullOrWhiteSpace(nodeId)
+    /// <summary>
+    /// The storage key; null when there is no user, or nothing to tell this edit from another: a node has its id, a post's own
+    /// values (no node id) have the post, and a node that is new and belongs to no post has neither.
+    /// </summary>
+    public static string? KeyOf(string? tenant, string? user, string? field, string? nodeId, string? postId, string? culture, string? group = null) =>
+        string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(field) || (string.IsNullOrWhiteSpace(nodeId) && string.IsNullOrWhiteSpace(postId))
             ? null
-            : string.Join('|', Prefix.TrimEnd('|'), tenant ?? "", user, field, nodeId, postId ?? "", culture ?? "");
+            : string.Join('|', Prefix.TrimEnd('|'), tenant ?? "", user, field, nodeId ?? "", postId ?? "", culture ?? "", group ?? "");
 
     /// <summary>The values in one canonical string, to tell a change from none.</summary>
     public static string SnapshotOf(object content, object style) => JsonSerializer.Serialize(new { content, style });
