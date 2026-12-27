@@ -334,6 +334,8 @@ as it is. When Module.Seo isn't installed or can't be reached, the AMP tree is o
 
 ### The edit dialog
 
+**Unsaved changes are kept in the browser.** While the edit dialog is open (and not read only) it keeps the form's values every 3 seconds in this browser's local storage, per tenant, user, field, node, post and language, so a closed tab or a click outside the dialog does not lose typing. The next time the same node is opened the dialog offers to bring the changes back or throw them away; Save removes the draft, a draft equal to the saved values or older than 7 days is dropped. Nothing goes to the server and no revision is made. A node with neither a `nodeId` nor a post (a new, free-standing one), a signed-out user or a browser that refuses local storage keeps nothing. Shared computers: drafts are per user but stay in the browser profile until used, saved or aged out.
+
 `Module.DynamicFields/edit-content` is the one generic editor for a node's values and style, opened by id through
 `IModuleDialogs` (any client module can open it; a field's `editorDialog` names another to use instead):
 
