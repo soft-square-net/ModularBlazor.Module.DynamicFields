@@ -658,3 +658,5 @@ span.df-asset-media { inline-size: 72px; block-size: 72px; align-self: center; }
 .df-canvas .mud-canvas__frame[data-device="desktop"] { width: 100%; min-width: 0; }
 .df-canvas img { max-width: 100%; height: auto; }
 .df-canvas .mud-canvas__handle { display: none; } /* spans and heights are style tokens here, set in Properties */
+.df-draft-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; font-size: .875rem; background: var(--mud-palette-warning-hover, #fff4e0); }
+.df-draft-offer > span { flex: 1 1 14rem; }

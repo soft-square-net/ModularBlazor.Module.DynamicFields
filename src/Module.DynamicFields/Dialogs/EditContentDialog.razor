@@ -2,6 +2,7 @@
 @using System.Text.Json
 @using soft.square.net.Module.DynamicFields.Dialogs
 @inherits DynamicFieldsPageBase
+@implements IDisposable
 
 @*
   Dialog "Module.DynamicFields/edit-content": edits one content node with the form its field defines. For any module
@@ -40,6 +41,14 @@
     <div class="df-editor-head">
       <FormModeSwitcher Field="_state.Field" Mode="@_mode" ModeChanged="m => _mode = m" Preferences="Preferences" />
     </div>
+    @if (_offer is { } offer)
+    {
+      <div class="df-draft-offer" role="status" data-draft-offer>
+        <span>@string.Format(L["You have changes here that were not saved (kept on this computer at {0}). Bring them back?"], offer.SavedAt.ToLocalTime().ToString("g"))</span>
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" data-draft-restore @onclick="RestoreDraftAsync">@L["Bring them back"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" data-draft-discard @onclick="DiscardDraftAsync">@L["Throw them away"]</button>
+      </div>
+    }
     @if (_readOnly)
     {
       <p class="df-readonly-note" role="status">@(_reason ?? L["You can read these values, not change them."])</p>
@@ -65,6 +74,18 @@
 @code {
   [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
   [Inject] private IServiceProvider Services { get; set; } = default!;
+  [Inject] private Microsoft.JSInterop.IJSRuntime Js { get; set; } = default!;
+  [CascadingParameter] private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? Authentication { get; set; }
+
+  // Unsaved changes are kept in this browser every few seconds (see EditorDrafts) and offered back when the node is opened again.
+  private EditorDrafts? _drafts;
+  private string? _draftKey;
+  private string _original = "";
+  private string _lastKept = "";
+  private EditorDrafts.Draft? _offer;
+  private Timer? _timer;
+  private int _keeping;
+  private static readonly TimeSpan KeepEvery = TimeSpan.FromSeconds(3);
 
   private IFormModePreferences? _preferences;
   private IFormModePreferences Preferences => _preferences ??= new PlatformFormModePreferences(Services);
@@ -130,8 +151,59 @@
       _richTextReadOnly = parameters.RichTextReadOnly == true;
       _richTextReason = string.IsNullOrWhiteSpace(parameters.RichTextReason) ? null : parameters.RichTextReason.Trim();
       _richTextLevel = parameters.RichTextLevel?.Trim().ToLowerInvariant() is "basic" ? "basic" : "full";
+      await StartDraftsAsync(parameters.NodeId);
     }, toast: false);
   }
+
+  private async Task StartDraftsAsync(string? nodeId)
+  {
+    if (_state is null || NothingToSave || Authentication is null) return;
+    var user = (await Authentication).User;
+    _draftKey = EditorDrafts.KeyOf(user.FindFirst("tenant")?.Value, user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+      _state.Field.Key, nodeId, _postId, _culture);
+    if (_draftKey is null) return;
+    _drafts = new EditorDrafts(new BrowserDraftStorage(Js), Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<TimeProvider>(Services) ?? TimeProvider.System);
+    _original = _lastKept = EditorDrafts.SnapshotOf(_state.Content(), _state.Style());
+    _offer = await _drafts.FindAsync(_draftKey, _original);
+    _timer = new Timer(_ => _ = InvokeAsync(KeepAsync), null, KeepEvery, KeepEvery);
+  }
+
+  /// <summary>Keeps what is typed, when it changed; waits while a restore or discard is still to be answered.</summary>
+  private async Task KeepAsync()
+  {
+    if (_drafts is null || _draftKey is null || _state is null || _offer is not null || Interlocked.Exchange(ref _keeping, 1) == 1) return;
+    try
+    {
+      var content = _state.Content();
+      var style = _state.Style();
+      var snapshot = EditorDrafts.SnapshotOf(content, style);
+      if (snapshot == _lastKept) return;
+      _lastKept = snapshot;
+      await _drafts.KeepAsync(_draftKey, _original, content, style);
+    }
+    finally
+    {
+      Volatile.Write(ref _keeping, 0);
+    }
+  }
+
+  private async Task RestoreDraftAsync()
+  {
+    if (_offer is not { } draft || _state is null) return;
+    _state = new ContentEditorState(_state.Field, draft.Content, draft.Style, isNew: false);
+    _styleOpen = draft.Style.ValueKind == JsonValueKind.Object && draft.Style.EnumerateObject().Any();
+    _lastKept = draft.Snapshot;
+    _offer = null;
+    await Task.CompletedTask;
+  }
+
+  private async Task DiscardDraftAsync()
+  {
+    _offer = null;
+    if (_drafts is not null && _draftKey is not null) await _drafts.ForgetAsync(_draftKey);
+  }
+
+  public void Dispose() => _timer?.Dispose();
 
   private async Task SaveAsync()
   {
@@ -165,6 +237,7 @@
       return;
     }
 
+    if (_drafts is not null && _draftKey is not null) await _drafts.ForgetAsync(_draftKey);
     Dialog.Close(new { field = _state.Field.Key, version = _state.Field.Version, nodeId = _nodeId, content, style });
   }
 
