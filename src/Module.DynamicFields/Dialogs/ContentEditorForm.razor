@@ -8,6 +8,7 @@
 @using Microsoft.Extensions.DependencyInjection
 @inject IModuleDialogs ModuleDialogs
 @inject IStringLocalizer<ContentEditorForm> L
+@inject IServiceProvider HostServices
 
 @*
   The form of one content node: a control per value of the field and a select per style. The edit-content dialog shows
@@ -52,9 +53,17 @@
 
 @if (ShowHeader)
 {
-  <p class="mud-typography mud-typography-body2 mn-muted df-editor-type">
-    @L[State.Field.Title] · schema.org <strong>@State.Field.SchemaType</strong> · @State.Field.Key@(State.Field.Version > 0 ? $" v{State.Field.Version}" : "")
-  </p>
+  @* The technical line (schema.org type, key, version) is for whoever designs fields; a writer sees the field's title only. *@
+<p class="mud-typography mud-typography-body2 mn-muted df-editor-type">
+  @if (ShowsTechnicalLine)
+  {
+    @State.Field.Title <text>· schema.org <strong>@State.Field.SchemaType</strong> · @State.Field.Key@(State.Field.Version > 0 ? $" v{State.Field.Version}" : "")</text>
+  }
+  else
+  {
+    @State.Field.Title
+  }
+</p>
   @if (State.Field.Description is { Length: > 0 } description)
   {
     <p class="mud-typography mud-typography-body2">@L[description]</p>
@@ -547,6 +556,11 @@
 }
 
 @code {
+  /// <summary>Only for someone who holds dynamicfields.manage; with no way to tell, it is left out.</summary>
+  private bool ShowsTechnicalLine =>
+    HostServices.GetService(typeof(soft.square.net.ModularBlazor.Abstractions.Shell.IUserPermissions)) is soft.square.net.ModularBlazor.Abstractions.Shell.IUserPermissions permissions &&
+    permissions.Has("dynamicfields.manage");
+
   /// <summary>The values and style being edited.</summary>
   [Parameter, EditorRequired] public ContentEditorState State { get; set; } = default!;
 
