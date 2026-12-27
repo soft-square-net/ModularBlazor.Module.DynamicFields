@@ -1444,5 +1444,8 @@
   "Schema diagram": "رسم المخطط",
   "MudTail is not loaded, so the diagram cannot be shown.": "لم يُحمَّل MudTail، لذا يتعذر عرض الرسم.",
   "The diagram could not be shown: {0}": "تعذر عرض الرسم: {0}",
-  "The picture could not be saved: {0}": "تعذر حفظ الصورة: {0}"
+  "The picture could not be saved: {0}": "تعذر حفظ الصورة: {0}",
+  "You have changes here that were not saved (kept on this computer at {0}). Bring them back?": "لديك تعديلات هنا لم تُحفظ (محفوظة على هذا الجهاز في {0}). هل تريد استرجاعها؟",
+  "Bring them back": "استرجاعها",
+  "Throw them away": "تجاهلها"
 }
