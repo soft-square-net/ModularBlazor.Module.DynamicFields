@@ -227,6 +227,23 @@ public sealed class ImageFieldTests : BunitContext
         Shows(cut, "imageDescription").ShouldBeTrue();
     }
 
+    [Fact]
+    public void AWriterSeesTheFieldsTitleButNotItsSchemaWords()
+    {
+        var state = new ContentEditorState(Story(), null, null);
+        Render<ContentEditorForm>(p => p.Add(x => x.State, state)).Find(".df-editor-type").TextContent.ShouldNotContain("schema.org");
+    }
+
+    [Fact]
+    public void SomeoneWhoManagesFieldsSeesTheTechnicalLine()
+    {
+        var permissions = NSubstitute.Substitute.For<soft.square.net.ModularBlazor.Abstractions.Shell.IUserPermissions>();
+        permissions.Has("dynamicfields.manage").Returns(true);
+        Services.AddSingleton(permissions);
+        var state = new ContentEditorState(Story(), null, null);
+        Render<ContentEditorForm>(p => p.Add(x => x.State, state)).Find(".df-editor-type").TextContent.ShouldContain("schema.org");
+    }
+
     // ───────────── The image dialog ─────────────
 
     private (IRenderedComponent<EditImageDialog> Cut, Reference Dialog) Open(object content, string culture = "en")
