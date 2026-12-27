@@ -1,0 +1,146 @@
+@inherits DynamicFieldsPageBase
+@implements IAsyncDisposable
+@using System.Text.Json
+@using Microsoft.JSInterop
+@using soft.square.net.WebApi.Modules.DynamicFields.Client
+@*
+  The field builder's Schema tab: a published version's JSON Schema (the DynamicFields dialect the API exports, GET
+  /fields/{key}/versions/{number}) as MudTail's JSON Diagram Viewer plugin ("json-diagram", shipped by UI.MudTail since
+  Platform 1.0.0-preview.52): a tree and a diagram of cards, search, and the picture saved as SVG or PNG. It reads only.
+  The viewer follows the page's direction (right to left in Arabic); the JSON stays as the API wrote it (English keys).
+*@
+
+<section class="mud-paper mud-elevation-1 mn-card df-schema-tab">
+  <p class="mud-typography mud-typography-body2 mn-muted">@L["A published version's JSON Schema as a diagram: the node schema as the API exports it, or the schema of the content or of the style alone."]</p>
+  <div class="df-schema-bar">
+    <label for="df-schema-version">@L["Version"]</label>
+    <select id="df-schema-version" class="df-cmp-select" @bind="_version" @bind:after="LoadAsync" disabled="@(LatestVersion == 0)">
+      @for (var v = LatestVersion; v >= 1; v--) { <option value="@v">@v</option> }
+    </select>
+    <label for="df-schema-which">@L["Schema"]</label>
+    <select id="df-schema-which" class="df-cmp-select" @bind="_which" @bind:after="LoadAsync">
+      <option value="@Which.Node">@L["Node (the whole)"]</option>
+      <option value="@Which.Content">@L["Content"]</option>
+      <option value="@Which.Style">@L["Style"]</option>
+    </select>
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick='() => SaveAsync("svg")' disabled="@(!_shown)">@L["Save as SVG"]</button>
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick='() => SaveAsync("png")' disabled="@(!_shown)">@L["Save as PNG"]</button>
+  </div>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+  else if (LatestVersion == 0)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Publish a version to see its schema."]</p>
+  }
+  <div class="df-schema-host" @ref="_host" aria-label="@L["Schema diagram"]"></div>
+</section>
+
+@code {
+  private enum Which { Node, Content, Style }
+
+  /// <summary>The field's key and its newest published version (0: none yet, so nothing to show).</summary>
+  [Parameter, EditorRequired] public string FieldKey { get; set; } = "";
+  [Parameter] public int LatestVersion { get; set; }
+
+  private ElementReference _host;
+  private IJSObjectReference? _viewer;
+  private int _version;
+  private Which _which = Which.Node;
+  private bool _shown;
+  private bool _loaded;
+
+  /// <summary>The text of the chosen schema of a version, as the API wrote it.</summary>
+  public static string TextOf(FieldVersionDto version, string which) => Raw(which switch
+  {
+      "content" => version.ContentSchema,
+      "style" => version.StyleSchema,
+      _ => version.Schema,
+  });
+
+  /// <summary>A version the API answered without a schema shows as an empty object, not as an error.</summary>
+  private static string Raw(JsonElement schema) => schema.ValueKind == JsonValueKind.Undefined ? "{}" : schema.GetRawText();
+
+  protected override void OnParametersSet()
+  {
+    if (_version == 0 || _version > LatestVersion) _version = LatestVersion;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!_loaded && LatestVersion > 0)
+    {
+      _loaded = true;
+      await LoadAsync();
+    }
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_version < 1) return;
+    string text;
+    Error = null;
+    try
+    {
+      var version = await Api.GetFieldVersionAsync(FieldKey, _version);
+      text = TextOf(version, _which.ToString().ToLowerInvariant());
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+      Error = Describe(ex);
+      StateHasChanged();
+      return;
+    }
+
+    try
+    {
+      if (await MudTail.GetAsync() is not { } runtime)
+      {
+        Error = L["MudTail is not loaded, so the diagram cannot be shown."];
+        StateHasChanged();
+        return;
+      }
+      if (_viewer is null)
+      {
+        await runtime.InvokeVoidAsync("ensurePlugin", "json-diagram");
+        _viewer = await runtime.InvokeAsync<IJSObjectReference>("create", "json-diagram", _host,
+          new { text, view = "graph", expandDepth = 3, label = L["Schema diagram"].Value, fileName = $"{FieldKey}-v{_version}-schema" });
+      }
+      else
+      {
+        await _viewer.InvokeVoidAsync("setData", text);
+      }
+      _shown = true;
+    }
+    catch (Exception e) when (e is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+    {
+      Error = L["The diagram could not be shown: {0}", e.Message];
+    }
+    StateHasChanged();
+  }
+
+  private async Task SaveAsync(string format)
+  {
+    if (_viewer is null) return;
+    try { await _viewer.InvokeVoidAsync("saveAs", format); }
+    catch (Exception e) when (e is JSException or InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+    {
+      Error = L["The picture could not be saved: {0}", e.Message];
+    }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    if (_viewer is not { } viewer) return;
+    _viewer = null;
+    try
+    {
+      await viewer.InvokeVoidAsync("dispose");
+      await viewer.DisposeAsync();
+    }
+    catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+    {
+    }
+  }
+}

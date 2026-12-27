@@ -119,6 +119,42 @@ public sealed class FieldBuilderPageTests : BunitContext
         cut.Find(".df-head").ClassList.ShouldContain("df-head--scrolls");
     }
 
+    [Fact]
+    public void AnExistingFieldHasASchemaTabWithTheVersionsAndTheThreeSchemas()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("dynamicfields/build?key=post.review");
+        var cut = Render<FieldBuilder>();
+        cut.WaitForAssertion(() => cut.FindAll(".df-rail-step").Count.ShouldBe(9));
+
+        Tab(cut, "Schema").Click();
+
+        Tab(cut, "Schema").GetAttribute("aria-selected").ShouldBe("true");
+        cut.Find("#df-schema-version").QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["1"]);
+        cut.Find("#df-schema-which").QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["Node (the whole)", "Content", "Style"]);
+        cut.Find(".df-schema-host").ShouldNotBeNull();
+        cut.FindAll("button").Where(b => b.TextContent.StartsWith("Save as", StringComparison.Ordinal)).Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public void ANewFieldHasNoSchemaTab()
+    {
+        var cut = Render<FieldBuilder>();
+        cut.WaitForAssertion(() => cut.FindAll(".df-rail-step").Count.ShouldBe(9));
+        cut.FindAll(".df-tabs [role=tab]").Select(t => t.TextContent).ShouldNotContain("Schema");
+    }
+
+    [Fact]
+    public void TheSchemaTabShowsTheChosenSchemaAsTheApiWroteIt()
+    {
+        using var content = JsonDocument.Parse("""{"type":"object","title":"عنوان"}""");
+        using var style = JsonDocument.Parse("""{"x":1}""");
+        var version = new FieldVersionDto { ContentSchema = content.RootElement.Clone(), StyleSchema = style.RootElement.Clone() };
+
+        Schema.SchemaDiagramTab.TextOf(version, "content").ShouldBe("""{"type":"object","title":"عنوان"}""");
+        Schema.SchemaDiagramTab.TextOf(version, "style").ShouldBe("""{"x":1}""");
+        Schema.SchemaDiagramTab.TextOf(version, "node").ShouldBe("{}"); // no schema answered: an empty object
+    }
+
     /// <summary>The Displays tab with a new, unsaved display open.</summary>
     private IRenderedComponent<FieldBuilder> WithNewDisplay(bool changed)
     {

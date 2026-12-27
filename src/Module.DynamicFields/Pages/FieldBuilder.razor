@@ -8,6 +8,7 @@
 @using soft.square.net.ModularBlazor.Abstractions.Lookups
 @using soft.square.net.Module.DynamicFields.Dialogs
 @using soft.square.net.Module.DynamicFields.Displays
+@using soft.square.net.Module.DynamicFields.Schema
 @inherits DynamicFieldsPageBase
 @inject IModuleDialogs ModuleDialogs
 
@@ -69,11 +70,17 @@
       {
         <button type="button" role="tab" aria-selected="@(_tab == Tab.Displays ? "true" : "false")" class="df-tab @(_tab == Tab.Displays ? "df-tab-on" : "")" @onclick="() => _tab = Tab.Displays"
                 title="@L["How the field's content is shown: cards, teasers, the full page"]">@L["Displays"]</button>
+        <button type="button" role="tab" aria-selected="@(_tab == Tab.Schema ? "true" : "false")" class="df-tab @(_tab == Tab.Schema ? "df-tab-on" : "")" @onclick="OpenSchemaAsync"
+                title="@L["A published version's JSON Schema as a diagram"]">@L["Schema"]</button>
       }
     </div>
     @if (_tab == Tab.Displays && _detail is { } fieldForDisplays)
     {
       <DisplaysTab @ref="_displays" FieldKey="@fieldForDisplays.Key" LatestVersion="fieldForDisplays.LatestVersion" />
+    }
+    else if (_tab == Tab.Schema && _detail is { } fieldForSchema)
+    {
+      <SchemaDiagramTab FieldKey="@fieldForSchema.Key" LatestVersion="fieldForSchema.LatestVersion" />
     }
     else if (JsonTab)
     {
@@ -1155,7 +1162,7 @@
   private IndexNamesDto? _indexNames;
   private string? _savedSignature;
   private string _propertyFilter = "";
-  private enum Tab { Builder, Json, Displays }
+  private enum Tab { Builder, Json, Displays, Schema }
 
   private Tab _tab;
   private bool JsonTab => _tab == Tab.Json;
@@ -1425,6 +1432,11 @@
   private async Task OpenBuilderAsync()
   {
     if (await LeaveDisplaysAsync()) _tab = Tab.Builder;
+  }
+
+  private async Task OpenSchemaAsync()
+  {
+    if (_tab != Tab.Schema && await LeaveDisplaysAsync()) _tab = Tab.Schema;
   }
 
   private async Task OpenJsonAsync()
