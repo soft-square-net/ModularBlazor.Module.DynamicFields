@@ -78,12 +78,12 @@ public static class NodeKindCatalog
     public static IReadOnlyList<string> CommonTokens(string? kind, string? shownAs) => kind switch
     {
         "tabs" => ["tone", "width"],
-        "stack" or "row" or "tab" => ["spacing", "align", "tone"],
+        "stack" or "row" or "tab" => ["spacing", "align", "tone", "radius", "shadow"],
         "grid" => ["columns", "spacing"],
-        "media" => ["spacing", "align"],
-        "value" when shownAs == "heading" => ["size", "level", "align", "tone", "foreground"],
+        "media" => ["spacing", "align", "radius", "shadow"],
+        "value" when shownAs == "heading" => ["size", "level", "align", "tone", "foreground", "textShadow"],
         "value" when shownAs is "image" or "video" or "video-player" => ["aspect", "width", "radius", "shadow"],
-        "value" or "text" => ["size", "tone", "align", "foreground"],
+        "value" or "text" => ["size", "tone", "align", "foreground", "textShadow"],
         _ => ["spacing", "tone"]
     };
 }

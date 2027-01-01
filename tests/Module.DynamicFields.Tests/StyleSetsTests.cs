@@ -36,6 +36,18 @@ public class StyleSetsTests
         }
     }
 
+    /// <summary>Corners, shadows and text shadows are not hidden under "More tokens" on the parts they show on.</summary>
+    [Theory]
+    [InlineData("stack", null, "radius")]
+    [InlineData("stack", null, "shadow")]
+    [InlineData("row", null, "shadow")]
+    [InlineData("media", null, "radius")]
+    [InlineData("value", "text", "textShadow")]
+    [InlineData("value", "heading", "textShadow")]
+    [InlineData("value", "image", "radius")]
+    public void TheDisplayDesignerOffersEffectsWhereTheyShow(string kind, string? shownAs, string token) =>
+        NodeKindCatalog.CommonTokens(kind, shownAs).ShouldContain(token);
+
     [Theory]
     [InlineData("columns", new[] { "1", "2", "12" })]
     [InlineData("foreground", new[] { "primary" })]
