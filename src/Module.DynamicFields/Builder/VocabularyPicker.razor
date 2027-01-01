@@ -1,0 +1,78 @@
+@namespace soft.square.net.Module.DynamicFields.Builder
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inject ILookupService Lookups
+@inject IStringLocalizer<VocabularyPicker> L
+
+@*
+  The vocabulary of a Term value in the field builder: which Taxonomies scheme its terms come from, listed from the
+  taxonomies.schemes lookup. Without that list (Taxonomies not installed, or the user may not read it) the key can still be
+  typed; publishing the field then says what is missing.
+*@
+
+<div class="mud-input-control">
+  <label class="mud-input-label" for="@Id">@L["Vocabulary"]</label>
+  @if (_schemes is not null)
+  {
+    <div class="mud-input-wrapper mud-input-wrapper--select">
+      <select id="@Id" class="mud-input-slot" value="@(Value ?? "")" aria-describedby="@($"{Id}-help")"
+              @onchange="e => ValueChanged.InvokeAsync(Blank(e.Value?.ToString()))">
+        <option value="">@L["Any vocabulary"]</option>
+        @if (Value is { Length: > 0 } current && _schemes.All(s => s.Key != current))
+        {
+          <option value="@current">@current (@L["not found"])</option>
+        }
+        @foreach (var scheme in _schemes)
+        {
+          <option value="@scheme.Key">@scheme.Text (@scheme.Key)</option>
+        }
+      </select>
+    </div>
+    <p id="@($"{Id}-help")" class="mud-input-helper-text">
+      @(_schemes.Count == 0
+          ? L["There are no vocabularies yet: add a scheme in Taxonomies."]
+          : L["Authors pick from the vocabulary's tree, and saved terms are checked to be in it. Any vocabulary: terms of every scheme, not checked."])
+    </p>
+  }
+  else if (_unavailable)
+  {
+    <div class="mud-input-wrapper">
+      <input id="@Id" class="mud-input-slot" dir="ltr" maxlength="64" value="@Value" placeholder="@L["Optional: a scheme's key"]"
+             aria-describedby="@($"{Id}-help")" @oninput="e => ValueChanged.InvokeAsync(Blank(e.Value?.ToString()))" />
+    </div>
+    <p id="@($"{Id}-help")" class="mud-input-helper-text">@L["The Taxonomies module is not installed, or you may not use it. A field with a vocabulary cannot be published until it is."]</p>
+  }
+  else
+  {
+    <p class="mud-input-helper-text" role="status">@L["Loading…"]</p>
+  }
+</div>
+
+@code {
+  /// <summary>The lookup of the tenant's schemes (Taxonomies).</summary>
+  private const string Schemes = "taxonomies.schemes";
+
+  /// <summary>The chosen scheme's key; null: any vocabulary.</summary>
+  [Parameter] public string? Value { get; set; }
+  [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+  /// <summary>Unique on the page: the input's id.</summary>
+  [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+  private IReadOnlyList<LookupItem>? _schemes;
+  private bool _unavailable;
+
+  protected override async Task OnInitializedAsync()
+  {
+    try
+    {
+      if (await Lookups.FindAsync(Schemes) is null) _unavailable = true;
+      else _schemes = (await Lookups.SearchAsync(Schemes, new LookupQuery { Take = 100 })).Items;
+    }
+    catch (Exception e) when (e is HttpRequestException or InvalidOperationException or ArgumentException)
+    {
+      _unavailable = true;
+    }
+  }
+
+  private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

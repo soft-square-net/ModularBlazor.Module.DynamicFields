@@ -1,0 +1,23 @@
+@*
+  One value's controls inside its row in ContentEditorForm. A value that can be edited only while a condition holds gets
+  a fieldset, which turns all of its controls off together (inputs, selects, pickers and lookups alike); every other
+  value renders as it is.
+*@
+@if (Lockable)
+{
+  <fieldset class="df-value-set" disabled="@Locked">@ChildContent</fieldset>
+}
+else
+{
+  @ChildContent
+}
+
+@code {
+  /// <summary>Whether the value has a rule for when it can be edited.</summary>
+  [Parameter] public bool Lockable { get; set; }
+
+  /// <summary>Whether it cannot be edited now.</summary>
+  [Parameter] public bool Locked { get; set; }
+
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+}

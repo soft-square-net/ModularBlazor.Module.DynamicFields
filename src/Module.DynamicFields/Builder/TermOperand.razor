@@ -1,0 +1,68 @@
+@namespace soft.square.net.Module.DynamicFields.Builder
+@using soft.square.net.Module.DynamicFields.Dialogs
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@using soft.square.net.WebApi.Modules.DynamicFields.Client
+@inject IModuleDialogs ModuleDialogs
+@inject ILookupService Lookups
+@inject IStringLocalizer<TermOperand> L
+
+@*
+  The term a rule compares a Term value with: chosen in the Taxonomies tree of the value's vocabulary (or typed, by id),
+  its name shown beside it.
+*@
+
+<div class="df-term-operand">
+  <div class="mud-input-wrapper mud-input-wrapper--dense">
+    <input type="text" dir="ltr" class="mud-input-slot" data-part="operand" aria-label="@L["Term to compare with"]" value="@Value"
+           placeholder="@L["The term's id"]" @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)" />
+  </div>
+  @if (Pickers.For(ModuleDialogs, PropertyKind.Term) is { } picker)
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => PickAsync(picker)">@L["Choose…"]</button>
+  }
+  @if (_name is not null)
+  {
+    <span class="mn-muted" dir="auto">@_name</span>
+  }
+</div>
+
+@code {
+  private sealed record Picked(IReadOnlyList<string>? Ids);
+
+  /// <summary>The term's id.</summary>
+  [Parameter] public string Value { get; set; } = "";
+  [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+  /// <summary>The vocabulary of the value looked at (a scheme key); null: any.</summary>
+  [Parameter] public string? Scheme { get; set; }
+
+  private string? _name;
+  private string? _named; // the id _name is for
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var id = Value.Trim();
+    if (id == _named) return;
+    _named = id;
+    _name = null;
+    if (id.Length == 0) return;
+    try
+    {
+      if (await Lookups.FindAsync("taxonomies.terms") is null) return;
+      var found = await Lookups.ResolveAsync("taxonomies.terms", [id]);
+      if (_named == id) _name = found.FirstOrDefault()?.Text;
+    }
+    catch (Exception e) when (e is HttpRequestException or InvalidOperationException or ArgumentException)
+    {
+      // The name is only a help: the id still works.
+    }
+  }
+
+  private async Task PickAsync(Pickers.Picker picker)
+  {
+    var result = await ModuleDialogs.ShowAsync(picker.Id,
+      new { multiple = false, selected = string.IsNullOrWhiteSpace(Value) ? Array.Empty<string>() : [Value.Trim()], scheme = Scheme });
+    if (result.Canceled || result.As<Picked>() is not { Ids: [var id, ..] }) return;
+    await ValueChanged.InvokeAsync(id);
+  }
+}

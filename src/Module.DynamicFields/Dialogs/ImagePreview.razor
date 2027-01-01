@@ -1,0 +1,50 @@
+@using Microsoft.Extensions.DependencyInjection
+@implements IDisposable
+@inject IServiceProvider Services
+
+@*
+  An image file by its id: at its public address when the picker gave one, else at Storage's short-lived link. A
+  placeholder when neither is there (the file is private to others, Storage is not installed, or the id is not a file's).
+  A short-lived link would go dead while an editor stays open (it is good for 10 minutes by default), so it is asked
+  again shortly before it expires, and once more when the browser fails to load it, instead of showing the placeholder.
+  A public address does not expire: a failure there shows the placeholder.
+*@
+
+@if (_link?.Url is { } url)
+{
+  <img class="@Class @(Ratio is null ? "" : "df-cropped")" style="@(Ratio is null ? null : $"aspect-ratio: {Ratio}")" src="@url" alt="@Alt" @onerror="FailedAsync" />
+}
+else
+{
+  <span class="df-image-missing @Class" aria-hidden="true">🖼</span>
+}
+
+@code {
+  [Parameter, EditorRequired] public string FileId { get; set; } = "";
+  [Parameter] public string? KnownUrl { get; set; }
+  [Parameter] public string Alt { get; set; } = "";
+  [Parameter] public string Class { get; set; } = "df-image-preview";
+  /// <summary>A CSS ratio the picture is cut to (the node's aspect style); null: its own.</summary>
+  [Parameter] public string? Ratio { get; set; }
+
+  private string? _for;
+  private RenewingLink? _link;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var of = $"{FileId}|{KnownUrl}";
+    if (of == _for) return;
+    _for = of;
+    _link ??= new RenewingLink(Services, work => InvokeAsync(work), () => { StateHasChanged(); return Task.CompletedTask; });
+    await _link.StartAsync(FileId, KnownUrl);
+  }
+
+  /// <summary>The browser could not load the picture: a link of Storage's is asked for again (once a few seconds), else the placeholder shows.</summary>
+  private async Task FailedAsync()
+  {
+    if (_link is null) return;
+    if (!await _link.RenewAfterFailureAsync()) _link.Clear();
+  }
+
+  public void Dispose() => _link?.Dispose();
+}

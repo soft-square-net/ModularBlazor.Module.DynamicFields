@@ -1,0 +1,126 @@
+@namespace soft.square.net.Module.DynamicFields.Admin
+@using System.Net.Http.Json
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@inherits DynamicFieldsPageBase
+
+@*
+  The Host Modules page's hint about DynamicFields' validation engine (a context panel on /host-modules, for platform
+  operators: EngineHintLink.cs). While the host runs the compare engine it says so, shows how many differences compare
+  counted in the last 30 days and when the last one was (legacy and compare go once no host has logged one for 30 days),
+  and offers to switch to the schema engine: after a confirmation it saves DynamicFields:ValidationEngine=schema in the
+  module's settings through the host's module admin API (PUT /api/admin/modules/dynamicfields/settings, the call the
+  page's own Settings form makes), which reloads the module with it. Nothing switches by itself.
+*@
+
+<section class="df-engine-hint" aria-live="polite">
+  @if (_status is null)
+  {
+    @if (Error is not null)
+    {
+      <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+    }
+    else
+    {
+      <p class="mud-typography mud-typography-body2 df-muted" role="status">@L["Loading…"]</p>
+    }
+  }
+  else if (_status.Engine == "compare")
+  {
+    <div class="mud-paper mud-elevation-0 df-alert df-alert--warning" role="alert">
+      <h3 class="mud-typography mud-typography-subtitle1 df-alert__title">@L["DynamicFields runs the compare engine"]</h3>
+      <p class="mud-typography mud-typography-body2">
+        @L["Content is answered by the legacy rules while the schema engine runs beside them and every difference is logged. The schema engine is the default; this host stays on compare until you switch it."]
+      </p>
+      <dl class="df-alert__facts">
+        <dt>@L["Differences in the last {0} days", _status.Days]</dt>
+        <dd>@_status.Differences</dd>
+        <dt>@L["Last difference"]</dt>
+        <dd>@(_status.LastDifference is { } last ? When(last) : L["none"])</dd>
+        <dt>@L["Counted since"]</dt>
+        <dd>@When(_status.CountingSince)</dd>
+      </dl>
+      <p class="mud-typography mud-typography-body2 df-muted">
+        @L["The legacy and compare engines will be removed once no host has logged a difference for {0} days.", _status.Days]
+      </p>
+      @if (_confirm)
+      {
+        <div class="df-confirm df-confirm--neutral" role="alertdialog" aria-label="@L["Switch to the schema engine?"]">
+          <span>@L["Switch DynamicFields to the schema engine? The module reloads with DynamicFields:ValidationEngine=schema; the legacy rules no longer answer."]</span>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="SwitchAsync" disabled="@Busy">@L["Switch"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _confirm = false" disabled="@Busy">@L["Cancel"]</button>
+        </div>
+      }
+      else
+      {
+        <div class="df-alert__actions">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-warning mud-button-small" @onclick="() => _confirm = true" disabled="@Busy">
+            @L["Switch to the schema engine…"]
+          </button>
+        </div>
+      }
+      @if (Error is not null)
+      {
+        <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+      }
+    </div>
+  }
+  else if (_status.Engine == "legacy")
+  {
+    <div class="mud-paper mud-elevation-0 df-alert df-alert--info" role="status">
+      <p class="mud-typography mud-typography-body2">
+        @L["DynamicFields checks content with the legacy rules (the way back). Set DynamicFields:ValidationEngine=schema in its settings to use the schema engine."]
+      </p>
+    </div>
+  }
+  else
+  {
+    <p class="mud-typography mud-typography-body2 df-muted" role="status">@L["DynamicFields checks content with the schema engine."]</p>
+  }
+</section>
+
+@code {
+  /// <summary>The module's id in the host's catalog (its manifest).</summary>
+  private const string ModuleId = "dynamicfields";
+
+  private const string Setting = "DynamicFields:ValidationEngine";
+
+  private EngineStatusDto? _status;
+  private bool _confirm;
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private Task LoadAsync() => RunAsync(async () => _status = await Api.GetEngineStatusAsync(), toast: false);
+
+  private async Task SwitchAsync()
+  {
+    var switched = await RunAsync(async () =>
+    {
+      var http = HttpClients.CreateClient(HttpClientNames.WebApi);
+      var settings = await CurrentSettingsAsync(http);
+      settings[Setting] = "schema";
+      using var response = await http.PutAsJsonAsync($"api/admin/modules/{ModuleId}/settings", settings);
+      if (!response.IsSuccessStatusCode)
+        throw new InvalidOperationException(L["The host did not save the settings ({0}): {1}", (int)response.StatusCode, await response.Content.ReadAsStringAsync()]);
+    });
+    if (!switched) return;
+
+    _confirm = false;
+    await MudTail.ToastAsync(L["DynamicFields now uses the schema engine."], "success");
+    await LoadAsync();
+    if (_status?.Engine == "compare")
+      Error = L["The setting is saved, but the module still runs compare: the host's configuration (Modules:Settings:dynamicfields) may set it."];
+  }
+
+  /// <summary>The module's saved settings (the catalog's, as the Host Modules page lists them), so only the one key changes.</summary>
+  private static async Task<Dictionary<string, string?>> CurrentSettingsAsync(HttpClient http)
+  {
+    var list = await http.GetFromJsonAsync<JsonArray>("api/admin/modules") ?? [];
+    var module = list.Select(entry => entry?["module"]).FirstOrDefault(m =>
+        string.Equals(m?["id"]?.GetValue<string>(), ModuleId, StringComparison.OrdinalIgnoreCase));
+    var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+    if (module?["settings"] is JsonObject saved)
+      foreach (var (key, value) in saved) settings[key] = value?.GetValue<string>();
+    return settings;
+  }
+}

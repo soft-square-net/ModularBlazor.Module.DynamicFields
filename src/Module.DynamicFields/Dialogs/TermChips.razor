@@ -1,0 +1,76 @@
+@namespace soft.square.net.Module.DynamicFields.Dialogs
+@using Microsoft.Extensions.DependencyInjection
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inject IModuleDialogs ModuleDialogs
+@inject IServiceProvider Services
+@inject IStringLocalizer<TermChips> L
+
+@*
+  A Term value's terms as chips with their names: chosen in the Taxonomies tree (the picker:term dialog), limited to the
+  value's vocabulary. Without a picker the form keeps its id inputs.
+*@
+
+<div class="df-chips-input" id="@Id" role="group" aria-label="@Label" aria-describedby="@DescribedBy">
+  @foreach (var item in Chosen)
+  {
+    var chosen = item;
+    <span class="mn-chip df-chip" title="@State.TermNames.GetValueOrDefault(chosen)?.Detail">
+      <bdi>@NameOf(chosen)</bdi>
+      <button type="button" class="df-chip-remove" aria-label="@L["Remove {0}", NameOf(chosen)]" @onclick="() => RemoveAsync(chosen)">✕</button>
+    </span>
+  }
+  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small df-chips-choose" @onclick="ChooseAsync">
+    @(Value.Multiple ? L["Choose terms…"] : Chosen.Count == 0 ? L["Choose a term…"] : L["Change the term…"])
+  </button>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public ContentEditorState State { get; set; } = default!;
+  [Parameter, EditorRequired] public ContentEditorState.ValueState Value { get; set; } = default!;
+  [Parameter] public string Id { get; set; } = "";
+  [Parameter] public string Label { get; set; } = "";
+  [Parameter] public string? DescribedBy { get; set; }
+
+  /// <summary>The term picker.</summary>
+  [Parameter, EditorRequired] public Pickers.Picker Picker { get; set; } = default!;
+
+  /// <summary>Names a caller suggests for the value (the picker offers them).</summary>
+  [Parameter] public IReadOnlyList<string>? Suggestions { get; set; }
+
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private sealed record Picked(IReadOnlyList<string>? Ids, IReadOnlyList<PickedItem>? Items);
+
+  private IReadOnlyList<string> Chosen =>
+    [.. (Value.Multiple ? Value.Items : [Value.Text]).Select(i => i.Trim()).Where(i => i.Length > 0)];
+
+  private string NameOf(string id) => State.TermNames.GetValueOrDefault(id)?.Name ?? id;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (await State.LoadTermNamesAsync(Services.GetService<ILookupService>(), Chosen)) StateHasChanged();
+  }
+
+  private async Task RemoveAsync(string id)
+  {
+    if (Value.Multiple) Value.Items.RemoveAll(i => i.Trim() == id);
+    else Value.Text = "";
+    await Changed.InvokeAsync();
+  }
+
+  private async Task ChooseAsync()
+  {
+    var result = await ModuleDialogs.ShowAsync(Picker.Id,
+      new { multiple = Value.Multiple, selected = Chosen.ToArray(), scheme = Value.Property.TermScheme, suggestions = Suggestions });
+    if (result.Canceled || result.As<Picked>() is not { Ids: { } ids } picked) return;
+    foreach (var item in picked.Items ?? [])
+      if (item.Id is { Length: > 0 } && item.Text is { Length: > 0 }) State.TermNames[item.Id] = new(item.Text, item.Detail);
+    if (Value.Multiple)
+    {
+      Value.Items.Clear();
+      Value.Items.AddRange(ids);
+    }
+    else Value.Text = ids.FirstOrDefault() ?? "";
+    await Changed.InvokeAsync();
+  }
+}

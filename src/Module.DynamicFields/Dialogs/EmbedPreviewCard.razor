@@ -1,0 +1,82 @@
+@using soft.square.net.DynamicFields.Rendering.Embeds
+@implements IDisposable
+@inject IStringLocalizer<EmbedPreviewCard> L
+
+@* The editor's preview of an Embed value: what the address is (provider, item) and, from the server
+   (GET /embeds/preview, which asks the provider's oEmbed with a timeout and keeps the answer), its title, author and
+   thumbnail, as text and one picture. Never the provider's frame or script: the editor loads nothing of the provider
+   but the thumbnail. Whether the tenant allows the provider shows here too; the content check says the same on save. *@
+@if (_match is { } match)
+{
+  <div class="df-embed-card" data-provider="@match.Provider.Key" aria-live="polite">
+    @if (_preview?.ThumbnailUrl is { Length: > 0 } thumbnail && thumbnail.StartsWith("https://", StringComparison.Ordinal))
+    {
+      <img class="df-embed-thumb" src="@thumbnail" alt="" loading="lazy" referrerpolicy="no-referrer" />
+    }
+    <div class="df-embed-text">
+      <span class="df-embed-provider">@EmbedMarkup.NameOf(match.Provider, Culture)</span>
+      @if (_preview?.Title is { Length: > 0 } title)
+      {
+        <bdi class="df-embed-title">@title</bdi>
+      }
+      @if (_preview?.AuthorName is { Length: > 0 } author)
+      {
+        <bdi class="df-embed-author">@author</bdi>
+      }
+      @if (_preview is { Allowed: false })
+      {
+        <span class="df-embed-warning" role="status">@L["This site does not allow embeds from {0}.", EmbedMarkup.NameOf(match.Provider, Culture)]</span>
+      }
+      else
+      {
+        <span class="df-embed-note">@L["Readers see a placeholder until they choose to load it."]</span>
+      }
+    </div>
+  </div>
+}
+else if (Url?.Trim() is { Length: > 0 } typed && _preview is { Allowed: false, Provider: null })
+{
+  <p class="mud-input-helper-text df-embed-warning" role="status">@L["Paste the address of a tweet, a YouTube video, an Instagram post or a Facebook video."]</p>
+}
+
+@code {
+  /// <summary>The address as typed.</summary>
+  [Parameter] public string? Url { get; set; }
+
+  /// <summary>The UI culture (provider names in Arabic).</summary>
+  [Parameter] public string Culture { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.Name;
+
+  /// <summary>Asks the server about an address (GET /embeds/preview); null: no server preview (the shape alone is shown).</summary>
+  [Parameter] public Func<string, CancellationToken, Task<EmbedPreview?>>? Preview { get; set; }
+
+  private EmbedMatch? _match;
+  private EmbedPreview? _preview;
+  private string? _asked;
+  private CancellationTokenSource? _pending;
+
+  protected override async Task OnParametersSetAsync()
+  {
+    var url = Url?.Trim() ?? "";
+    if (url == _asked) return;
+    _asked = url;
+    // The shape is known at once; the generic iframe entry's hosts are the server's, so its answer decides those.
+    _match = EmbedProviders.Match(url);
+    _preview = null;
+    _pending?.Cancel();
+    if (url.Length == 0 || Preview is null) return;
+    var cts = _pending = new CancellationTokenSource();
+    try
+    {
+      await Task.Delay(400, cts.Token); // while typing, ask once the address settles
+      var answer = await Preview(url, cts.Token);
+      if (cts.IsCancellationRequested) return;
+      _preview = answer;
+      if (_match is null && answer is { Provider: { } key, CanonicalUrl: { } canonical } && EmbedProviders.Find(key) is { } provider)
+        _match = new EmbedMatch(provider, answer.Id ?? canonical, canonical);
+    }
+    catch (OperationCanceledException) { }
+    catch (Exception e) when (e is HttpRequestException or DynamicFieldsApiException or System.Text.Json.JsonException) { }
+  }
+
+  public void Dispose() => _pending?.Cancel();
+}

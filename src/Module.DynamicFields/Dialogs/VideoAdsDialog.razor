@@ -1,0 +1,100 @@
+@attribute [ClientDialog("Module.DynamicFields/video-ads", Title = "Video ad breaks", MaxWidth = "1100px")]
+@using System.Text.Json
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject MudTailRuntime MudTail
+@inject IStringLocalizer<VideoAdsDialog> L
+
+@*
+  Dialog "Module.DynamicFields/video-ads": MudTail's video editor ("video-ad-editor") on a video, to place its ad
+  breaks. It does not cut or re-encode the video.
+    parameters  { video: "<address>", plan?: "<mudtail-ad-plan JSON>", title?: "Video" }
+    result      { plan: "<mudtail-ad-plan JSON>" } when the editor's Save is pressed (it refuses while its problems
+                list is not empty); Cancel: no result.
+*@
+
+<div class="mud-dialog-content df-video-ads">
+  @if (_error is { } error)
+  {
+    <p class="mud-typography mud-typography-body2" role="alert">@error</p>
+  }
+  <div @ref="_host"></div>
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(string? Video, string? Plan, string? Title);
+
+  private ElementReference _host;
+  private IJSObjectReference? _editor;
+  private DotNetObjectReference<VideoAdsDialog>? _self;
+  private string? _error;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    if (parameters?.Video is not { Length: > 0 } video)
+    {
+      _error = L["No video to edit: choose a video first."];
+      StateHasChanged();
+      return;
+    }
+    JsonElement? plan = null;
+    if (!string.IsNullOrWhiteSpace(parameters.Plan))
+    {
+      try
+      {
+        using var document = JsonDocument.Parse(parameters.Plan);
+        plan = document.RootElement.Clone();
+      }
+      catch (JsonException)
+      {
+        _error = L["The saved ad breaks could not be read; saving replaces them."];
+      }
+    }
+    try
+    {
+      if (await MudTail.GetAsync() is not { } runtime) throw new JSException("UI.MudTail is not active.");
+      await runtime.InvokeVoidAsync("ensurePlugin", "video");
+      _self = DotNetObjectReference.Create(this);
+      _editor = await runtime.InvokeAsync<IJSObjectReference>("create", "video-ad-editor", _host,
+        new { video, plan, title = parameters.Title }, _self);
+    }
+    catch (Exception e) when (e is JSException or InvalidOperationException)
+    {
+      _error = L["The video editor is not available on this host."];
+    }
+    StateHasChanged();
+  }
+
+  [JSInvokable]
+  public Task OnMudEvent(string name, JsonElement payload)
+  {
+    if (name == "save" && payload.ValueKind == JsonValueKind.Object
+        && payload.TryGetProperty("json", out var json) && json.GetString() is { Length: > 0 } plan)
+      Dialog.Close(new { plan });
+    return Task.CompletedTask;
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    if (_editor is { } editor)
+    {
+      _editor = null;
+      try
+      {
+        await editor.InvokeVoidAsync("dispose");
+        await editor.DisposeAsync();
+      }
+      catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+      {
+      }
+    }
+    _self?.Dispose();
+  }
+}

@@ -1,0 +1,45 @@
+@using soft.square.net.Module.DynamicFields.Builder
+@inject IStringLocalizer<KeyPicker> L
+
+@*
+  A value key picked from a list (MudTail select): the migration step's "from" and "to". A key the list no longer has
+  stays selected and is marked, so a stale spec shows instead of silently changing.
+*@
+
+@{
+  var missing = Value is { Length: > 0 } v && Options.All(o => o.Key != v);
+}
+<div class="mud-input-control">
+  <label class="mud-input-label" for="@Id">@Label</label>
+  <div class="mud-input-wrapper mud-input-wrapper--select">
+    <select id="@Id" class="mud-input-slot" value="@(Value ?? "")" @onchange="Changed" aria-invalid="@(missing ? "true" : null)"
+            aria-describedby="@(missing ? $"{Id}-note" : null)">
+      <option value="">@Empty</option>
+      @foreach (var o in Options)
+      {
+        <option value="@o.Key">@(o.Label is { Length: > 0 } label && label != o.Key ? $"{label} ({o.Key})" : o.Key)</option>
+      }
+      @if (missing)
+      {
+        <option value="@Value">@Value</option>
+      }
+    </select>
+  </div>
+  @if (missing)
+  {
+    <div id="@($"{Id}-note")" class="mud-input-helper-text df-warn-text" role="status">@L["'{0}' is not one of these values any more.", Value!]</div>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public string Id { get; set; } = "";
+  [Parameter, EditorRequired] public string Label { get; set; } = "";
+  [Parameter] public string? Value { get; set; }
+  [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+  [Parameter] public IReadOnlyList<MigrationEditor.KeyOption> Options { get; set; } = [];
+
+  /// <summary>The empty choice's text.</summary>
+  [Parameter] public string Empty { get; set; } = "";
+
+  private Task Changed(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString() is { Length: > 0 } key ? key : null);
+}

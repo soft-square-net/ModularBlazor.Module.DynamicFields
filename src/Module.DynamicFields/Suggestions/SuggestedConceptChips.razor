@@ -1,0 +1,71 @@
+@namespace soft.square.net.Module.DynamicFields.Suggestions
+@inject IStringLocalizer<SuggestedConceptChips> L
+
+@*
+  The "Suggested" chips of one Keyword or Term value (SEO wave 8a; Module.Seo design.md, "Where the editor sees them"):
+  each suggested concept as a chip, its reasons on hover (title) and read out (aria-label). Clicking a chip adds the
+  concept to the value; ✕ dismisses it on the post. A new name (no concept yet) is marked "new" and offers
+  "Create concept" when a create-concept dialog is available; without one it shows only its name. Logical CSS
+  properties and dir="auto" names, so it reads right in Arabic.
+*@
+
+@if (Items.Count > 0)
+{
+  <div class="df-suggested-chips" role="group" aria-label="@L["Suggested"]">
+    <span class="mud-typography mud-typography-caption mn-muted df-suggested-label">@L["Suggested"]</span>
+    @foreach (var s in Items)
+    {
+      var hint = Hint(s);
+      <span class="df-suggestion @(s.IsNew ? "df-suggestion-new" : "")" @key="s.Key">
+        @if (s.IsNew)
+        {
+          <span class="df-suggestion-name" dir="auto" title="@hint">@s.Name</span>
+          <span class="df-suggestion-badge">@L["new"]</span>
+          @if (CanCreate)
+          {
+            <button type="button" class="df-suggestion-act" disabled="@Busy" title="@hint"
+                    aria-label="@L["Create concept {0}", s.Name]" @onclick="() => Create.InvokeAsync(s)">@L["Create concept"]</button>
+          }
+        }
+        else
+        {
+          <button type="button" class="df-suggestion-add" dir="auto" disabled="@Busy" title="@hint"
+                  aria-label="@L["Add {0}", s.Name]" @onclick="() => Add.InvokeAsync(s)">+ @s.Name</button>
+        }
+        @if (CanDismiss)
+        {
+          <button type="button" class="df-suggestion-dismiss" disabled="@Busy" title="@L["Dismiss"]"
+                  aria-label="@L["Dismiss {0}", s.Name]" @onclick="() => Dismiss.InvokeAsync(s)">✕</button>
+        }
+      </span>
+    }
+    @if (Note is { Length: > 0 } note)
+    {
+      <span class="mud-typography mud-typography-caption mn-error df-suggestion-note" role="status">@note</span>
+    }
+  </div>
+}
+
+@code {
+  /// <summary>The suggestions this value shows (<see cref="SuggestedChips.ForValue"/>).</summary>
+  [Parameter] public IReadOnlyList<SuggestedConcept> Items { get; set; } = [];
+
+  /// <summary>While a dismiss or a create runs: the chips wait.</summary>
+  [Parameter] public bool Busy { get; set; }
+
+  /// <summary>Whether a create-concept dialog is available for new names.</summary>
+  [Parameter] public bool CanCreate { get; set; }
+
+  /// <summary>Whether suggestions may be dismissed here (a post to dismiss them on).</summary>
+  [Parameter] public bool CanDismiss { get; set; } = true;
+
+  /// <summary>A line after the chips (e.g. a dismiss that was refused).</summary>
+  [Parameter] public string? Note { get; set; }
+
+  [Parameter] public EventCallback<SuggestedConcept> Add { get; set; }
+  [Parameter] public EventCallback<SuggestedConcept> Dismiss { get; set; }
+  [Parameter] public EventCallback<SuggestedConcept> Create { get; set; }
+
+  /// <summary>The hover text: the reasons, else "Suggested".</summary>
+  private string Hint(SuggestedConcept s) => s.Reasons.Count > 0 ? s.ReasonsText : L["Suggested"];
+}
